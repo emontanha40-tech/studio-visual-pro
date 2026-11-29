@@ -124,10 +124,37 @@ function getDefaultQueue() {
   return new CampaignQueue({ mediaProvider: createMediaProvider() });
 }
 
+export function getProvidersStatus(env = process.env) {
+  const fal = Boolean(env.FAL_KEY && String(env.FAL_KEY).trim());
+  const anthropic = Boolean(env.ANTHROPIC_API_KEY && String(env.ANTHROPIC_API_KEY).trim());
+  const gemini = Boolean(env.GEMINI_API_KEY && String(env.GEMINI_API_KEY).trim());
+  const artDirectorProvider = gemini ? 'gemini' : anthropic ? 'anthropic' : 'none';
+  const readyForGeneration = fal && artDirectorProvider !== 'none';
+  return {
+    ok: true,
+    readyForGeneration,
+    artDirectorProvider,
+    providers: {
+      fal: {
+        configured: fal,
+        role: 'Geração de imagens e vídeos (Flux, Ideogram, Imagen 3, Upscaler, Kling)',
+      },
+      anthropic: {
+        configured: anthropic,
+        role: 'Diretor de Arte (Claude)',
+      },
+      gemini: {
+        configured: gemini,
+        role: 'Diretor de Arte e QA Visual multimodal (Gemini Vision)',
+      },
+    },
+  };
+}
+
 /**
- * @param {{ lerAcervo?: typeof carregarAcervo, campaignQueue?: CampaignQueue | null, extraAllowedHosts?: string[], projectStore?: ReturnType<typeof openProjectStore> | null, styleStore?: ReturnType<typeof openStyleStore> | null, kitHistoryStore?: ReturnType<typeof openKitHistoryStore> | null, kitDeps?: Record<string, any> }} [options]
+ * @param {{ lerAcervo?: typeof carregarAcervo, campaignQueue?: CampaignQueue | null, extraAllowedHosts?: string[], projectStore?: ReturnType<typeof openProjectStore> | null, styleStore?: ReturnType<typeof openStyleStore> | null, kitHistoryStore?: ReturnType<typeof openKitHistoryStore> | null, kitDeps?: Record<string, any>, env?: NodeJS.ProcessEnv | Record<string, string | undefined> }} [options]
  */
-export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {} } = {}) {
+export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {}, env = process.env } = {}) {
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
@@ -191,6 +218,21 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     const urlObj = new URL(req.url || '/', `http://${req.headers.host}`);
     const pathname = urlObj.pathname;
 
+    if (req.method === 'GET' && pathname === '/api/health') {
+      const providers = getProvidersStatus(env);
+      sendJson(res, 200, {
+        ok: true,
+        service: 'studio-visual-pro',
+        readyForGeneration: providers.readyForGeneration,
+      });
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/providers/status') {
+      sendJson(res, 200, getProvidersStatus(env));
+      return;
+    }
+
     if (req.method === 'POST' && pathname === '/api/campaigns') {
       try {
         const brief = await readJsonBody(req);
@@ -201,7 +243,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         sendJson(res, status, completed);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Falha ao iniciar produção.';
-        const status = /FAL_KEY|GEMINI_API_KEY/.test(message) ? 503 : 400;
+        const status = /FAL_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY/.test(message) ? 503 : 400;
         sendJson(res, status, { erro: message });
       }
       return;

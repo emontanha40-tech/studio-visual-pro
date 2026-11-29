@@ -74,6 +74,30 @@ export function renderShowcase(job) {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const statusBox = document.getElementById('providers-status');
+  if (statusBox) {
+    fetch('/api/providers/status')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Status indisponível'))))
+      .then((data) => {
+        const falOk = Boolean(data?.providers?.fal?.configured);
+        const anthropicOk = Boolean(data?.providers?.anthropic?.configured);
+        const geminiOk = Boolean(data?.providers?.gemini?.configured);
+        const artLabel =
+          data.artDirectorProvider === 'gemini'
+            ? 'Gemini'
+            : data.artDirectorProvider === 'anthropic'
+              ? 'Anthropic Claude'
+              : 'não configurado';
+        const qaLabel = geminiOk ? 'Gemini Vision ativo' : 'fallback local (GEMINI_API_KEY opcional)';
+        statusBox.textContent = data.readyForGeneration
+          ? `Motores prontos para geração real • Mídia fal.ai: conectado • Diretor de Arte: ${artLabel} • QA Visual: ${qaLabel}`
+          : `Geração real bloqueada • Mídia fal.ai: ${falOk ? 'conectado' : 'faltando FAL_KEY'} • Diretor de Arte: ${artLabel} (${anthropicOk || geminiOk ? 'ok' : 'configure ANTHROPIC_API_KEY ou GEMINI_API_KEY'})`;
+      })
+      .catch(() => {
+        statusBox.textContent = 'Não foi possível consultar o status dos provedores de IA.';
+      });
+  }
+
   const params = new URLSearchParams(window.location.search);
   const jobId = params.get('jobId');
   if (jobId) {

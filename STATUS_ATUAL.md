@@ -9,8 +9,9 @@
 - **App no ar via Tailscale (iPhone):** `http://100.82.176.70:4173/` e `http://100.82.176.70:4173/showcase`.
 
 ## Falta fazer
-- Configurar `FAL_KEY` e `GEMINI_API_KEY` no ambiente do servidor para o primeiro teste real de geração de imagens/vídeos.
-- ~~Formulário na UI~~ feito em `/showcase` (dispara `POST /api/campaigns`); falta homologar no iPhone com `FAL_KEY` real.
+- ~~Configurar `FAL_KEY`~~ **já configurada no `.env` do servidor** junto com `ANTHROPIC_API_KEY` (pipeline real de geração de campanhas já operacional via `fal.ai` + Diretor de Arte Anthropic Claude).
+- Opcional: adicionar `GEMINI_API_KEY` no `.env` do servidor caso deseje ativar QA Visual multimodal (Gemini Vision) e Briefing Rápido via Gemini (hoje operam com fallback local honesto).
+- Homologar a primeira geração real de campanha no iPhone em `/showcase`.
 
 ## Fatia 9A — Catálogo unificado + fluxo em 2 etapas (2026-11-27)
 - Concluído: `src/kit/` (catálogo de 8 peças: landing, feed, story, whatsapp, banner, telão c/ overscan 10%, slide-capa, slide-fundo; presets Culto/Série e Lançamento; identidade WCAG; foto por nicho via acervo local `assets/fotos/<nicho>/` ou Pexels com `PEXELS_API_KEY`; ZIP por pastas + manifesto). UI em `/kit`, API `/api/kit/{catalog,identity,build}`. Testes: `tests/kit.test.mjs`.
@@ -70,3 +71,8 @@
 - Checkpoint automático Assessor Studio (2026-11-28 02:45 UTC).
 
 - Checkpoint automático Assessor Studio (2026-11-28 02:48 UTC).
+
+## Fatia 12B — Diagnóstico de Chaves de IA & Status Honesto de Provedores (2026-11-28)
+- Confirmado no servidor real: `FAL_KEY` e `ANTHROPIC_API_KEY` já estão configuradas no `.env` carregado automaticamente por `server.mjs` (`process.loadEnvFile`), liberando os 5 motores fal.ai e o Diretor de Arte (Claude). `GEMINI_API_KEY` segue opcional para QA Visual multimodal.
+- Adicionados `GET /api/health`, `GET /api/providers/status` (somente booleanos, zero vazamento de segredos), indicador ao vivo em `/showcase` (`public/showcase.html` + `public/showcase.mjs`) e template `.env.example`.
+- Coberto por testes em `tests/server.test.mjs`.

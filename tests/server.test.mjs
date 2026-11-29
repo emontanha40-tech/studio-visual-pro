@@ -27,3 +27,30 @@ test('HTTP real entrega catálogo e mantém inventário e originais fora das rot
   for(const caminho of ['/acervo-local/infograficompanies/originais/Charts%20Dark.pptx','/.agents/skills/usar-infograficompanies/references/inventario.json'])assert.equal((await request(t,caminho)).status,404);
   assert.equal((await request(t,'/acervo.mjs')).status,200);
 });
+
+test('GET /api/health e /api/providers/status reportam status sem vazar segredos',async t=>{
+  const fakeEnv={FAL_KEY:'fal_secret_value_123',ANTHROPIC_API_KEY:'sk-ant-secret-456',GEMINI_API_KEY:''};
+  const h=await request(t,'/api/health','GET','127.0.0.1:4173',{env:fakeEnv});
+  assert.equal(h.status,200);
+  const health=JSON.parse(h.body);
+  assert.equal(health.ok,true);
+  assert.equal(health.service,'studio-visual-pro');
+  assert.equal(health.readyForGeneration,true);
+
+  const s=await request(t,'/api/providers/status','GET','127.0.0.1:4173',{env:fakeEnv});
+  assert.equal(s.status,200);
+  assert.equal(s.body.includes('fal_secret_value_123'),false);
+  assert.equal(s.body.includes('sk-ant-secret-456'),false);
+  const status=JSON.parse(s.body);
+  assert.equal(status.readyForGeneration,true);
+  assert.equal(status.artDirectorProvider,'anthropic');
+  assert.equal(status.providers.fal.configured,true);
+  assert.equal(status.providers.anthropic.configured,true);
+  assert.equal(status.providers.gemini.configured,false);
+
+  const empty=await request(t,'/api/providers/status','GET','127.0.0.1:4173',{env:{}});
+  assert.equal(empty.status,200);
+  const emptyStatus=JSON.parse(empty.body);
+  assert.equal(emptyStatus.readyForGeneration,false);
+  assert.equal(emptyStatus.artDirectorProvider,'none');
+});
