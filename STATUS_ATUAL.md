@@ -76,3 +76,5 @@
 - Confirmado no servidor real: `FAL_KEY` e `ANTHROPIC_API_KEY` já estão configuradas no `.env` carregado automaticamente por `server.mjs` (`process.loadEnvFile`), liberando os 5 motores fal.ai e o Diretor de Arte (Claude). `GEMINI_API_KEY` segue opcional para QA Visual multimodal.
 - Adicionados `GET /api/health`, `GET /api/providers/status` (somente booleanos, zero vazamento de segredos), indicador ao vivo em `/showcase` (`public/showcase.html` + `public/showcase.mjs`) e template `.env.example`.
 - Coberto por testes em `tests/server.test.mjs`.
+
+- 2026-11-30: regras de engenharia sênior do Assessor de Programação aplicadas (`docs/REGRAS_ENGENHEIRO*.md` + bloco `regras-engenheiro-senior-v1` em CLAUDE.md/GEMINI.md/AGENTS.md). Fonte única: repositório Assessor-Programacao.
