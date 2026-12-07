@@ -3,7 +3,7 @@ import { resolvePieces } from './catalog.mjs';
 import { buildIdentity } from './identity.mjs';
 import { resolvePhoto } from './photos.mjs';
 import { renderPieceSVG, renderLandingHTML } from './render.mjs';
-import { renderLinktreeHTML, renderHotsiteHTML, renderEmailKitHTML } from './webTemplates.mjs';
+import { renderLinktreeHTML, renderHotsiteHTML, renderEmailKitHTML, renderAgencyTemplateHTML } from './webTemplates.mjs';
 import { renderPrintPieces } from './print.mjs';
 import { renderSvgPngs, RETINA } from './raster.mjs';
 import { TEASER_FORMATS, renderTeaser } from './teaser.mjs';
@@ -24,7 +24,7 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
     .map((p) => ({ id: p.id, width: p.width, height: p.height, svg: svgs.get(p.id), transparent: Boolean(p.transparent) })));
   const entries = [];
   const items = [];
-  const webPriority = { landing: 1, hotsite: 2, linktree: 3 };
+  const webPriority = { landing: 1, hotsite: 2, linktree: 3, 'agencia-vitrine': 4, 'agencia-portfolio': 5, 'agencia-manifesto': 6 };
   let publishedSite = null;
   for (const p of pieces) {
     const dir = FOLDER[p.category];
@@ -43,13 +43,15 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
         sangria_final_mm: p.print.bleedMm, escala: `1:${p.print.scale}`, dpi: p.print.dpi,
         png_px: { largura: pixelWidth, altura: pixelHeight }, gabarito_provisorio: p.print.provisional,
       });
-    } else if (p.id === 'landing' || p.id === 'linktree' || p.id === 'hotsite') {
+    } else if (p.id === 'landing' || p.id === 'linktree' || p.id === 'hotsite' || p.id.startsWith('agencia-')) {
       const photoFile = photo ? `foto-base.${photo.mime === 'image/png' ? 'png' : 'jpg'}` : null;
       const html = p.id === 'landing'
         ? renderLandingHTML(identity, { photo, photoFile, whatsapp: input.whatsapp })
-        : p.id === 'linktree'
-          ? renderLinktreeHTML(identity, { photo, photoFile, whatsapp: input.whatsapp })
-          : renderHotsiteHTML(identity, { photo, photoFile, whatsapp: input.whatsapp, programacao: input.programacao });
+        : p.id.startsWith('agencia-')
+          ? renderAgencyTemplateHTML(identity, { template: p.id, whatsapp: input.whatsapp })
+          : p.id === 'linktree'
+            ? renderLinktreeHTML(identity, { photo, photoFile, whatsapp: input.whatsapp })
+            : renderHotsiteHTML(identity, { photo, photoFile, whatsapp: input.whatsapp, programacao: input.programacao });
       entries.push({ name: `${dir}/${p.id}/index.html`, data: html });
       if (photo) entries.push({ name: `${dir}/${p.id}/${photoFile}`, data: photo.bytes });
       items.push({ id: p.id, arquivo: `${dir}/${p.id}/index.html`, sha256: sha(html) });

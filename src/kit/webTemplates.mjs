@@ -353,3 +353,73 @@ document.querySelectorAll('[data-copy]').forEach((btn) => btn.addEventListener('
 
   return { previewHtml, signatureHtml, newsletterHeaderHtml };
 }
+
+/* ───────── 4. Modelos originais de agência (aditivo, conteúdo 100% próprio) ───────── */
+
+export const AGENCY_TEMPLATES = [
+  { id: 'agencia-vitrine', nome: 'Vitrine de Serviços', desc: 'Hero + 3 serviços + prova + CTA final' },
+  { id: 'agencia-portfolio', nome: 'Portfólio de Cases', desc: 'Grade de cases com métricas e CTA' },
+  { id: 'agencia-manifesto', nome: 'Manifesto Editorial', desc: 'Texto grande, princípios numerados e contato' },
+];
+
+function agencyBody(id, identity, href) {
+  const e = escapeXML;
+  const b = identity.beneficios || [];
+  const ev = [identity.evento?.data, identity.evento?.local].filter(Boolean).join(' · ');
+  const cta = `<a class="cta ag-cta" href="${e(href)}">${e(identity.headlines.cta_principal || 'Falar com a equipe')}</a>`;
+  const hero = (extra = '') => `<header class="ag-hero lp-hero-copy">
+    <span class="ag-tag">${e(identity.marca)}</span>
+    <h1>${e(identity.headlines.hero)}</h1>
+    <p>${e(identity.headlines.subtitulo)}</p>
+    ${ev ? `<p class="ag-ev">${e(ev)}</p>` : ''}${extra}
+  </header>`;
+  if (id === 'agencia-portfolio') {
+    const cases = (b.length ? b : ['Estratégia', 'Design', 'Resultado']).map((t, i) => `<article class="ag-card lp-card" data-reveal style="--i:${i + 1}">
+      <span class="ag-num">0${i + 1}</span><h3>${e(t)}</h3><p>Case ${i + 1}: projeto entregue com identidade consistente.</p></article>`).join('\n');
+    return `${hero(cta)}<section class="ag-grid" aria-label="Cases">${cases}</section>`;
+  }
+  if (id === 'agencia-manifesto') {
+    const items = (b.length ? b : ['Clareza primeiro', 'Beleza com propósito', 'Entrega com medida']).map((t, i) => `<li data-reveal style="--i:${i + 1}"><span class="ag-num">0${i + 1}</span><strong>${e(t)}</strong></li>`).join('\n');
+    return `${hero()}<ol class="ag-list" aria-label="Princípios">${items}</ol><div class="ag-end" data-reveal>${cta}</div>`;
+  }
+  const serv = (b.length ? b : ['Estratégia', 'Criação', 'Performance']).map((t, i) => `<article class="ag-card lp-card" data-reveal style="--i:${i + 1}"><h3>${e(t)}</h3><p>Serviço pensado para a sua campanha.</p></article>`).join('\n');
+  return `${hero(cta)}<section class="ag-grid" aria-label="Serviços">${serv}</section>
+  <section class="ag-end" data-reveal><h2>${e(identity.headlines.subtitulo)}</h2>${cta}</section>`;
+}
+
+/** 4. Modelo de agência por id (agencia-vitrine | agencia-portfolio | agencia-manifesto). */
+export function renderAgencyTemplateHTML(identity, { template = 'agencia-vitrine', whatsapp = '' } = {}) {
+  const e = escapeXML;
+  const id = AGENCY_TEMPLATES.some((t) => t.id === template) ? template : 'agencia-vitrine';
+  const href = waUrl(whatsapp);
+  return `<!doctype html>
+<html lang="pt-BR" data-template="${id}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${e(identity.marca)} — ${e(AGENCY_TEMPLATES.find((t) => t.id === id).nome)}</title>
+<style>
+${kitRootVars(identity)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--color-background-main);color:var(--color-text-primary);font-family:var(--font-body);line-height:1.5;overflow-x:hidden}
+h1,h2,h3,strong{font-family:var(--font-heading)}
+.ag-page{max-width:1040px;margin:0 auto;padding:48px 20px 72px;display:grid;gap:40px}
+.ag-hero{display:grid;gap:16px;justify-items:start}
+.ag-hero h1{font-size:clamp(30px,8vw,60px);line-height:1.05;letter-spacing:-.02em}
+.ag-hero p{color:var(--color-text-muted);max-width:56ch}
+.ag-tag{padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:var(--color-surface-card);color:var(--color-accent)}
+.ag-cta{display:inline-block;padding:14px 24px;border-radius:999px;text-decoration:none;font-weight:700;background:var(--color-cta-bg);color:var(--color-cta-text);transition:transform .4s var(--dc-ease),box-shadow .4s var(--dc-ease)}
+.ag-cta:hover{transform:translateY(-2px);box-shadow:0 14px 32px -12px color-mix(in srgb,var(--color-primary) 60%,transparent)}
+.ag-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.ag-card{background:var(--color-surface-card);border-radius:var(--radius-card);padding:24px;display:grid;gap:8px;border:1px solid color-mix(in srgb,var(--color-text-muted) 22%,transparent)}
+.ag-card p{color:var(--color-text-muted);font-size:14px}
+.ag-num{font:800 13px var(--font-heading);color:var(--color-accent)}
+.ag-list{list-style:none;display:grid;gap:14px}
+.ag-list li{display:flex;gap:16px;align-items:baseline;font-size:clamp(20px,4vw,30px);padding:16px 0;border-bottom:1px solid color-mix(in srgb,var(--color-text-muted) 30%,transparent)}
+.ag-end{display:grid;gap:16px;justify-items:start}
+${CONSTITUTION_CSS}
+</style></head><body>
+${constitutionShell({ cta: identity.headlines.cta_principal, whatsapp })}
+<main class="landing ag-page" id="contato">
+  ${agencyBody(id, identity, href)}
+</main>
+<script>${CONSTITUTION_JS}</script>
+</body></html>\n`;
+}
