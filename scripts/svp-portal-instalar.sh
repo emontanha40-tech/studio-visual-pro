@@ -18,7 +18,7 @@ id svp-portal >/dev/null 2>&1 || run "useradd --system --home $DADOS --shell /us
 run "install -d -m 0750 -o svp-portal -g svp-portal $DESTINO"
 run "install -d -m 0700 -o svp-portal -g svp-portal $DADOS $DADOS/anexos-clientes $COFRE"
 # Só o necessário ao portal (sem acervo, sem chaves, sem dados do SVP).
-run "rsync -a --delete --include='portal.mjs' --include='portal/***' --include='package.json' --include='src/' --include='src/clientes/***' --include='scripts/' --include='scripts/svp-backup.mjs' --include='scripts/svp-backup-chave.mjs' --include='scripts/svp-expurgo.mjs' --exclude='*' '$ORIGEM/' '$DESTINO/'"
+run "rsync -a --delete --include='portal.mjs' --include='portal/***' --include='package.json' --include='src/' --include='src/clientes/***' --include='scripts/' --include='scripts/svp-backup.mjs' --include='scripts/svp-backup-chave.mjs' --include='scripts/ops.mjs' --include='scripts/ops-painel-servidor.mjs' --include='packages/' --include='packages/ops-core/***' --include='ops/' --include='ops/quadro.json' --include='ops/custos.json' --include='ops/config.json' --include='scripts/svp-expurgo.mjs' --exclude='*' '$ORIGEM/' '$DESTINO/'"
 run "chown -R svp-portal:svp-portal $DESTINO"
 if [ ! -f "$ENV" ]; then
   run "umask 077; cat > $ENV <<'EOF'
@@ -33,6 +33,17 @@ SVP_PORTAL_TRUST_PROXY=1
 # Backup: a chave é gerada por: node scripts/svp-backup-chave.mjs gerar /etc/svp-portal.backup-senha (600; valor nunca exibido)
 EOF"
 fi
+# Painel operacional (leitura no tailnet/loopback; decisões exigem senha). Estado em /var/lib/svp-ops (não vai ao Git).
+OPSD=/var/lib/svp-ops
+run "install -d -m 0750 -o svp-portal -g svp-portal $OPSD"
+run "install -m 0640 -o svp-portal -g svp-portal '$ORIGEM/ops/quadro.json' $OPSD/quadro.json"
+run "install -m 0640 -o svp-portal -g svp-portal '$ORIGEM/ops/custos.json' $OPSD/custos.json"
+run "node -e \"const c=JSON.parse(require('fs').readFileSync('$ORIGEM/ops/config.json','utf8'));c.dir='$OPSD';c.senhaPainel='$OPSD/painel-senha.json';c.backups.recuperacao='$OPSD/chave-backup-recuperacao.enc';c.custosIA=null;require('fs').writeFileSync('$OPSD/config.json',JSON.stringify(c,null,2))\" && chown svp-portal:svp-portal $OPSD/config.json"
+if [ ! -f /etc/svp-ops.env ]; then
+  TS="$(tailscale ip -4 2>/dev/null | head -1 || true)"
+  run "umask 077; printf 'OPS_HOST=%s\nOPS_PORT=4197\nOPS_CONFIG=$OPSD/config.json\n' '${TS:-127.0.0.1}' > /etc/svp-ops.env"
+fi
+run "install -m 0644 '$ORIGEM/deploy/svp-ops-painel.service' /etc/systemd/system/svp-ops-painel.service"
 run "install -m 0644 '$ORIGEM/deploy/svp-portal.service' /etc/systemd/system/svp-portal.service"
 run "install -m 0644 '$ORIGEM/deploy/svp-portal-saude.service' /etc/systemd/system/svp-portal-saude.service"
 run "install -m 0644 '$ORIGEM/deploy/svp-portal-saude.timer' /etc/systemd/system/svp-portal-saude.timer"
@@ -43,8 +54,9 @@ run "install -m 0755 '$ORIGEM/scripts/svp-portal-diagnostico.sh' /usr/local/bin/
 run "install -m 0644 '$ORIGEM/deploy/svp-portal-diagnostico.service' /etc/systemd/system/svp-portal-diagnostico.service"
 run "install -m 0644 '$ORIGEM/deploy/svp-portal-diagnostico.timer' /etc/systemd/system/svp-portal-diagnostico.timer"
 run "systemctl daemon-reload"
-run "systemctl enable --now svp-portal.service svp-portal-saude.timer svp-portal-diagnostico.timer"
+run "systemctl enable --now svp-portal.service svp-portal-saude.timer svp-portal-diagnostico.timer svp-ops-painel.service"
 # Gera a chave do backup se não existir (valor NUNCA exibido) e liga o timer. A cópia de recuperação cifrada é passo humano (BKP-2).
 [ -f /etc/svp-portal.backup-senha ] || run "node '$DESTINO/scripts/svp-backup-chave.mjs' gerar /etc/svp-portal.backup-senha && chown svp-portal:svp-portal /etc/svp-portal.backup-senha"
 if [ -f /etc/svp-portal.backup-senha ] || [ "${DRY_RUN:-0}" = 1 ]; then run "systemctl enable --now svp-portal-backup.timer"; else echo "Backup cifrado NÃO ativado: crie /etc/svp-portal.backup-senha (600, dono svp-portal, ≥16 caracteres) e rode: systemctl enable --now svp-portal-backup.timer"; fi
+echo "Painel operacional: veja o link de configuração da senha com: journalctl -u svp-ops-painel -n 20 --no-pager | grep 'Link de configuração' (uso único; repasse ao dono)."
 echo "Portal local em http://127.0.0.1:4195/saude (nenhuma exposição pública foi feita)."

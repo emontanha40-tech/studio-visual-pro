@@ -1,0 +1,17 @@
+{
+  "nome": "SVP",
+  "dir": "ops",
+  "portaPainel": 4197,
+  "servicos": [
+    {"id": "svp", "nome": "SVP (produção)", "porta": 4173, "gerenciado": false},
+    {"id": "hom", "nome": "SVP homologação", "porta": 4183, "gerenciado": false},
+    {"id": "agiliza1", "nome": "Agiliza-AI (4180)", "porta": 4180, "gerenciado": false},
+    {"id": "agiliza2", "nome": "Agiliza-AI (4181)", "porta": 4181, "gerenciado": false},
+    {"id": "assessor", "nome": "Assessor Studio", "porta": 8787, "gerenciado": false},
+    {"id": "portal", "nome": "Portal de briefing", "porta": 4195, "saude": "/saude", "gerenciado": true}
+  ],
+  "backups": {"dir": "/var/backups/svp-portal", "chave": "/etc/svp-portal.backup-senha", "recuperacao": "/var/lib/svp-ops/chave-backup-recuperacao.enc"},
+  "diagnosticoDir": "/var/lib/svp-portal/relatorios",
+  "senhaPainel": "/var/lib/svp-ops/painel-senha.json",
+  "custosIA": "data/orcamento-homologacao.jsonl"
+}

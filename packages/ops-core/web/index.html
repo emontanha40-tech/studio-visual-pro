@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Painel operacional</title><link rel="stylesheet" href="/painel.css"></head>
+<body><main>
+<h1 id="titulo">Painel operacional</h1><p class="sub" id="atualizado">Carregando…</p>
+<div id="aviso" class="aviso" role="status" hidden></div>
+<section id="login-box" class="card" hidden>
+  <b>Entrar como operador</b><label for="senha">Senha do painel</label><input id="senha" type="password" autocomplete="current-password"><p style="margin:8px 0 0"><button id="entrar">Entrar</button></p>
+</section>
+<section id="setup-box" class="card" hidden>
+  <b>Definir a senha do painel (uma única vez)</b><label for="nova">Senha (mín. 12 caracteres)</label><input id="nova" type="password" autocomplete="new-password"><p style="margin:8px 0 0"><button id="definir">Definir senha</button></p>
+</section>
+<h2>Progresso</h2><div id="progresso" class="grid"></div>
+<h2>Aprovações do operador</h2><div id="aprovacoes"></div>
+<h2>Serviços e recursos</h2><div id="servicos" class="grid"></div>
+<h2>Segurança e backups</h2><div id="seguranca" class="grid"></div>
+<h2>Senha de recuperação do backup</h2>
+<section class="card" id="recup"><p class="sub">Cifra a chave do backup com uma senha que só você conhece. A senha não é gravada. Exige login.</p>
+  <label for="rs">Senha de recuperação (mín. 12)</label><input id="rs" type="password" autocomplete="new-password"><label for="rc">Repita a senha</label><input id="rc" type="password" autocomplete="new-password">
+  <p style="margin:8px 0 0"><button id="rgerar">Gerar cópia de recuperação</button> <button class="sec" id="rbaixar">Baixar .enc</button></p></section>
+<h2>Custos</h2><div id="custos"></div>
+<h2>Tarefas e evidências</h2><div class="tabela"><table><thead><tr><th>ID</th><th>Tarefa</th><th>Dono</th><th>Estado</th><th>Evid.</th></tr></thead><tbody id="tarefas"></tbody></table></div>
+</main><script type="module" src="/painel.mjs"></script></body></html>

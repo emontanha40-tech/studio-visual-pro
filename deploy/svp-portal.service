@@ -19,6 +19,7 @@ PrivateDevices=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-MemoryMax=2500M          # inclui o clamscan (filho no mesmo cgroup: ~1,2 GB+ de assinaturas por varredura, uma por vez)
+# Inclui o clamscan (filho no mesmo cgroup: ~1,2 GB+ de assinaturas por varredura, uma por vez). Comentário NUNCA na mesma linha: o systemd ignora a diretiva.
+MemoryMax=2500M
 [Install]
 WantedBy=multi-user.target
