@@ -230,3 +230,11 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Achado: o GitHub mostra o repositório como público; avaliar voltar a privado.
 - Homologação real com IA: não realizada (sem acesso ao servidor e sem chave de IA na sessão).
 - Próximo passo: na conta nova, seguir a §9 de `docs/HANDOFF-SVP.md`.
+
+## Retomada na conta original: AWS, Remote Control e orçamento acumulado (2026-12-08)
+- Objetivo: retomar a homologação real do Esperança Viva sem depender de passos manuais no terminal.
+- Achados: o servidor é o Lightsail Linux `connect-projetos` (não o Mac); a produção em `/home/ubuntu/workspaces/Projetos/maquina-edicao-ia/studio-visual-pro` (porta 4173, `main`, 1 commit automático do Assessor Studio ainda não enviado ao GitHub); 4180 e 4181 pertencem ao Agiliza-AI; `ANTHROPIC_API_KEY` da produção devolve HTTP 401 (chave nova necessária); Assessor Studio roda em `127.0.0.1:8787`. Claude Code instalado no Lightsail com Remote Control ativo.
+- Mudanças: `src/slides-pro/ia.mjs` (razão acumulado com reserva prévia, liberação em 4xx, cobrança conservadora em falha ambígua), `scripts/svp-chave.sh`, `scripts/svp-hom.sh`, `scripts/gerar-esperanca-viva.mjs`, `scripts/homologacao.sh`, `server.mjs` (status com orçamento), `docs/HOMOLOGACAO-AWS-NUVEM.md`, testes em `tests/producaoKit.test.mjs`.
+- Verificações: ver o fechamento desta etapa abaixo.
+- Limitações: homologação real com IA ainda não executada (falta a chave nova); repositório público no GitHub; acervo comprado sem backup confirmado; imagem e áudio fora do medidor.
+- Próximo passo: o proprietário roda `bash scripts/svp-chave.sh` no Lightsail; depois `iniciar` e `gerar`.

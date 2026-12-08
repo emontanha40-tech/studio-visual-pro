@@ -1,32 +1,37 @@
-# Homologação sem Mac: nuvem e AWS Lightsail
+# Homologação sem Mac: Lightsail operado pelo Claude Code (Remote Control)
 
-Contexto (08/12/2026): o Mac do proprietário não existe mais. A produção está na AWS, o Dell é só interface e o iPhone é usado para consulta e criação. Este roteiro substitui o §9 do `HANDOFF-SVP.md` para esse cenário. As regras de custo e honestidade continuam as mesmas.
+Contexto (08/12/2026): a produção está no AWS Lightsail `connect-projetos` (Ubuntu, Tailscale `100.82.176.70`). O Dell é só interface, o iPhone consulta. A operação passa a ser feita pelo Claude Code instalado no Lightsail, conectado por Remote Control, coordenado pela sessão na nuvem. Regra permanente: **executar → validar → corrigir → testar → documentar**.
 
 ## Regras que não mudam
-- Não fazer merge do PR #4 nem alterar a produção (porta 4173) ou o banco dela.
-- Teto por geração: US$ 1,00 e 200 mil tokens. Sem chamadas pagas extras sem autorização.
-- Nenhuma chave no Git, no chat ou em log. Resultado sem IA nunca é apresentado como real.
+- Produção (porta 4173), banco da produção e Agiliza-AI (4180) nunca são tocados. Homologação: porta **4183**, pasta `svp-homologacao` (git worktree), nunca `studio-visual-pro`.
+- Orçamento: **US$ 2,00 no total** (razão acumulado) e US$ 1,00 e 200 mil tokens por geração.
+- Nenhuma chave no Git, no chat, em log ou em argumento de processo. Resultado sem IA nunca é apresentado como real.
 
-## Caminho 1: sessão na nuvem do Claude
-1. Crie `ANTHROPIC_API_KEY` como variável de ambiente do ambiente na nuvem (menu do ambiente, Edit). Use chave dedicada, com limite de gasto baixo, revogável. Chave da Anthropic não pode ser segredo de rede.
-2. Abra sessão nova nesse ambiente, na branch `claude/slides-pro-habilidades`.
-3. Rode `COM_IA=1 SVP_CHROMIUM_PATH=/opt/pw-browsers/chromium bash scripts/homologacao.sh`. Sem Tailscale, o script escuta em `127.0.0.1:4180`.
-4. As peças geradas e o relatório de consumo são publicados como página privada para ver no Dell e no iPhone. A aprovação com hash e o ZIP de entrega só valem no servidor.
+## Diagnóstico: por que os procedimentos manuais falharam
+| Sintoma | Causa | Solução aplicada |
+|---|---|---|
+| Sessão na nuvem sem acesso ao servidor | Tailscale é privado; as pontes de pasta do Dell não são oferecidas a sessões na nuvem | Claude Code instalado no Lightsail + `/remote-control`; sessão na nuvem envia mensagens a ele |
+| Sem ferramentas de navegador | Claude in Chrome não está conectado a esta sessão | Único passo humano: criar a chave no console da Anthropic |
+| `Permission denied (publickey)` do Dell | Dell sem chave SSH; Lightsail exige a `.pem` | Terminal do navegador do Lightsail (sem chave no Dell) |
+| Chave antiga da produção devolve HTTP 401 | Chave recusada pela Anthropic (formato correto: prefixo `sk-ant-`, 106 caracteres) | Chave nova e dedicada; a antiga nunca é reutilizada |
+| Portas 4180 e 4181 ocupadas | Agiliza-AI escuta nelas (outro projeto) | Homologação na 4183 |
+| Colar blocos longos com `read -s` | As linhas seguintes entram na fila do terminal e podem ser lidas como a chave | `scripts/svp-chave.sh` faz só isso, em um comando curto |
+| Comando bloqueado em `git push` | Classificador de permissões do Claude Code | Autorização explícita do proprietário a cada envio |
 
-## Caminho 2: Lightsail pelo SSH do Dell (PowerShell)
-```
-ssh -i <sua chave .pem> <usuario>@<IP do Lightsail>
-cd <pasta do projeto no servidor>
-git fetch origin claude/slides-pro-habilidades
-git worktree add ../svp-homologacao origin/claude/slides-pro-habilidades
-cd ../svp-homologacao
-COM_IA=1 BIND_HOST=<IP privado ou do Tailscale> bash scripts/homologacao.sh
-```
-- Nunca rode o script dentro da pasta da produção.
-- Sem `.env` de produção ao lado, a chave é lida de `ANTHROPIC_API_KEY` do ambiente do usuário.
-- Para abrir no iPhone sem expor a porta, use Tailscale no Lightsail ou um túnel SSH (`ssh -L 4180:127.0.0.1:4180 ...`). Não abra a 4180 no firewall público.
-- Atualizar depois: `git fetch origin && git checkout --detach origin/claude/slides-pro-habilidades`.
+## Controle de orçamento (src/slides-pro/ia.mjs)
+- **Reserva prévia:** antes de cada chamada paga grava-se no razão (`data/orcamento-homologacao.jsonl`) uma reserva com o teto real da saída (`max_tokens`: 8000 no texto, 2000 na visão). A chamada que passaria de qualquer limite é bloqueada antes de sair.
+- **Simultâneas:** as reservas em voo contam umas para as outras; o servidor também recusa duas gerações ao mesmo tempo (HTTP 429).
+- **Falhas:** erro 4xx (exceto 408) devolve a reserva; timeout, queda de rede, 5xx ou resposta ilegível ficam **cobrados pelo valor reservado** (falha ambígua = cobrada). Reserva sem liquidação (processo caiu) continua contada.
+- **Liquidação:** o uso real (`usage` da API) substitui a reserva.
+- **Falha fechada:** razão ilegível bloqueia toda chamada paga. Sem preço configurado, o provedor não é chamado.
+- **Limites conhecidos:** o razão protege um único processo do servidor; geração de imagem e transcrição de áudio não passam pelo medidor (desligadas na homologação). O limite do workspace da Anthropic (US$ 5) é a proteção final, e o consumo deve ser conferido no console.
+
+## Procedimento automatizado (no Lightsail, em `svp-homologacao`)
+1. **Única etapa humana:** `bash scripts/svp-chave.sh` (digita a chave, sem eco; ela é validada e gravada em `~/.config/svp/anthropic.key`, permissão 600, fora do repositório).
+2. `bash scripts/svp-hom.sh iniciar`: valida a chave (HTTP 200), confere a porta 4183, sobe o servidor só com IA da cópia e mostra o orçamento.
+3. `bash scripts/svp-hom.sh gerar`: gera o Esperança Viva (12 peças e apresentação) pelo mesmo caminho da tela; recusa o modo local; grava o relatório em `output/homologacao-relatorio/`.
+4. `bash scripts/svp-hom.sh status` e `parar` (para só o PID da cópia, verificado pelo diretório).
+5. Revisão e aprovação humana: `http://100.82.176.70:4183/revisao` (Dell e iPhone, mesma conta do Tailscale).
 
 ## Verificação
-- `npm run check` e `SVP_CHROMIUM_PATH=<chromium> npm test` (172/172 em 08/12/2026).
-- Depois da geração, registre `consumo` e `tempos` da resposta em `PROGRESSO.md`.
+`npm run check` e `SVP_CHROMIUM_PATH=<chromium> npm test`.

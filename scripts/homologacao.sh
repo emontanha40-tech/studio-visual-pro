@@ -24,6 +24,10 @@ npm run check >/dev/null && echo "npm run check: ok"
 echo "== 4/5 Configuração"
 # Isolamento: da produção vêm SÓ as chaves de IA (nunca banco, pastas ou portas). Arquivo legível só pelo usuário.
 CHAVES='^(ANTHROPIC_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|FAL_KEY|SVP_IA_MCP_URL|SVP_IA_MCP_TOKEN|SVP_IA_MCP_TOOL_[A-Z]+|SLIDES_PRO_[A-Z_]*MODEL|SVP_PRECO_[A-Z]+_(IN|OUT)|SVP_ORCAMENTO_USD|SVP_REGRA_[A-Z]+)='
+# Chave guardada pelo scripts/svp-chave.sh (fora do repositório): só entra no ambiente DESTE processo.
+if [ "${COM_IA:-0}" = "1" ] && [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -s "${SVP_KEY_FILE:-$HOME/.config/svp/anthropic.key}" ]; then
+  ANTHROPIC_API_KEY="$(cat "${SVP_KEY_FILE:-$HOME/.config/svp/anthropic.key}")"; export ANTHROPIC_API_KEY
+fi
 # Chaves vêm do .env da produção (servidor) OU, sem produção por perto (nuvem/AWS), de ANTHROPIC_API_KEY já definida no ambiente.
 if [ "${COM_IA:-0}" = "1" ] && { [ -f "$PROD/.env" ] || [ -n "${ANTHROPIC_API_KEY:-}" ]; }; then
   ( umask 077; if [ -f "$PROD/.env" ]; then grep -E "$CHAVES" "$PROD/.env" > .env || true; else : > .env; fi )
@@ -60,6 +64,7 @@ echo "== 5/5 Subindo em http://$IP:$PORTA"
 export PORT="$PORTA" BIND_HOST="$IP" ALLOWED_HOSTS="$IP,$IP:$PORTA${NOME:+,$NOME,$NOME:$PORTA}"
 node server.mjs > homologacao.log 2>&1 &
 PID=$!
+echo "$PID" > homologacao.pid
 for _ in $(seq 1 30); do curl -fsS "http://$IP:$PORTA/api/slides-pro/status" >/dev/null 2>&1 && break; sleep 1; done
 if curl -fsS "http://$IP:$PORTA/api/time" >/dev/null; then
   echo ""

@@ -114,9 +114,9 @@ test('medidor: teto em US$ recusa provedor sem preço e para antes de passar do 
   const m = criarMedidor({ SVP_ORCAMENTO_USD: '0.05', SVP_PRECO_ANTHROPIC_IN: '2', SVP_PRECO_ANTHROPIC_OUT: '10' });
   assert.equal(m.resumo().tetoUSD, 0.05);
   assert.throws(() => m.reservar(100, 'qa', 'gemini'), (e) => e.constructor.name === 'PrecoAusente' && !/orçamento de tokens/.test(e.message));
-  m.reservar(1000, 'kit', 'anthropic'); // 0,002 + 0,04 de reserva de saída = 0,042 ≤ 0,05
-  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 2000 }); // gasto 0,022
-  assert.throws(() => m.reservar(1000, 'kit', 'anthropic'), /orçamento de tokens.*US\$/);
+  const b = m.reservar(1000, 'kit', 'anthropic', { saidaMax: 4000 }); // 0,002 + 0,04 de reserva de saída = 0,042 ≤ 0,05
+  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 2000, bilhete: b }); // gasto 0,022
+  assert.throws(() => m.reservar(1000, 'kit', 'anthropic', { saidaMax: 4000 }), /orçamento de tokens.*US\$/);
   assert.equal(criarMedidor({}).resumo().tetoUSD, null);
 });
 
@@ -133,17 +133,31 @@ test('rotas de revisão: 404 sem produção, caminho de arquivo seguro', async (
   assert.match(await pag.text(), /Revisão e aprovação/);
 });
 
-test('medidor: teto TOTAL em US$ acumula em razão persistente, sobrevive a nova geração e falha fechada', async () => {
+test('medidor: teto TOTAL em US$ — reserva prévia, chamadas simultâneas, falhas e razão persistente (falha fechada)', async () => {
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-razao-'));
   const env = { SVP_ORCAMENTO_USD: '1', SVP_ORCAMENTO_TOTAL_USD: '0.09', SVP_LEDGER_PATH: path.join(dir, 'r.jsonl'), SVP_PRECO_ANTHROPIC_IN: '2', SVP_PRECO_ANTHROPIC_OUT: '10' };
-  const g1 = criarMedidor(env);
-  g1.reservar(1000, 'kit', 'anthropic');
-  g1.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 4000, saida: 5000 }); // 0.008 + 0.050 = 0.058
-  assert.equal(g1.resumo().acumuladoUSD, 0.058);
-  const g2 = criarMedidor(env); // nova geração (novo medidor) enxerga o acumulado
-  assert.throws(() => g2.reservar(1000, 'kit', 'anthropic'), /TOTAL/);
+  const op = { saidaMax: 4000 }; // cada chamada reserva 1000 in + 4000 out = US$ 0,042
+  const m = criarMedidor(env);
+  // simultâneas: as reservas em voo se enxergam; a terceira passaria de 0,09
+  const b1 = m.reservar(1000, 'kit', 'anthropic', op), b2 = m.reservar(1000, 'peca', 'anthropic', op);
+  assert.throws(() => m.reservar(1000, 'peca', 'anthropic', op), /TOTAL/);
+  // erro 4xx: a API recusou, nada cobrado, reserva devolvida
+  m.falhar(b2, Object.assign(new Error('x'), { status: 400 }));
+  assert.equal(m.resumo().acumuladoUSD, 0.042);
+  // falha ambígua (timeout/5xx/queda): fica cobrada pelo valor reservado
+  const b3 = m.reservar(1000, 'refino', 'anthropic', op);
+  m.falhar(b3, new Error('timeout'));
+  assert.equal(m.resumo().acumuladoUSD, 0.084);
+  assert.equal(m.resumo().porEtapa['refino:falha'].chamadas, 1);
+  // liquidação com uso real menor troca a reserva pelo custo real
+  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 500, bilhete: b1 }); // 0,002 + 0,005
+  assert.equal(m.resumo().acumuladoUSD, 0.049);
+  // nova geração (novo medidor/processo) enxerga o acumulado; reserva sem liquidação (queda) segue contada
+  const m2 = criarMedidor(env);
+  assert.throws(() => m2.reservar(1000, 'kit', 'anthropic', op), /TOTAL/); // 0,049 + 0,042 = 0,091 > 0,09
+  assert.equal(m2.resumo().acumuladoUSD, 0.049);
+  // razão ilegível: falha fechada, nenhuma chamada paga sai
   fs.writeFileSync(env.SVP_LEDGER_PATH, 'lixo\n');
-  assert.throws(() => criarMedidor(env).reservar(10, 'kit', 'anthropic'), /ilegível/);
-  assert.equal(fs.statSync(path.join(dir)).isDirectory(), true);
+  assert.throws(() => criarMedidor(env).reservar(10, 'kit', 'anthropic', op), /ilegível/);
 });

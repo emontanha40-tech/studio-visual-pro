@@ -61,13 +61,22 @@ const textoDe = (conteudo) => conteudo.filter((c) => c.type === 'text').map((c) 
 export const estimarTokens = (t) => Math.ceil(String(t || '').length / 4);
 export class OrcamentoEsgotado extends Error {}
 export class PrecoAusente extends Error {} // não é "orçamento esgotado": o roteador tenta o próximo provedor
-// Razão acumulado (JSONL, uma linha por chamada): sobrevive a reinícios e soma todas as gerações.
-// Ativo com SVP_ORCAMENTO_TOTAL_USD (teto total em US$). Falha fechada: razão ilegível = chamada recusada.
+// Razão acumulado (JSONL): sobrevive a reinícios e soma todas as gerações. Ativo com SVP_ORCAMENTO_TOTAL_USD.
+// Cada chamada paga grava uma RESERVA antes de sair (teto da saída incluído) e uma LIQUIDAÇÃO depois ('real') ou
+// uma 'liberada' (erro 4xx: a API recusou, nada foi cobrado). Reserva sem liquidação (queda do processo, timeout,
+// 5xx) continua contada como gasto: falha ambígua é tratada como cobrada. Razão ilegível = chamadas pagas bloqueadas.
 export function lerRazao(caminho) {
-  let g = 0;
   let texto;
   try { texto = fs.readFileSync(caminho, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return 0; throw e; }
-  for (const l of texto.split('\n')) { if (!l.trim()) continue; g += Number(JSON.parse(l).custoUSD) || 0; }
+  const porId = new Map();
+  let n = 0;
+  for (const l of texto.split('\n')) {
+    if (!l.trim()) continue;
+    const o = JSON.parse(l);
+    porId.set(o.id || `legado-${n++}`, o.tipo === 'liberada' ? 0 : Number(o.custoUSD) || 0);
+  }
+  let g = 0;
+  for (const v of porId.values()) g += v;
   return g;
 }
 export function criarMedidor(env = process.env) {
@@ -76,38 +85,65 @@ export function criarMedidor(env = process.env) {
   const totalUSD = Number(env.SVP_ORCAMENTO_TOTAL_USD || 0);
   const razaoPath = totalUSD > 0 ? path.resolve(env.SVP_LEDGER_PATH || 'data/orcamento-ia.jsonl') : null;
   const acumulado = () => { try { return lerRazao(razaoPath); } catch { throw new OrcamentoEsgotado(`razão de gastos ilegível (${razaoPath}); chamadas pagas bloqueadas por segurança`); } };
-  const SAIDA_RESERVA = 4000; // saída máxima presumida por chamada, para a reserva em US$
+  const gravar = (o) => {
+    if (!razaoPath) return;
+    fs.mkdirSync(path.dirname(razaoPath), { recursive: true });
+    fs.appendFileSync(razaoPath, JSON.stringify({ ts: new Date().toISOString(), ...o }) + '\n', { mode: 0o600 });
+  };
+  const SAIDA_RESERVA = 8000; // = max_tokens das chamadas de texto: teto real da saída de uma chamada
   const preco = (prov) => {
     const P = String(prov).toUpperCase(), pin = Number(env[`SVP_PRECO_${P}_IN`]), pout = Number(env[`SVP_PRECO_${P}_OUT`]);
     return env[`SVP_PRECO_${P}_IN`] && env[`SVP_PRECO_${P}_OUT`] && Number.isFinite(pin) && Number.isFinite(pout) && pin >= 0 && pout >= 0 ? { in: pin, out: pout } : null;
   };
   const chamadas = [];
+  const pend = new Map(); // bilhete -> reserva em voo desta geração (chamadas simultâneas enxergam umas às outras)
+  let seq = 0;
   const total = () => chamadas.reduce((a, c) => a + c.entrada + c.saida, 0);
+  const pendTok = () => [...pend.values()].reduce((a, r) => a + r.previsto, 0);
+  const pendUSD = () => [...pend.values()].reduce((a, r) => a + r.usd, 0);
   const gasto = () => chamadas.reduce((a, c) => { const p = preco(c.provedor); return a + (p ? (c.entrada * p.in + c.saida * p.out) / 1e6 : 0); }, 0);
   return {
     teto,
     tetoUSD: tetoUSD > 0 ? tetoUSD : null,
     total,
-    /** Lança OrcamentoEsgotado se a chamada prevista passa do teto. */
-    /** Lança OrcamentoEsgotado se a chamada prevista passa do teto de tokens ou do teto em US$ (SVP_ORCAMENTO_USD).
-     *  Com teto em US$, provedor sem preço configurado é recusado (sem preço não há como medir o gasto). */
-    reservar(previsto, etapa, provedor) {
-      if (total() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total()} de ${teto}) na etapa ${etapa || '?'}`);
-      if (!(tetoUSD > 0) && !(totalUSD > 0)) return;
-      const p = provedor && preco(provedor);
-      if (!p) throw new PrecoAusente(`teto em US$ ativo e preço de ${provedor || '?'} não configurado (SVP_PRECO_${String(provedor || 'X').toUpperCase()}_IN/_OUT)`);
-      const previstoUSD = (previsto * p.in + SAIDA_RESERVA * p.out) / 1e6;
-      if (totalUSD > 0) { const ac = acumulado(); if (ac + previstoUSD > totalUSD) throw new OrcamentoEsgotado(`orçamento TOTAL em US$ esgotado (acumulado ${ac.toFixed(4)} + previsto ${previstoUSD.toFixed(4)} > ${totalUSD}) na etapa ${etapa || '?'}`); }
-      if (tetoUSD > 0 && gasto() + previstoUSD > tetoUSD) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado em US$ (gasto ${gasto().toFixed(4)} + previsto ${previstoUSD.toFixed(4)} > teto ${tetoUSD}) na etapa ${etapa || '?'}`);
-    },
-    registrar({ provedor, etapa = 'geral', entrada = 0, saida = 0, estimado = false, imagens = 0 }) {
-      chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens });
-      if (razaoPath) {
-        const p = preco(provedor);
-        const custoUSD = p ? (entrada * p.in + saida * p.out) / 1e6 : null;
-        fs.mkdirSync(path.dirname(razaoPath), { recursive: true });
-        fs.appendFileSync(razaoPath, JSON.stringify({ ts: new Date().toISOString(), provedor, etapa, entrada, saida, imagens, estimado, custoUSD }) + '\n', { mode: 0o600 });
+    /** Reserva ANTES da chamada e devolve um bilhete (passe-o a registrar/falhar/liberar).
+     *  Lança OrcamentoEsgotado se (gasto + reservas em voo + esta chamada, com a saída no teto) passa de qualquer limite:
+     *  tokens da geração, US$ da geração ou US$ TOTAL acumulado. Com teto em US$, provedor sem preço é recusado. */
+    reservar(previsto, etapa, provedor, { saidaMax = SAIDA_RESERVA } = {}) {
+      if (total() + pendTok() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total() + pendTok()} de ${teto}) na etapa ${etapa || '?'}`);
+      let usd = 0;
+      if (tetoUSD > 0 || totalUSD > 0) {
+        const p = provedor && preco(provedor);
+        if (!p) throw new PrecoAusente(`teto em US$ ativo e preço de ${provedor || '?'} não configurado (SVP_PRECO_${String(provedor || 'X').toUpperCase()}_IN/_OUT)`);
+        usd = (previsto * p.in + saidaMax * p.out) / 1e6;
+        if (tetoUSD > 0 && gasto() + pendUSD() + usd > tetoUSD) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado em US$ (gasto ${gasto().toFixed(4)} + em voo ${pendUSD().toFixed(4)} + previsto ${usd.toFixed(4)} > teto ${tetoUSD}) na etapa ${etapa || '?'}`);
+        if (totalUSD > 0) { const ac = acumulado(); if (ac + usd > totalUSD) throw new OrcamentoEsgotado(`orçamento TOTAL em US$ esgotado (acumulado ${ac.toFixed(4)} + previsto ${usd.toFixed(4)} > ${totalUSD}) na etapa ${etapa || '?'}`); }
       }
+      const bilhete = `${process.pid}-${Date.now()}-${++seq}`;
+      pend.set(bilhete, { previsto, usd, provedor, etapa, saidaMax });
+      gravar({ tipo: 'reserva', id: bilhete, provedor, etapa, entrada: previsto, saida: saidaMax, custoUSD: usd });
+      return bilhete;
+    },
+    registrar({ provedor, etapa = 'geral', entrada = 0, saida = 0, estimado = false, imagens = 0, bilhete = null }) {
+      if (bilhete) pend.delete(bilhete);
+      chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens });
+      const p = preco(provedor);
+      gravar({ tipo: 'real', id: bilhete || `${process.pid}-${Date.now()}-${++seq}`, provedor, etapa, entrada, saida, imagens, estimado, custoUSD: p ? (entrada * p.in + saida * p.out) / 1e6 : null });
+    },
+    /** Chamada recusada pela API (erro 4xx, exceto 408): nada foi cobrado, a reserva é devolvida. */
+    liberar(bilhete) {
+      if (!pend.delete(bilhete)) return;
+      gravar({ tipo: 'liberada', id: bilhete });
+    },
+    /** Chamada que falhou: 4xx libera; qualquer outra falha (timeout, queda de rede, 5xx, resposta ilegível) fica COBRADA pelo valor reservado. */
+    falhar(bilhete, erro) {
+      const r = pend.get(bilhete);
+      if (!r) return;
+      const st = Number(erro?.status);
+      if (st >= 400 && st < 500 && st !== 408) { this.liberar(bilhete); return; }
+      pend.delete(bilhete);
+      chamadas.push({ provedor: r.provedor, etapa: `${r.etapa}:falha`, entrada: r.previsto, saida: r.saidaMax, estimado: true, imagens: 0 });
+      gravar({ tipo: 'real', id: bilhete, provedor: r.provedor, etapa: `${r.etapa}:falha`, entrada: r.previsto, saida: r.saidaMax, estimado: true, custoUSD: r.usd });
     },
     resumo() {
       const porEtapa = {};
@@ -120,7 +156,9 @@ export function criarMedidor(env = process.env) {
       }
       return {
         chamadas: chamadas.length, tokensEntrada: chamadas.reduce((a, c) => a + c.entrada, 0), tokensSaida: chamadas.reduce((a, c) => a + c.saida, 0),
-        teto, tetoUSD: tetoUSD > 0 ? tetoUSD : null, totalUSD: totalUSD > 0 ? totalUSD : null, acumuladoUSD: razaoPath ? (() => { try { return Math.round(lerRazao(razaoPath) * 10000) / 10000; } catch { return null; } })() : null, estimado: chamadas.some((c) => c.estimado), porEtapa,
+        teto, tetoUSD: tetoUSD > 0 ? tetoUSD : null, totalUSD: totalUSD > 0 ? totalUSD : null,
+        acumuladoUSD: razaoPath ? (() => { try { return Math.round(lerRazao(razaoPath) * 10000) / 10000; } catch { return null; } })() : null,
+        estimado: chamadas.some((c) => c.estimado), porEtapa,
         custoUSD: custoConhecido ? Math.round(custo * 10000) / 10000 : null,
         custoObs: custoConhecido ? 'calculado com os preços configurados no servidor' : chamadas.length ? 'configure SVP_PRECO_<PROVEDOR>_IN/_OUT para ver o custo em US$' : 'nenhuma chamada paga',
       };
@@ -140,7 +178,7 @@ export function provedoresTexto(env = process.env) {
 
 export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.fetch, medidor = null } = {}) {
   const sinal = () => AbortSignal.timeout(TIMEOUT(env));
-  const falha = async (r, nome) => { throw new Error(`${nome} falhou (HTTP ${r.status}): ${(await r.text().catch(() => '')).slice(0, 200)}`); };
+  const falha = async (r, nome) => { const e = new Error(`${nome} falhou (HTTP ${r.status}): ${(await r.text().catch(() => '')).slice(0, 200)}`); e.status = r.status; throw e; };
   const mcp = mcpConfigurado(env) ? clienteMcp({ env, fetchImpl }) : null;
   const brutos = {
     // Hub de IAs: a etapa pede o melhor modelo para a tarefa ("refino" ou "roteiro"); o hub escolhe e cruza.
@@ -188,11 +226,12 @@ export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.f
   // Cada cliente passa pelo medidor: reserva antes (teto por geração), registra o uso real depois (ou estimado).
   return Object.fromEntries(Object.entries(brutos).map(([nome, fn]) => [nome, async (args) => {
     const previsto = estimarTokens(args.system) + estimarTokens(args.user);
-    medidor?.reservar(previsto, args.etapa, nome);
-    const r = await fn(args);
+    const bilhete = medidor?.reservar(previsto, args.etapa, nome);
+    let r;
+    try { r = await fn(args); } catch (e) { medidor?.falhar(bilhete, e); throw e; }
     const texto = typeof r === 'string' ? r : r.texto;
     const uso = typeof r === 'object' && r.uso;
-    medidor?.registrar({ provedor: nome, etapa: args.etapa, entrada: uso ? uso.entrada : previsto, saida: uso ? uso.saida : estimarTokens(texto), estimado: !uso });
+    medidor?.registrar({ provedor: nome, etapa: args.etapa, entrada: uso ? uso.entrada : previsto, saida: uso ? uso.saida : estimarTokens(texto), estimado: !uso, bilhete });
     return texto;
   }]));
 }
@@ -210,9 +249,11 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
   const POR_IMAGEM = 1600; // estimativa conservadora de tokens por imagem até 768 px
   const medir = async (nome, args, fn) => {
     const previsto = estimarTokens(args.system) + estimarTokens(args.user) + POR_IMAGEM * args.imagens.length;
-    medidor?.reservar(previsto, args.etapa || 'qa', nome);
-    const { texto, uso } = await fn();
-    medidor?.registrar({ provedor: nome, etapa: args.etapa || 'qa', entrada: uso?.entrada ?? previsto, saida: uso?.saida ?? estimarTokens(texto), estimado: !uso, imagens: args.imagens.length });
+    const bilhete = medidor?.reservar(previsto, args.etapa || 'qa', nome, { saidaMax: 2000 }); // = max_tokens da visão
+    let res;
+    try { res = await fn(); } catch (e) { medidor?.falhar(bilhete, e); throw e; }
+    const { texto, uso } = res;
+    medidor?.registrar({ provedor: nome, etapa: args.etapa || 'qa', entrada: uso?.entrada ?? previsto, saida: uso?.saida ?? estimarTokens(texto), estimado: !uso, imagens: args.imagens.length, bilhete });
     return texto;
   };
   const c = {};
@@ -226,7 +267,7 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
         generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
       }),
     });
-    if (!r.ok) throw new Error(`Gemini visão falhou (HTTP ${r.status})`);
+    if (!r.ok) throw Object.assign(new Error(`Gemini visão falhou (HTTP ${r.status})`), { status: r.status });
     const d = await r.json();
     return { texto: d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '', uso: d.usageMetadata && { entrada: d.usageMetadata.promptTokenCount || 0, saida: d.usageMetadata.candidatesTokenCount || 0 } };
   });
@@ -239,7 +280,7 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
         messages: [{ role: 'user', content: [...args.imagens.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } })), { type: 'text', text: args.user }] }],
       }),
     });
-    if (!r.ok) throw new Error(`Claude visão falhou (HTTP ${r.status})`);
+    if (!r.ok) throw Object.assign(new Error(`Claude visão falhou (HTTP ${r.status})`), { status: r.status });
     const d = await r.json();
     return { texto: d.content?.find((x) => x.type === 'text')?.text || '', uso: d.usage && { entrada: d.usage.input_tokens || 0, saida: d.usage.output_tokens || 0 } };
   });
