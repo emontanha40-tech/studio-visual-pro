@@ -15,3 +15,9 @@ Autoauditoria da equipe de desenvolvimento não substitui auditoria independente
 | Pontos a pedir ao auditor | CSRF no POST do link (token na URL), enumeração de links por força bruta, comportamento atrás do proxy escolhido, PDFs maliciosos que o ClamAV não detecta, retenção/expurgo automático | — |
 
 Limitações conhecidas: sem login do cliente (quem tem o link edita); antivírus não detecta tudo; rotas internas `/api/clientes` sem login (rede privada, decisão do proprietário).
+
+## Autoauditoria técnica executada (08/12/2026)
+`node scripts/auditoria-portal.mjs` (também roda na suíte): 30/30 controles — rotas fora do escopo (12 caminhos, incluindo `.env`, `package.json`, código e banco) devolvem 404; path traversal; cabeçalhos (CSP, nosniff, no-referrer, no-store, noindex, frame-ancestors); link inexistente = malformado; XSS armazenado como texto; JSON grande/ inválido; DELETE; executável e SVG recusados; sem documento/hash na resposta; força bruta de links (429); smuggling CL+TE.
+**Defeito encontrado e corrigido nesta rodada:** envio de JSON acima do limite derrubava a conexão sem a resposta 413 (a mesma classe do arquivo grande). Corrigido em `portal.mjs` (`corpo`), com a conexão fechada só depois de responder.
+Outras melhorias da rodada: portal isolado do banco de kits (`SVP_CLIENTES_DB` próprio) e sem dependência do restante do SVP (roda só com `portal.mjs`, `portal/`, `src/clientes/`); varredura de antivírus em fila (uma por vez, 120 s); versão do texto aceito registrada com cada consentimento; backup cifrado AES-256-GCM com prova de restauração a partir do arquivo cifrado; expurgo por retenção (simulação por padrão).
+**Não coberto (para o auditor independente):** testes de carga/DoS, configuração real do Cloudflare/WAF, hardening do host, varredura de dependências (o portal não usa pacotes externos), revisão jurídica.

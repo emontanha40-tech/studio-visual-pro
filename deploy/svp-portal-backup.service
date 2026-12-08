@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup cifrado diário do portal (com prova de restauração)
+[Service]
+Type=oneshot
+User=svp-portal
+EnvironmentFile=/etc/svp-portal.env
+Environment=SVP_BACKUP_SENHA_ARQ=/etc/svp-portal.backup-senha
+WorkingDirectory=/opt/svp-portal
+ExecStart=/usr/bin/env node scripts/svp-backup.mjs cifrado /var/backups/svp-portal
+ReadWritePaths=/var/backups/svp-portal /var/lib/svp-portal

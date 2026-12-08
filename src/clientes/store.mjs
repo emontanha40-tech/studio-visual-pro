@@ -5,7 +5,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { PROJECT_ROOT } from '../brand/htmlGenerator.mjs';
+import { fileURLToPath } from 'node:url';
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export const STATUS_PROJETO = ['novo', 'em_analise', 'em_producao', 'entregue', 'arquivado'];
 export const TIPOS_CLIENTE = ['igreja', 'empresa', 'pessoa', 'outro'];
@@ -15,6 +16,7 @@ export const CAMPOS_BRIEFING = {
   tema: 120, publico: 200, data: 60, local: 160, tom: 160, cores: 160, textos: 800, referencias: 600, observacoes: 800,
 };
 export const MAX_ANEXO_BYTES = 40 * 1024 * 1024; // por arquivo: folgado para fotos de celular e PDFs de arte
+export const VERSAO_TERMOS = '2026-12-minuta-1'; // versão do texto de privacidade/consentimento aceito (muda a cada revisão do texto)
 export const MAX_ANEXOS = 10; // por projeto
 export const MAX_ANEXOS_TOTAL = 300 * 1024 * 1024;
 /** Tipo real pelos primeiros bytes (a extensão e o Content-Type enviados pelo cliente não valem). null = não permitido. */
@@ -67,7 +69,7 @@ export function validarCliente(d = {}) {
   return { c, erros };
 }
 
-export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(PROJECT_ROOT, 'data', 'studio.db'), { dirAnexos } = {}) {
+export function abrirClientes(dbPath = process.env.SVP_CLIENTES_DB || path.join(PROJECT_ROOT, 'data', 'clientes.db'), { dirAnexos } = {}) {
   const raizAnexos = dirAnexos || (dbPath === ':memory:' ? fs.mkdtempSync(path.join(os.tmpdir(), 'svp-anexos-')) : path.join(path.dirname(dbPath), 'anexos-clientes'));
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
@@ -89,6 +91,7 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
   CREATE INDEX IF NOT EXISTS projetos_cliente ON projetos(cliente_id);
   CREATE INDEX IF NOT EXISTS clientes_nome ON clientes(nome COLLATE NOCASE);`);
   if (!db.prepare("SELECT 1 FROM pragma_table_info('anexos') WHERE name = 'varredura'").get()) db.exec("ALTER TABLE anexos ADD COLUMN varredura TEXT NOT NULL DEFAULT 'pendente'; ALTER TABLE anexos ADD COLUMN varredura_detalhe TEXT; ALTER TABLE anexos ADD COLUMN varredura_em INTEGER;");
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('clientes') WHERE name = 'aceite_versao'").get()) db.exec('ALTER TABLE clientes ADD COLUMN aceite_versao TEXT');
   const pub = (r) => r && ({ id: r.id, nome: r.nome, tipo: r.tipo, responsavel: r.responsavel, whatsapp: r.whatsapp, email: r.email, documento: r.documento,
     cidade: r.cidade, observacoes: r.observacoes, criadoEm: r.criado_em, atualizadoEm: r.atualizado_em, ...(r.projetos != null ? { projetos: r.projetos } : {}) });
   const proj = (r) => r && ({ linkAtivo: Boolean(r.token_hash && r.token_expira_em > Date.now()), linkExpiraEm: r.token_hash ? r.token_expira_em : null, id: r.id, clienteId: r.cliente_id, titulo: r.titulo, status: r.status, criadoEm: r.criado_em, atualizadoEm: r.atualizado_em });
@@ -169,8 +172,8 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       db.exec('BEGIN');
       try {
         const cli = db.prepare('SELECT cliente_id FROM projetos WHERE id = ?').get(v.projetoId).cliente_id;
-        db.prepare('UPDATE clientes SET responsavel=?, whatsapp=?, email=?, documento=?, cidade=?, aceite_lgpd_em=COALESCE(aceite_lgpd_em, ?), atualizado_em=? WHERE id=?')
-          .run(c.responsavel, c.whatsapp, c.email, c.documento, c.cidade, aceite === true ? agora : null, agora, cli);
+        db.prepare('UPDATE clientes SET responsavel=?, whatsapp=?, email=?, documento=?, cidade=?, aceite_lgpd_em=COALESCE(aceite_lgpd_em, ?), aceite_versao=COALESCE(aceite_versao, ?), atualizado_em=? WHERE id=?')
+          .run(c.responsavel, c.whatsapp, c.email, c.documento, c.cidade, aceite === true ? agora : null, aceite === true ? VERSAO_TERMOS : null, agora, cli);
         const versao = (db.prepare('SELECT MAX(versao) m FROM briefings WHERE projeto_id = ?').get(v.projetoId).m || 0) + 1;
         db.prepare('INSERT INTO briefings (projeto_id, versao, dados_json, enviado_em) VALUES (?,?,?,?)').run(v.projetoId, versao, JSON.stringify(dados), agora);
         db.prepare("UPDATE projetos SET status = CASE WHEN status = 'novo' THEN 'em_analise' ELSE status END, atualizado_em = ? WHERE id = ?").run(agora, v.projetoId);
@@ -227,6 +230,15 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       if (!a || a.varredura === 'infectado') return null; // infectado nunca é entregue
       const caminho = path.join(raizAnexos, String(a.projeto_id), a.arquivo);
       return fs.existsSync(caminho) ? { nome: a.nome, tipo: a.tipo, caminho, varredura: a.varredura } : null;
+    },
+    /** Expurgo por retenção: projetos entregues/arquivados há mais de `meses` (padrão 24) e clientes que ficaram sem projeto e sem atividade. dryRun lista sem apagar. */
+    expurgar({ meses = 24, dryRun = true, agora = Date.now() } = {}) {
+      const corte = agora - meses * 30 * 86400000;
+      const projetos = db.prepare("SELECT id FROM projetos WHERE status IN ('entregue','arquivado') AND atualizado_em < ?").all(corte).map((r) => r.id);
+      if (!dryRun) for (const id of projetos) this.excluirProjeto(id);
+      const clientes = db.prepare('SELECT c.id FROM clientes c WHERE c.atualizado_em < ? AND NOT EXISTS (SELECT 1 FROM projetos p WHERE p.cliente_id = c.id)').all(corte).map((r) => r.id);
+      if (!dryRun) for (const id of clientes) this.excluirCliente(id);
+      return { dryRun, projetos, clientes };
     },
     excluirProjeto(projetoId) {
       const id = Number(projetoId);

@@ -22,7 +22,7 @@ test('cadastro: valida, higieniza e relaciona clientes e projetos', () => {
 });
 
 test('API interna de clientes e página /clientes', async (t) => {
-  const server = createServer({ env: { STUDIO_DB_PATH: ':memory:', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', OPENAI_API_KEY: '' } });
+  const server = createServer({ env: { SVP_CLIENTES_DB: ':memory:', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', OPENAI_API_KEY: '' } });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (u, b) => fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
@@ -92,7 +92,7 @@ test('portal: limite de tentativas com token inexistente', async (t) => {
 });
 
 test('API interna gera link sem expor o hash e o link só vale uma vez', async (t) => {
-  const server = createServer({ env: { STUDIO_DB_PATH: ':memory:', SVP_PORTAL_URL: 'https://briefing.exemplo.com.br/' } });
+  const server = createServer({ env: { SVP_CLIENTES_DB: ':memory:', SVP_PORTAL_URL: 'https://briefing.exemplo.com.br/' } });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (u, b = {}) => fetch(base + u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
@@ -108,7 +108,7 @@ test('API interna gera link sem expor o hash e o link só vale uma vez', async (
 });
 
 test('rotas internas de clientes recusam escrita de outra origem', async (t) => {
-  const server = createServer({ env: { STUDIO_DB_PATH: ':memory:' } });
+  const server = createServer({ env: { SVP_CLIENTES_DB: ':memory:' } });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));
   const base = `http://127.0.0.1:${server.address().port}`;
   const r = await fetch(base + '/api/clientes', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://site-mau.example' }, body: JSON.stringify({ nome: 'Intruso' }) });
@@ -144,7 +144,7 @@ test('briefing do cliente vira pré-preenchimento do Slides PRO, sem gerar nada'
   assert.match(r.campos.direcao, /Tom: acolhedor/);
   assert.equal(r.origem.versao, 1);
   assert.equal(r.campos.whatsapp, undefined, 'contato do cadastro não vira texto impresso');
-  const server = createServer({ env: { STUDIO_DB_PATH: ':memory:' } });
+  const server = createServer({ env: { SVP_CLIENTES_DB: ':memory:' } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); t.after(() => new Promise((ok) => server.close(ok)));
   const base = `http://127.0.0.1:${server.address().port}`;
   assert.equal((await fetch(`${base}/api/projetos/999/prefill`)).status, 404);
@@ -187,7 +187,7 @@ test('anexos do cliente: magic bytes, limites, isolamento e download seguro', as
   assert.equal((await fetch(`${base}/api/b/${'a'.repeat(43)}/anexos`, { method: 'POST', body: png })).status, 404);
 
   const a = store.listarAnexos(p.id).find((x) => x.tipo === 'application/pdf');
-  const server = createServer({ env: { STUDIO_DB_PATH: ':memory:' } });
+  const server = createServer({ env: { SVP_CLIENTES_DB: ':memory:' } });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));
   assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/projetos/1/anexos/1`)).status, 404);
   const lido = store.lerAnexo(p.id, a.id);
@@ -296,4 +296,59 @@ test('backup: copia banco e anexos, restaura em pasta temporária e detecta corr
   assert.equal(ruim.ok, false);
   assert.ok(ruim.falhas.some((f) => /hash diferente/.test(f)));
   store.close();
+});
+
+test('retenção: expurgo simula por padrão, só apaga entregues/arquivados antigos e registra a versão do aceite', async () => {
+  const { VERSAO_TERMOS } = await import('../src/clientes/store.mjs');
+  const s = abrirClientes(':memory:');
+  const c = s.criarCliente({ nome: 'Cliente Retencao' });
+  const velho = s.criarProjeto(c.id, 'Projeto antigo'); const ativo = s.criarProjeto(c.id, 'Projeto ativo');
+  s.mudarStatus(velho.id, 'entregue');
+  const { token } = s.gerarLink(ativo.id);
+  s.salvarBriefingDoCliente(token, { briefing: { tema: 'Tema' }, aceite: true });
+  const dois_anos = Date.now() + 25 * 30 * 86400000;
+  const sim = s.expurgar({ agora: dois_anos });
+  assert.deepEqual(sim.projetos, [velho.id, ativo.id].filter((id) => id === velho.id), 'só o entregue');
+  assert.equal(s.obterCliente(c.id).projetos.length, 2, 'simulação não apaga');
+  s.expurgar({ agora: dois_anos, dryRun: false });
+  assert.equal(s.obterCliente(c.id).projetos.length, 1);
+  assert.equal(s.obterCliente(c.id).projetos[0].titulo, 'Projeto ativo');
+  assert.ok(VERSAO_TERMOS);
+  s.close();
+});
+
+test('backup cifrado: ciclo completo, senha errada e adulteração falham, retenção apaga os mais antigos', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { backupCifrado, decifrarBackup } = await import('../src/clientes/backup.mjs');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-bkc-'));
+  const dbPath = path.join(raiz, 'clientes.db');
+  const store = abrirClientes(dbPath);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  const c = store.criarCliente({ nome: 'Cliente Cifrado' }); const p = store.criarProjeto(c.id, 'Projeto Cifrado');
+  store.adicionarAnexo(store.gerarLink(p.id).token, { nome: 'a.png', dados: png });
+  const senha = 'uma-senha-bem-longa-123';
+  const dest = path.join(raiz, 'cofre');
+  const r1 = await backupCifrado({ dbPath, dirAnexos: path.join(raiz, 'anexos-clientes'), destino: dest, senha, manter: 2 });
+  assert.deepEqual(r1.contagens.anexos, 1);
+  const bytes = fs.readFileSync(r1.arquivo);
+  assert.ok(!bytes.includes(Buffer.from('Cliente Cifrado')) && !bytes.includes(Buffer.from('SQLite format')), 'nada legível no arquivo cifrado');
+  assert.equal(fs.readdirSync(dest).filter((f) => f.startsWith('.tmp-')).length, 0, 'sem restos em claro');
+  await assert.rejects(decifrarBackup(r1.arquivo, path.join(raiz, 'x1'), 'outra-senha-bem-longa-9'), /Falha ao decifrar/);
+  assert.ok(!fs.existsSync(path.join(raiz, 'x1')), 'extração parcial apagada');
+  const adulterado = path.join(raiz, 'adulterado.svpbk'); const b = Buffer.from(bytes); b[b.length - 40] ^= 0xff; fs.writeFileSync(adulterado, b);
+  await assert.rejects(decifrarBackup(adulterado, path.join(raiz, 'x2'), senha), /Falha ao decifrar/);
+  await assert.rejects(backupCifrado({ dbPath, dirAnexos: '/x', destino: dest, senha: 'curta', manter: 2 }), /Senha/);
+  await new Promise((ok) => setTimeout(ok, 1100));
+  await backupCifrado({ dbPath, dirAnexos: path.join(raiz, 'anexos-clientes'), destino: dest, senha, manter: 2 });
+  await new Promise((ok) => setTimeout(ok, 1100));
+  const r3 = await backupCifrado({ dbPath, dirAnexos: path.join(raiz, 'anexos-clientes'), destino: dest, senha, manter: 2 });
+  assert.equal(r3.removidos, 1);
+  assert.equal(fs.readdirSync(dest).filter((f) => f.endsWith('.svpbk')).length, 2);
+  store.close();
+});
+
+test('autoauditoria técnica do portal passa em todos os controles', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const out = execFileSync(process.execPath, ['scripts/auditoria-portal.mjs'], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } });
+  assert.match(out, /30\/30 controles OK/);
 });

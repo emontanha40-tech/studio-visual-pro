@@ -1,0 +1,24 @@
+[Unit]
+Description=SVP portal de briefing (somente o portal, 127.0.0.1:4195)
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+[Service]
+User=svp-portal
+WorkingDirectory=/opt/svp-portal
+EnvironmentFile=/etc/svp-portal.env
+ExecStart=/usr/bin/env node portal.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/svp-portal
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=1500M
+[Install]
+WantedBy=multi-user.target

@@ -10,7 +10,7 @@ import { abrirClientes, MAX_ANEXO_BYTES } from './src/clientes/store.mjs';
 import { varrer } from './src/clientes/varredura.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const ESTATICOS = { '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
+const ESTATICOS = { '/privacidade': ['portal/privacidade.html', 'text/html'], '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const HSTS = String(process.env.SVP_PORTAL_URL || '').startsWith('https://') ? { 'strict-transport-security': 'max-age=31536000' } : {};
 const CAB = { ...HSTS, 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
@@ -36,15 +36,15 @@ function corpoBinario(req, max) {
 }
 function corpo(req, max = 32 * 1024) {
   return new Promise((ok, falha) => {
-    let raw = '', n = 0;
-    req.on('data', (c) => { n += c.length; if (n > max) { falha(Object.assign(new Error('Conteúdo grande demais.'), { status: 413 })); req.destroy(); return; } raw += c; });
-    req.on('end', () => { try { ok(JSON.parse(raw || '{}')); } catch { falha(Object.assign(new Error('Conteúdo inválido.'), { status: 400 })); } });
+    let raw = '', n = 0, estourou = false;
+    req.on('data', (c) => { if (estourou) return; n += c.length; if (n > max) { estourou = true; falha(Object.assign(new Error('Conteúdo grande demais.'), { status: 413 })); return; } raw += c; });
+    req.on('end', () => { if (estourou) return; try { ok(JSON.parse(raw || '{}')); } catch { falha(Object.assign(new Error('Conteúdo inválido.'), { status: 400 })); } });
     req.on('error', falha);
   });
 }
 
 export function criarPortal({ store, env = process.env } = {}) {
-  const st = store ?? abrirClientes(env.STUDIO_DB_PATH || undefined);
+  const st = store ?? abrirClientes(env.SVP_CLIENTES_DB || undefined);
   const porIp = limitador(Number(env.SVP_PORTAL_REQ_MIN) || 90, 60_000);
   const invalidos = limitador(15, 60_000); // tentativas com token inexistente, por IP
   const gravacoes = limitador(10, 60_000); // gravações por token

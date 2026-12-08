@@ -184,7 +184,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
   let activeStyleStore = styleStore ?? null;
   let activeKitHistoryStore = kitHistoryStore ?? null;
   let clientesStore = null;
-  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.STUDIO_DB_PATH || undefined));
+  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.SVP_CLIENTES_DB || undefined));
   const getStore = () => activeStore ?? (activeStore = openProjectStore());
   const getStyleStore = () => activeStyleStore ?? (activeStyleStore = openStyleStore());
   const getKitHistoryStore = () => activeKitHistoryStore ?? (activeKitHistoryStore = openKitHistoryStore());

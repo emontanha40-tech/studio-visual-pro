@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Instala o portal de briefing como serviço ISOLADO (usuário próprio, 127.0.0.1:4195, reinício automático, monitoramento,
+# backup cifrado diário e expurgo mensal em modo simulação). NÃO toca no SVP (4173), na homologação, no Agiliza-AI, no Assessor
+# Studio, no firewall nem na Cloudflare; NÃO expõe nada à internet. Idempotente. Precisa de root.
+# Uso: sudo bash scripts/svp-portal-instalar.sh            (aplica)
+#      DRY_RUN=1 bash scripts/svp-portal-instalar.sh        (só mostra o que faria)
+set -euo pipefail
+ORIGEM="$(cd "$(dirname "$0")/.." && pwd -P)"
+DESTINO=/opt/svp-portal
+DADOS=/var/lib/svp-portal
+COFRE=/var/backups/svp-portal            # destino do backup cifrado (trocar por disco/bucket externo quando houver)
+ENV=/etc/svp-portal.env
+run() { if [ "${DRY_RUN:-0}" = 1 ]; then echo "[dry-run] $*"; else eval "$*"; fi; }
+[ "${DRY_RUN:-0}" = 1 ] || [ "$(id -u)" = 0 ] || { echo "Execute como root (sudo)."; exit 1; }
+case "$ORIGEM" in /home/*/workspaces/Projetos/maquina-edicao-ia/studio-visual-pro) echo "Rode a partir de um worktree/cópia da branch, nunca da pasta de produção."; exit 1;; esac
+NODE="$(command -v node)"; [ -n "$NODE" ] || { echo "node não encontrado"; exit 1; }
+id svp-portal >/dev/null 2>&1 || run "useradd --system --home $DADOS --shell /usr/sbin/nologin svp-portal"
+run "install -d -m 0750 -o svp-portal -g svp-portal $DESTINO"
+run "install -d -m 0700 -o svp-portal -g svp-portal $DADOS $DADOS/anexos-clientes $COFRE"
+# Só o necessário ao portal (sem acervo, sem chaves, sem dados do SVP).
+run "rsync -a --delete --include='portal.mjs' --include='portal/***' --include='package.json' --include='src/' --include='src/clientes/***' --include='scripts/' --include='scripts/svp-backup.mjs' --include='scripts/svp-expurgo.mjs' --exclude='*' '$ORIGEM/' '$DESTINO/'"
+run "chown -R svp-portal:svp-portal $DESTINO"
+if [ ! -f "$ENV" ]; then
+  run "umask 077; cat > $ENV <<'EOF'
+SVP_PORTAL_HOST=127.0.0.1
+SVP_PORTAL_PORT=4195
+SVP_CLIENTES_DB=$DADOS/clientes.db
+SVP_ANEXOS_DIR=$DADOS/anexos-clientes
+SVP_PORTAL_TRUST_PROXY=1
+# Preencha ao definir o domínio (liga HSTS e gera os links):
+# SVP_PORTAL_URL=https://briefing.exemplo.com.br
+# Antivírus (depois de instalar clamav): SVP_ANTIVIRUS=clamav e SVP_ANTIVIRUS_OBRIGATORIO=1
+# Backup: arquivo com a senha (600, dono svp-portal): SVP_BACKUP_SENHA_ARQ=/etc/svp-portal.backup-senha
+EOF"
+fi
+run "install -m 0644 '$ORIGEM/deploy/svp-portal.service' /etc/systemd/system/svp-portal.service"
+run "install -m 0644 '$ORIGEM/deploy/svp-portal-saude.service' /etc/systemd/system/svp-portal-saude.service"
+run "install -m 0644 '$ORIGEM/deploy/svp-portal-saude.timer' /etc/systemd/system/svp-portal-saude.timer"
+run "install -m 0644 '$ORIGEM/deploy/svp-portal-backup.service' /etc/systemd/system/svp-portal-backup.service"
+run "install -m 0644 '$ORIGEM/deploy/svp-portal-backup.timer' /etc/systemd/system/svp-portal-backup.timer"
+run "install -m 0755 '$ORIGEM/scripts/svp-portal-saude.sh' /usr/local/bin/svp-portal-saude"
+run "systemctl daemon-reload"
+run "systemctl enable --now svp-portal.service svp-portal-saude.timer"
+# O backup só liga quando a senha existir (não gera senha por você).
+if [ -f /etc/svp-portal.backup-senha ]; then run "systemctl enable --now svp-portal-backup.timer"; else echo "Backup cifrado NÃO ativado: crie /etc/svp-portal.backup-senha (600, dono svp-portal, ≥16 caracteres) e rode: systemctl enable --now svp-portal-backup.timer"; fi
+echo "Portal local em http://127.0.0.1:4195/saude (nenhuma exposição pública foi feita)."
