@@ -71,6 +71,9 @@ export async function remover(id, { dir = dirCerebro() } = {}) {
   return achou; // a miniatura órfã fica no disco: apagar arquivo não é necessário para o item deixar de valer
 }
 
+/** Regras permanentes da casa (docs/REGRAS-DESIGN-SVP.md): entram em toda geração, com ou sem itens guardados. */
+export const REGRAS_FIXAS = 'Padrão permanente do estúdio: nunca use emojis, clichês de IA ou linguagem genérica; frases curtas, concretas e próprias desta igreja; uma única identidade em todas as peças.';
+
 const semTags = (s) => String(s).replace(/<\/?[a-z_]+>/gi, ' ');
 
 /**

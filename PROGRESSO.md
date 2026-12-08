@@ -384,3 +384,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Impressos com identidade (2026-12-08)
 - `src/kit/print.mjs`: convite, backdrop e wind com foto, letra do estilo e cores; oração e decisão com faixa de identidade, frase fixa e opções de decisão (o dono deve conferir os textos). Amostra: 5 peças sem bloqueio no QA geométrico. Foto de IA tem resolução baixa para backdrop/wind grandes: conferir com a gráfica. QA por IA segue DESLIGADO no uso diário (17 min num kit completo; precisa virar fila em segundo plano).
+
+## Identidade própria, trava de design e detetive de estilo (2026-12-08)
+- Pedido do dono. Ícones próprios (`public/icones.mjs`), sem emojis; removidos os cartões de estilo e a disposição manual; paleta única. Regras em `docs/REGRAS-DESIGN-SVP.md`, travadas por `tests/designRegras.test.mjs`. `src/cerebro/detetive.mjs`: escreve o "DNA da igreja" só com o material que o dono guardou (não busca redes sociais; não perfila pessoas). 227/227. Detetive ainda sem teste com IA real.

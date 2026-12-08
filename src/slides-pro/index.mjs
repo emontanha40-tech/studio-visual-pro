@@ -13,7 +13,7 @@ import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
-import { consultar as consultarCerebro, dirCerebro } from '../cerebro/cerebro.mjs';
+import { consultar as consultarCerebro, dirCerebro, REGRAS_FIXAS } from '../cerebro/cerebro.mjs';
 import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
 import { buscarFotoBanco } from '../kit/photos.mjs';
 import { buildKit } from '../kit/batch.mjs';
@@ -100,7 +100,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
     if (paletaRef && corCliente && corCliente !== '2f6fe4') delete paletaRef.destaque;
     if (paletaRef) avisos.push(`Paleta do modelo aplicada: ${[paletaRef.fundo && `fundo ${paletaRef.fundo}`, paletaRef.destaque && `destaque ${paletaRef.destaque}`].filter(Boolean).join(', ') || 'só o matiz'}.`);
   }
-  if (memoria.bloco) b.perfilVisual = [b.perfilVisual, memoria.bloco].filter(Boolean).join('\n\n');
+  b.perfilVisual = [b.perfilVisual, memoria.bloco, REGRAS_FIXAS].filter(Boolean).join('\n\n');
   if (memoria.referencias || memoria.regras) avisos.push(`Cérebro aplicado: ${memoria.referencias} referência(s) e ${memoria.regras} regra(s).`);
   const comEstilo = (cena) => (memoria.estilo ? `${cena}. Estilo visual: ${memoria.estilo}` : cena);
 
@@ -206,7 +206,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
         estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia: b.kit.estilo }),
       };
       if (b.kit.pecas.some((id) => ['feed', 'story', 'whatsapp'].includes(id))) {
-        rastro.avisos.push(`Artes na disposição "${NOMES_LAYOUT[base.estiloArte.layout]}" (${base.estiloArte.origem}). Para outra, escolha em "Disposição das artes".`);
+        rastro.avisos.push(`Artes na disposição "${NOMES_LAYOUT[base.estiloArte.layout]}" (${base.estiloArte.origem}).`);
       }
       // Peças em movimento: cada uma isolada (falha vira aviso, o resto do kit sai).
       const movimento = [];

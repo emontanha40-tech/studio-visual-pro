@@ -185,3 +185,16 @@ aside.svp-shell .brand{padding:0 6px}
 .svp-shell nav .nav-bloco a:not(:first-child){margin-top:2px}
 .svp-shell .nav-mais a{min-height:44px}
 @media(max-width:760px){.svp-shell nav .nav-bloco a:not(:first-child){margin-top:0}.svp-shell nav .nav-bloco{grid-template-columns:repeat(3,1fr)}}
+
+/* Paleta única do SVP (docs/REGRAS-DESIGN-SVP.md) */
+:root{--tinta:#0f2229;--tinta2:#16323b;--ouro:#c9ab6e;--ouro-claro:#e6d3a6;--marfim:#f5f2ea;--paper:#f5f2ea;--ink:#16323b;--gold:#c9ab6e}
+i[data-icone]{display:inline-flex;vertical-align:-4px;font-style:normal}
+.ic .ac{stroke:#c9ab6e}.ic .ac .cheio,.ic .cheio{fill:#c9ab6e;stroke:none}
+aside.svp-shell{background:linear-gradient(180deg,var(--tinta),#0b1a20)}
+.svp-shell nav a b{background:rgba(201,171,110,.10);border:1px solid rgba(201,171,110,.22);color:var(--marfim)}
+.svp-shell nav a b[data-icone]{display:grid}
+.svp-shell nav a.nav-criar b{background:var(--tinta);border-color:var(--tinta);color:var(--marfim)}
+.svp-barra a.barra-criar .ic .ac,.svp-barra a.barra-criar .ic .cheio{stroke:#0f2229}
+.svp-barra a.barra-criar .ic .cheio{fill:#0f2229}
+main .btn-primary,.sp-ceo-btn{background:var(--tinta2)!important;border-color:var(--tinta2)!important;color:var(--marfim)!important}
+main .sp-n{background:var(--tinta2)!important;color:var(--ouro-claro)!important}
