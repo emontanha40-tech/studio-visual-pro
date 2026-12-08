@@ -296,13 +296,13 @@ const projetoId = new URLSearchParams(location.search).get('projeto');
 if (/^\d{1,9}$/.test(projetoId || '')) {
   fetch(`/api/projetos/${projetoId}/prefill`).then((r) => r.json().then((j) => ({ r, j }))).then(({ r, j }) => {
     if (!r.ok) throw new Error(j.erro || 'Projeto não encontrado.');
-    const c = j.campos, mapa = { tema: 'sp-tema', conteudo: 'sp-conteudo', publico: 'sp-publico', marca: 'sp-marca', direcao: 'sp-direcao', data: 'sp-k-data', local: 'sp-k-local', whatsapp: 'sp-k-whats' };
+    const c = j.campos, mapa = { tema: 'sp-tema', conteudo: 'sp-conteudo', publico: 'sp-publico', marca: 'sp-marca', direcao: 'sp-direcao', data: 'sp-k-data', local: 'sp-k-local' };
     for (const [k, id] of Object.entries(mapa)) if (c[k]) $(id).value = c[k];
     if (c.cor) $('sp-cor').value = c.cor;
     const aviso = document.createElement('p');
     aviso.className = 'sp-nota'; aviso.setAttribute('role', 'status');
     aviso.textContent = j.temBriefing
-      ? `Preenchido a partir do briefing de ${j.origem.cliente} · ${j.origem.projeto} (versão ${j.origem.versao}). São respostas do cliente: revise tudo antes de gerar. Nada foi gerado nem cobrado ainda.`
+      ? `Preenchido a partir do briefing de ${j.origem.cliente} · ${j.origem.projeto} (versão ${j.origem.versao}). São respostas do cliente: revise tudo antes de gerar. O WhatsApp do cadastro NÃO foi copiado (sai impresso nas artes): preencha só se o cliente autorizar publicar um número. Nada foi gerado nem cobrado ainda.`
       : `O cliente ${j.origem.cliente} ainda não enviou o briefing de ${j.origem.projeto}; preenchi só o tema com o título do projeto.`;
     $('sp-tema').closest('section').prepend(aviso);
   }).catch((e) => { $('sp-status').textContent = e.message; });

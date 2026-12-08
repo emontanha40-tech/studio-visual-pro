@@ -143,6 +143,7 @@ test('briefing do cliente vira pré-preenchimento do Slides PRO, sem gerar nada'
   assert.match(r.campos.conteudo, /Textos que devem aparecer:\nVenha!/);
   assert.match(r.campos.direcao, /Tom: acolhedor/);
   assert.equal(r.origem.versao, 1);
+  assert.equal(r.campos.whatsapp, undefined, 'contato do cadastro não vira texto impresso');
   const server = createServer({ env: { STUDIO_DB_PATH: ':memory:' } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); t.after(() => new Promise((ok) => server.close(ok)));
   const base = `http://127.0.0.1:${server.address().port}`;

@@ -33,7 +33,8 @@ export function mapearParaGeracao(cliente, projeto, b) {
     campos: {
       tema: String(d.tema || projeto.titulo).slice(0, 300), conteudo: conteudo.slice(0, 20000), publico: String(d.publico || '').slice(0, 200),
       marca: String(cliente.nome || '').slice(0, 40), cor, direcao: [d.tom && `Tom: ${d.tom}`, d.cores && !cor && `Cores/identidade: ${d.cores}`].filter(Boolean).join('. ').slice(0, 400),
-      data: String(d.data || '').slice(0, 80), local: String(d.local || '').slice(0, 120), whatsapp: String(cliente.whatsapp || '').slice(0, 40),
+      data: String(d.data || '').slice(0, 80), local: String(d.local || '').slice(0, 120),
+      // WhatsApp do cadastro é contato interno do cliente, não resposta de briefing: não vai para o campo que sai impresso nas artes.
     },
     origem: { cliente: cliente.nome, projeto: projeto.titulo, versao: b?.versao ?? null, enviadoEm: b?.enviadoEm ?? null },
   };
