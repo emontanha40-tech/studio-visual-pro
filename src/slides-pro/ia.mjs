@@ -292,13 +292,19 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
 // Regras do SVP: sem rostos reais, sem logos, sem texto, sem QR Code dentro da imagem gerada.
 export const GUARDA_IMAGEM = 'Fotografia cinematográfica realista, sem texto, sem letras, sem logotipos, sem marcas, sem QR Code, sem rostos identificáveis (pessoas de costas, em silhueta ou desfocadas). Luz suave, profundidade de campo, espaço livre para título. Cena: ';
 
+// O hub só entra em imagem/áudio se a regra da atividade não existir ou citar "ceo" (senão anunciava o que o hub não faz).
+function hubAtende(env, atividade) {
+  const r = env[`SVP_REGRA_${atividade}`];
+  return mcpConfigurado(env) && (!has(r) || /\bceo\b/i.test(String(r)));
+}
+
 export function limiteImagens(env = process.env) {
   if (has(env.SLIDES_PRO_IMAGENS_MAX)) return Math.max(0, Math.min(8, Number(env.SLIDES_PRO_IMAGENS_MAX) || 0));
-  return mcpConfigurado(env) ? 4 : 0; // pelo hub (plano já contratado) liga por padrão; chave direta paga só com teto explícito
+  return hubAtende(env, 'IMAGEM') ? 4 : 0; // pelo hub (plano já contratado) liga por padrão; chave direta paga só com teto explícito
 }
 export function provedoresImagem(env = process.env) {
   const p = [];
-  if (mcpConfigurado(env)) p.push('ceo');
+  if (hubAtende(env, 'IMAGEM')) p.push('ceo');
   if (has(env.GEMINI_API_KEY)) p.push('gemini');
   if (has(env.OPENAI_API_KEY)) p.push('openai');
   return p;
@@ -347,7 +353,7 @@ export async function gerarImagem(cena, { env = process.env, fetchImpl = globalT
 // ---------- áudio → texto ----------
 export function provedoresAudio(env = process.env) {
   const p = [];
-  if (mcpConfigurado(env)) p.push('ceo');
+  if (hubAtende(env, 'AUDIO')) p.push('ceo');
   if (has(env.GEMINI_API_KEY)) p.push('gemini');
   if (has(env.OPENAI_API_KEY)) p.push('openai');
   return p;
