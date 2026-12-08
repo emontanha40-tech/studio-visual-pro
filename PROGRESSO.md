@@ -162,3 +162,11 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Limite. Só o servidor isolado foi reiniciado. O serviço principal respondeu HTTP 200 via Tailscale e segue o fluxo de revisão e aplicação do worktree. O teste em Safari no iPhone continua sendo uma verificação humana.
 - Resultado final. `npm run homologar` aprovado em 84/84, com ZIP completo, teaser H.264, duplicação e fluxo em 1440 px e 390 px. Relatório local em `exports/bloco-3-auditoria/final/RELATORIO_HOMOLOGACAO.md`.
 - Próximo passo. Abrir `/kit` no Safari via Tailscale e conferir a apresentação com o histórico existente.
+
+## Fatia 13 — Gerador de Slides PRO (2026-12-08)
+- Objetivo: transformar o método usado na apresentação "Ayon · All in" em uma aba do SVP que gera PPTX animado a partir de tema, conteúdo e arquivos, com qualquer IA.
+- Mudanças: `docs/REGRAS-SLIDES-PRO.md`, `docs/SLIDES-PRO-MCP.md`, `src/slides-pro/*`, `public/slides-pro.{html,mjs}`, item 09 no `public/shell.mjs`, rotas `/api/slides-pro/*` em `server.mjs`, `scripts/mcp-slides-pro.mjs`, `assets/slides-pro/`, `tests/slidesPro.test.mjs`, `pptxgenjs` no `package.json`, `output/slides-pro/` no `.gitignore`.
+- Verificações: `npm run check` OK; 9/9 testes novos; suíte 129 ok + 7 falhas pré-existentes (Chromium ausente no container). PPTX validado e inspecionado visualmente (LibreOffice, sem animação).
+- Limitações: animações não testadas em PowerPoint real; sem desfoque automático de dados pessoais; versão web animada pendente; serviço não reiniciado; nada enviado ao GitHub.
+- Próximo passo: homologar o PPTX gerado no PowerPoint (Windows/Mac) e decidir a fatia seguinte (web animada ou fotos por IA).
+- Ajuste posterior: princípio "a casa, não os móveis" (regras §0, trava anticópia, composição sorteada). Branch `claude/gerador-slides-pro` enviada ao GitHub em 2026-12-08 (sem Pull Request, sem reinício do serviço).

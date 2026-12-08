@@ -78,3 +78,11 @@
 - Coberto por testes em `tests/server.test.mjs`.
 
 - 2026-11-30: regras de engenharia sênior do Assessor de Programação aplicadas (`docs/REGRAS_ENGENHEIRO*.md` + bloco `regras-engenheiro-senior-v1` em CLAUDE.md/GEMINI.md/AGENTS.md). Fonte única: repositório Assessor-Programacao.
+
+## Fatia 13 — Gerador de Slides PRO (aba 09) (2026-12-08)
+- Concluído: aba `/slides-pro` (tema, conteúdo, público, marca, boas-vindas, cor, duração, logo e anexos de qualquer formato) → refino por IA → roteiro JSON validado → PPTX com animações nativas (entradas por clique, Ken Burns, bloom, flutuação, setas com ponto correndo, Morph entre iPhones, vídeo em auto-play/loop na moldura) e notas do apresentador. Regras em `docs/REGRAS-SLIDES-PRO.md`; arquitetura, API e MCP em `docs/SLIDES-PRO-MCP.md`.
+- Motor: `src/slides-pro/` (schema, palette, media, planner, pptx, timing, index). Servidor MCP `scripts/mcp-slides-pro.mjs`. Assets em `assets/slides-pro/` (moldura iPhone, bloom, 55 ícones Feather MIT). Nova dependência: `pptxgenjs`.
+- IAs: Claude, Gemini e OpenAI (qualquer uma configurada no `.env`), com nova tentativa se o JSON vier inválido e fallback para roteirizador local.
+- Validação: `npm run check` OK; `tests/slidesPro.test.mjs` 9/9; suíte completa 129 aprovados e as mesmas 7 falhas de antes (Chromium indisponível no container de desenvolvimento). PPTX de teste com todos os tipos validado (esquema OOXML) e renderizado em duas paletas.
+- Falta: homologação humana no PowerPoint real (animações/Morph/vídeo), versão web animada do mesmo roteiro, fotos de capa por IA (fal.ai), desfoque automático de dados pessoais em vídeo, envio ao GitHub (aguarda autorização) e reinício do serviço.
+- Ajuste "a casa, não os móveis" (2026-12-08): regras §0 em `docs/REGRAS-SLIDES-PRO.md` (método fixo; textos, ordem, tipos, composição, cores e fotos sempre novos); exemplos da apresentação de referência trocados por formatos neutros; `copiasDaReferencia` recusa roteiro de IA que copie frases/marcas da referência sem o cliente tê-las escrito (nova tentativa automática); composição sorteada por semente (capa centralizada/à esquerda, lista em linha/coluna, etapas cheias/contorno, cartões claros/contraste, posição da luz). Testes 11/11; suíte 131 ok + 7 falhas pré-existentes (Chromium).

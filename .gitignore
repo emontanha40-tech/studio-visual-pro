@@ -11,3 +11,6 @@ exports/
 /acervo-local/infograficompanies/
 public/published/
 .git-svp-fatia6-backup/
+
+# Gerador de Slides PRO: anexos e apresentações de clientes (dados privados)
+output/slides-pro/
