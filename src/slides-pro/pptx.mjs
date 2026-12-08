@@ -16,9 +16,14 @@ const b64 = (file) => readFileSync(file).toString('base64');
 const iconeData = (nome) => 'image/png;base64,' + b64(`${ASSETS}icones/${nome}-branco.png`);
 
 // Gerador pseudoaleatório com semente: mesma semente → mesma apresentação; semente nova → variação.
-function rng(seed) {
-  let s = (seed >>> 0) || 1;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+function rng(seed) { // mulberry32: sementes vizinhas dão composições bem diferentes
+  let t = (seed >>> 0) + 0x9e3779b9;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 // Largura aproximada de texto Arial (polegadas) para dimensionar pílulas e títulos.
@@ -49,6 +54,15 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
   pres.author = 'Studio Visual Pro';
   pres.theme = { headFontFace: 'Arial', bodyFontFace: 'Arial' };
 
+  // "A casa, não os móveis": o método é fixo; a composição de cada apresentação é sorteada pela semente.
+  const pick = (lista) => lista[Math.floor(rand() * lista.length)];
+  const estilo = {
+    capa: pick(['centro', 'esquerda']),
+    listaIphone: pick(['linha', 'coluna']),
+    noFluxo: pick(['cheio', 'contorno']),
+    cartao: pick(['claro', 'contraste']),
+    luz: pick([-2.2, 0, 2.2]),
+  };
   const fotos = [...(midia.fotos || [])];
   let fotoIdx = Math.floor(rand() * Math.max(1, fotos.length));
   const proxFoto = () => (fotos.length ? fotos[fotoIdx++ % fotos.length] : null);
@@ -176,7 +190,8 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
       });
     }
     forma(pres.shapes.RECTANGLE, { x: 0, y: 0, w: W, h: H, fill: { color: P.tinta, transparency: forte ? 22 : 35 }, line: { type: 'none' } });
-    const bl = img({ path: ASSETS + 'bloom.png', x: W / 2 - 4.6, y: H / 2 - 4.6, w: 9.2, h: 9.2 });
+    const cx = estilo.capa === 'esquerda' ? 4.2 : W / 2 + estilo.luz;
+    const bl = img({ path: ASSETS + 'bloom.png', x: cx - 4.6, y: H / 2 - 4.6, w: 9.2, h: 9.2 });
     fx0(bl, 'zoom', 0, 2600);
     loop0(bl, 'breathe', 4000, 2600);
   }
@@ -184,12 +199,14 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
     const m = txt(roteiro.marca, { x: 0.7, y: 6.82, w: 5, h: 0.3, fontSize: 12, bold: true, color: P.cinzaClaro, charSpacing: 6 });
     fx0(m, 'fade', 2800, 1500);
   }
+  const capaEsq = () => estilo.capa === 'esquerda';
+  const capaX = (w) => (capaEsq() ? { x: 1.0, w: Math.min(w, 9.5), align: 'left' } : { x: (W - w) / 2, w, align: 'center' });
   function textoCapa(kicker, titulo, sub, y0, subClique = false) {
-    const k = txt(String(kicker).toUpperCase(), { x: 1, y: y0, w: W - 2, h: 0.45, fontSize: 18, bold: true, color: P.destaqueClaro, charSpacing: 8, align: 'center' });
+    const k = txt(String(kicker).toUpperCase(), { ...capaX(W - 2), y: y0, h: 0.45, fontSize: 18, bold: true, color: P.destaqueClaro, charSpacing: 8 });
     fx(k, 'rise', 400, 1600);
     const pt = titulo.length > 16 ? 84 : 110;
-    fx(txt(titulo, { x: 0.5, y: y0 + 0.5, w: W - 1, h: 1.9, fontSize: pt, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fit: 'shrink' }), 'zoom', 900, 2800);
-    if (sub) fx(txt(sub, { x: 1, y: y0 + 2.45, w: W - 2, h: 0.6, fontSize: 28, color: P.textoClaro, align: 'center' }), 'rise', subClique ? 0 : 2400, 1600, subClique);
+    fx(txt(titulo, { ...capaX(W - 1), y: y0 + 0.5, h: 1.9, fontSize: capaEsq() ? Math.min(pt, 96) : pt, bold: true, color: 'FFFFFF', valign: 'middle', fit: 'shrink' }), capaEsq() ? 'left' : 'zoom', 900, 2800);
+    if (sub) fx(txt(sub, { ...capaX(W - 2), y: y0 + 2.45, h: 0.6, fontSize: 28, color: P.textoClaro }), 'rise', subClique ? 0 : 2400, 1600, subClique);
   }
 
   // ---------- slides ----------
@@ -199,15 +216,15 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
       fundoEscuro(true);
       let y = 2.15;
       if (logo) {
-        const lg = img({ path: logo.path, x: W / 2 - logo.w / 2, y: 0.7, w: logo.w, h: logo.h });
+        const lg = img({ path: logo.path, x: capaEsq() ? 1.0 : W / 2 - logo.w / 2, y: 0.7, w: logo.w, h: logo.h });
         fx(lg, 'zoom', 300, 2200);
         loop(lg, 'breathe', 5000, 2500);
       } else y = 1.6;
-      if (s.boasVindas) { fx(txt(s.boasVindas.toUpperCase(), { x: 1, y, w: W - 2, h: 0.45, fontSize: 18, bold: true, color: P.destaqueClaro, charSpacing: 8, align: 'center' }), 'rise', 1400, 1600); y += 0.45; }
-      if (s.linha) { fx(txt(s.linha, { x: 1, y, w: W - 2, h: 0.6, fontSize: 30, color: 'FFFFFF', align: 'center' }), 'rise', 1900, 1600); y += 0.65; }
-      const pt = s.titulo.length > 14 ? 88 : 120;
-      fx(txt(s.titulo, { x: 0.5, y, w: W - 1, h: 2.0, fontSize: pt, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fit: 'shrink' }), 'zoom', 2500, 2800);
-      if (s.subtitulo) fx(txt(s.subtitulo, { x: 1, y: y + 2.0, w: W - 2, h: 0.6, fontSize: 28, color: P.textoClaro, align: 'center' }), 'rise', 4000, 1600);
+      if (s.boasVindas) { fx(txt(s.boasVindas.toUpperCase(), { ...capaX(W - 2), y, h: 0.45, fontSize: 18, bold: true, color: P.destaqueClaro, charSpacing: 8 }), 'rise', 1400, 1600); y += 0.45; }
+      if (s.linha) { fx(txt(s.linha, { ...capaX(W - 2), y, h: 0.6, fontSize: 30, color: 'FFFFFF' }), 'rise', 1900, 1600); y += 0.65; }
+      const pt = s.titulo.length > 14 ? 88 : capaEsq() ? 104 : 120;
+      fx(txt(s.titulo, { ...capaX(W - 1), y, h: 2.0, fontSize: pt, bold: true, color: 'FFFFFF', valign: 'middle', fit: 'shrink' }), capaEsq() ? 'left' : 'zoom', 2500, 2800);
+      if (s.subtitulo) fx(txt(s.subtitulo, { ...capaX(W - 2), y: y + 2.0, h: 0.6, fontSize: 28, color: P.textoClaro }), 'rise', 4000, 1600);
       marca();
     },
     divisoria(s) {
@@ -230,10 +247,12 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
       celular(telas[s.video], ladoPhone, morph, s.etiquetas || []);
       const x = ladoPhone === 'r' ? 1.05 : 4.95, w = ladoPhone === 'r' ? 7.7 : 7.5;
       const f = ajustarTitulo(quebrar(s.titulo), w);
-      const altura = 0.42 + f.h + (s.itens.length ? 0.35 + linhasPilulas(s.itens, w).length * 0.82 : 0);
+      const coluna = estilo.listaIphone === 'coluna' && s.itens.length <= 4;
+      const altura = 0.42 + f.h + (s.itens.length ? 0.35 + (coluna ? s.itens.length : linhasPilulas(s.itens, w).length) * 0.82 : 0);
       const y0 = Math.max(0.8, (H - altura) / 2 - 0.1);
       const yy = cabecalho(s, x, w, y0);
-      if (s.itens.length) pilulas(s.itens, x, yy + 0.35, w);
+      if (coluna) s.itens.forEach((it, k) => chip(it, x, yy + 0.35 + k * 0.82, true));
+      else if (s.itens.length) pilulas(s.itens, x, yy + 0.35, w);
       canto(false);
     },
     chips(s) {
@@ -252,7 +271,8 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
       const nC = s.cartoes.length, gap = 0.45, total = Math.min(10.8, nC * 3.1 + (nC - 1) * gap);
       const cw = (total - (nC - 1) * gap) / nC, x0 = (W - total) / 2, y = Math.max(2.85, yc + 0.4), h = 3.3;
       s.cartoes.forEach((c, k) => {
-        const x = x0 + k * (cw + gap), escuro = c.destaque, ids = [];
+        const algum = s.cartoes.some((q) => q.destaque);
+        const x = x0 + k * (cw + gap), escuro = algum ? c.destaque : estilo.cartao === 'contraste' && k % 2 === 1, ids = [];
         ids.push(forma(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: cw, h, rectRadius: 0.3, fill: { color: escuro ? P.marinho : 'FFFFFF' }, line: { color: escuro ? P.marinho : P.linha, width: 1 }, shadow: sombra(0.13, 18, 6) }));
         ids.push(forma(pres.shapes.OVAL, { x: x + cw / 2 - 0.65, y: y + 0.4, w: 1.3, h: 1.3, fill: { color: P.destaque }, line: { type: 'none' } }));
         ids.push(img({ data: iconeData(c.icone), x: x + cw / 2 - 0.3, y: y + 0.75, w: 0.6, h: 0.6 }));
@@ -283,7 +303,8 @@ export async function renderizarPptx(roteiro, { cor, semente = Date.now() % 1e9,
           dot = forma(pres.shapes.OVAL, { x: ax - 0.08, y: y + 0.72, w: 0.16, h: 0.16, fill: { color: P.destaque }, line: { type: 'none' } });
           ids.push(dot); dist = (aw - 0.3) / W;
         }
-        ids.push(forma(pres.shapes.OVAL, { x: xs[k], y, w: 1.6, h: 1.6, fill: { color: P.destaque }, line: { color: P.destaqueClaro, width: 4 }, shadow: sombra(0.18, 16, 5) }));
+        const cheio = estilo.noFluxo === 'cheio';
+        ids.push(forma(pres.shapes.OVAL, { x: xs[k], y, w: 1.6, h: 1.6, fill: { color: cheio ? P.destaque : P.marinho }, line: { color: cheio ? P.destaqueClaro : P.destaque, width: cheio ? 4 : 6 }, shadow: sombra(0.18, 16, 5) }));
         ids.push(img({ data: iconeData(e.icone), x: xs[k] + 0.5, y: y + 0.5, w: 0.6, h: 0.6 }));
         ids.push(txt(e.texto, { x: xs[k] - 0.7, y: y + 1.85, w: 3.0, h: 0.5, fontSize: 22, bold: true, color: P.tinta, align: 'center' }));
         fx(ids, 'rise', 0, 1300, true);

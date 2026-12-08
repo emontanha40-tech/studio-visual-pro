@@ -169,3 +169,4 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: `npm run check` OK; 9/9 testes novos; suíte 129 ok + 7 falhas pré-existentes (Chromium ausente no container). PPTX validado e inspecionado visualmente (LibreOffice, sem animação).
 - Limitações: animações não testadas em PowerPoint real; sem desfoque automático de dados pessoais; versão web animada pendente; serviço não reiniciado; nada enviado ao GitHub.
 - Próximo passo: homologar o PPTX gerado no PowerPoint (Windows/Mac) e decidir a fatia seguinte (web animada ou fotos por IA).
+- Ajuste posterior: princípio "a casa, não os móveis" (regras §0, trava anticópia, composição sorteada). Push recusado pelo GitHub (app do Claude sem acesso ao repositório).

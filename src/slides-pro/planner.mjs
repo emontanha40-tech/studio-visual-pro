@@ -10,6 +10,21 @@ export async function carregarRegras() {
   return readFile(REGRAS_URL, 'utf8');
 }
 
+// Frases da apresentação de referência: são "móveis" de outro cliente. Só podem aparecer se o cliente as escreveu.
+const FRASES_REFERENCIA = [
+  'uma comunidade. um app', 'todos os sistemas. um toque', 'cada área é um bloco', 'liga. desliga. sem suporte',
+  'cada pessoa vê só o que precisa', 'entrou com o e-mail. pronto', 'uma base. muitos mercados', 'toque. edite. veja na hora',
+  'editou. aprovou. no ar', 'da ideia ao ar em minutos', 'nós criamos. vocês escalam', 'all in', 'venham com a gente',
+  'tudo em um só lugar', 'simples como postar um stories', 'sem senha para decorar', 'entrar é fácil. crescer é rápido',
+  'o gestor decide quem vê o quê', 'sem loja de aplicativos', 'ayon', 'apsel', 'jma tecnologia',
+];
+const norm = (t) => String(t).toLowerCase().normalize('NFC').replace(/\s+/g, ' ');
+export function copiasDaReferencia(roteiro, textoCliente) {
+  const doCliente = norm(textoCliente);
+  const doRoteiro = norm(JSON.stringify(roteiro.slides.map(({ notas, ...s }) => s)));
+  return FRASES_REFERENCIA.filter((f) => doRoteiro.includes(f) && !doCliente.includes(f));
+}
+
 const limpa = (t) => String(t || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
 const has = (v) => Boolean(v && String(v).trim());
 
@@ -74,6 +89,8 @@ function ordem(env, etapa, disp) {
   return lista.filter((n) => disp[n]);
 }
 
+const textoDoCliente = (b, anexos) => [b.tema, b.conteudo, b.marca, b.boasVindas, b.publico, ...anexos.map((a) => a.texto || '')].join('\n');
+
 function dadosCliente(b, anexos) {
   const textos = anexos.filter((a) => a.texto).map((a, i) => `--- Anexo ${i + 1} (${a.nome}) ---\n${a.texto.slice(0, 8000)}`).join('\n');
   return [
@@ -104,6 +121,7 @@ Tipos de slide (campo "tipo"):
 - destaque: {eyebrow?, frase (até 120), autor?}
 - cta: {chamada, titulo (até 24), frase?}
 Todo slide tem "notas": roteiro de fala com tempo sugerido, ex.: (1 min) “...”.
+IMPORTANTE — "a casa, não os móveis": use as regras como método, mas TODO texto (títulos, itens, chamadas, marca) deve nascer do conteúdo deste cliente. Não reutilize frases, slogans ou nomes de exemplos ou de outras apresentações. Escolha tipos de slide e ordem que sirvam a ESTE conteúdo.
 Ícones permitidos: ${ICONES.join(', ')}.`;
 
 async function chamar(clientes, nomes, args, valida) {
@@ -143,7 +161,12 @@ export async function planejar(briefing, anexos, { env = process.env, fetchImpl 
     json: true,
     system: `Você é diretor de apresentações. Siga rigorosamente as regras abaixo.\n\n${regras}\n\n${ESQUEMA_TXT}`,
     user: `${refinado ? `Briefing refinado:\n${refinado}\n\n` : ''}${dadosCliente(briefing, anexos)}\nTelas de app enviadas: ${telas.length} (${telas.map((t, i) => `${i}: ${t.nome}`).join('; ') || 'nenhuma — não use o tipo iphone'}). Use cada tela no máximo uma vez.${briefing.boasVindas ? '' : ' Sem boas-vindas na capa se o cliente não pediu.'}`,
-  }, (t) => RoteiroSchema.parse(JSON.parse(limpa(t))));
+  }, (t) => {
+    const r = RoteiroSchema.parse(JSON.parse(limpa(t)));
+    const copias = copiasDaReferencia(r, textoDoCliente(briefing, anexos));
+    if (copias.length) throw new Error(`copiou frases de outra apresentação (${copias.join('; ')}); escreva textos novos a partir do conteúdo do cliente`);
+    return r;
+  });
   if (r2.provedor) { rastro.roteiro = r2.provedor; return { roteiro: ajustar(r2.valor, telas.length), rastro, refinado }; }
   if (r2.erros?.length) rastro.avisos.push('Roteiro: ' + r2.erros.join(' | '));
   rastro.roteiro = 'local';

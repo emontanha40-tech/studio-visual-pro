@@ -1,8 +1,16 @@
 # Regras do Gerador de Slides PRO
 
-Fonte única das regras usadas para criar a apresentação "Ayon · All in" (boas-vindas JMA Tecnologia ao grupo Apsel Tech).
+Fonte única das regras extraídas da apresentação de referência (projeto interno de 2026), usada só como molde de método.
 Estas regras são lidas pelas IAs a cada geração (`src/slides-pro/rules.mjs`) e aplicadas pelo motor (`src/slides-pro/`).
 Mudou uma regra aqui → muda em todas as próximas gerações.
+
+## 0. A casa, não os móveis
+
+- **A casa (fixo):** o método, a estrutura em sanduíche, as regras de linguagem, honestidade e privacidade, o sistema de movimento, a qualidade de acabamento e a checagem final.
+- **Os móveis (sempre novos):** textos, frases, títulos, ordem dos blocos, tipos de slide escolhidos, ícones, cores, fotos, vídeos, composição das capas e dos cartões. Tudo nasce do conteúdo do cliente.
+- **Proibido** reaproveitar frases, nomes, marcas, slogans ou estrutura de conteúdo da apresentação de referência ou de outro cliente. Os exemplos deste arquivo mostram só o *formato*, nunca o texto a usar.
+- O motor sorteia a composição (capa centralizada ou à esquerda, lista em linha ou coluna, estilo dos cartões e das etapas, posição da luz) a cada geração; "Gerar outra versão" muda a composição e pede um novo roteiro.
+- O motor recusa e pede de novo à IA qualquer roteiro que copie frases da apresentação de referência sem que o cliente as tenha escrito.
 
 ## 1. Método (fator humano)
 
@@ -20,13 +28,13 @@ Qualquer IA pode fazer as etapas 2 e 3 (Claude, Gemini, ChatGPT) desde que devol
 - **Sanduíche:** abre com capa escura (foto + luz), conteúdo claro, divisórias escuras entre blocos, fecha com CTA escuro.
 - Ordem padrão: Capa → Visão → (Divisória → conteúdo)× blocos → Parceria/Próximo passo → CTA.
 - 10 a 18 slides para 15–25 minutos. Cerca de 1 a 1,5 min por slide de conteúdo, 10–20 s por divisória.
-- Capa pode ter boas-vindas personalizadas ("Sejam bem-vindos — X ao grupo Y") e logo animada.
-- Termine com chamada forte e curta ("Venham com a gente" / "All in.") e a frase de ação aparecendo no clique.
+- Capa pode ter boas-vindas personalizadas (formato: saudação + "<convidado> a/ao <anfitrião>") e logo animada.
+- Termine com chamada forte e curta, criada a partir do objetivo do cliente (formato: convite de 2 a 4 palavras + título de 1 a 3 palavras), e a frase de ação aparecendo no clique.
 
 ## 3. Linguagem (telão, público não técnico)
 
 - **Olhou, entendeu.** Nada técnico, nada de jargão, nada de tabela, nada de bullet longo.
-- Título: até 6 palavras, ritmo de frase curta ("Liga. Desliga. Sem suporte.", "Toque. Edite. Veja na hora.").
+- Título: até 6 palavras, ritmo de frases curtas (formatos: "Verbo. Verbo. Resultado." ou "Uma coisa. Outra coisa."), sempre com palavras do assunto do cliente.
 - Eyebrow (linha pequena acima do título): até 4 palavras, nomeia o assunto.
 - Itens (chips, cartões, etapas): 1 a 3 palavras cada, no máximo 6 itens por slide.
 - Subtítulo de capa: uma frase de até 8 palavras.
@@ -35,9 +43,9 @@ Qualquer IA pode fazer as etapas 2 e 3 (Claude, Gemini, ChatGPT) desde que devol
 
 ## 4. Honestidade
 
-- Protótipo é chamado de protótipo. O que ainda não existe é marcado ("Adaptação", "Em breve").
+- Protótipo é chamado de protótipo. O que ainda não existe é marcado (ex.: "Em breve", "Em adaptação").
 - Exemplos ilustrativos levam a nota "Exemplo ilustrativo."
-- Divisão de papéis clara quando houver parceiro ("Nós criamos. Vocês escalam.").
+- Divisão de papéis clara quando houver parceiro (formato: o que nós fazemos × o que o parceiro faz).
 
 ## 5. Privacidade
 
@@ -98,7 +106,7 @@ Equivalência web → PowerPoint usada pelo motor:
 | `destaque` | Uma frase grande central (citação, versículo, promessa) |
 | `cta` | Fechamento com foto, chamada e frase no clique |
 
-A variação entre gerações vem da escolha dos tipos, lados do celular, fotos, ícones e paleta — o padrão de qualidade não muda.
+A variação entre gerações vem da escolha dos tipos, da composição sorteada, dos lados do celular, das fotos, dos ícones e da paleta — o padrão de qualidade não muda.
 
 ## 10. Checagem antes de entregar
 

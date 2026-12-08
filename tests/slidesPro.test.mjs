@@ -12,7 +12,7 @@ const JSZip = require('jszip');
 
 const { buildPalette } = await import('../src/slides-pro/palette.mjs');
 const { RoteiroSchema, BriefingSchema } = await import('../src/slides-pro/schema.mjs');
-const { roteiroLocal, planejar } = await import('../src/slides-pro/planner.mjs');
+const { roteiroLocal, planejar, copiasDaReferencia } = await import('../src/slides-pro/planner.mjs');
 const { renderizarPptx } = await import('../src/slides-pro/pptx.mjs');
 const { gerarApresentacao } = await import('../src/slides-pro/index.mjs');
 const { salvarAnexo } = await import('../src/slides-pro/media.mjs');
@@ -31,6 +31,15 @@ const ROTEIRO = {
     { tipo: 'destaque', frase: 'Tudo em um só lugar.' },
     { tipo: 'chips', eyebrow: 'Mercados', titulo: 'Uma base.', itens: [{ icone: 'coracao', texto: 'Igrejas' }, { icone: 'ícone-inexistente', texto: 'Vendas' }] },
     { tipo: 'cta', chamada: 'Venham', titulo: 'All in.', frase: 'Juntos.' },
+  ],
+};
+
+const NEUTRO = {
+  titulo: 'Retiro de jovens', marca: 'RETIRO 27',
+  slides: [
+    { tipo: 'capa', titulo: 'Retiro 27', subtitulo: 'Três dias para recomeçar.' },
+    { tipo: 'chips', eyebrow: 'Programação', titulo: 'Louvor. Palavra. Comunhão.', itens: [{ icone: 'musica', texto: 'Louvor' }, { icone: 'livro', texto: 'Palavra' }] },
+    { tipo: 'cta', chamada: 'Inscrições abertas', titulo: 'Vem com tudo', frase: 'Garanta sua vaga até março.' },
   ],
 };
 
@@ -60,7 +69,7 @@ test('planejar: usa a IA configurada, corrige JSON inválido na 2ª tentativa e 
   let chamadas = 0;
   const clientes = {
     gemini: async () => 'Briefing refinado: público jovem, três blocos, chamada para inscrição.',
-    anthropic: async () => (++chamadas === 1 ? 'não é json' : JSON.stringify(ROTEIRO)),
+    anthropic: async () => (++chamadas === 1 ? 'não é json' : JSON.stringify(NEUTRO)),
   };
   const b = BriefingSchema.parse({ tema: 'Teste de IA' });
   const { roteiro, rastro } = await planejar(b, [], { clientes, env: {} });
@@ -68,6 +77,29 @@ test('planejar: usa a IA configurada, corrige JSON inválido na 2ª tentativa e 
   assert.equal(rastro.roteiro, 'anthropic');
   assert.equal(chamadas, 2);
   assert.ok(roteiro.slides.every((s) => s.tipo !== 'iphone'), 'sem telas enviadas, iPhone vira chips');
+});
+
+test('a casa, não os móveis: roteiro que copia frases da referência é recusado e a IA escreve de novo', async () => {
+  const copias = copiasDaReferencia(RoteiroSchema.parse(ROTEIRO), 'Retiro de jovens');
+  for (const f of ['ayon', 'all in', 'tudo em um só lugar', 'uma comunidade. um app']) assert.ok(copias.includes(f), f);
+  const proprias = copiasDaReferencia(RoteiroSchema.parse(ROTEIRO), 'Projeto Ayon: tudo em um só lugar, all in');
+  for (const f of ['ayon', 'all in', 'tudo em um só lugar']) assert.ok(!proprias.includes(f), 'cliente escreveu: ' + f);
+  let n = 0;
+  const clientes = { anthropic: async () => JSON.stringify(++n === 1 ? ROTEIRO : NEUTRO) };
+  const { roteiro, rastro } = await planejar(BriefingSchema.parse({ tema: 'Retiro de jovens' }), [], { clientes, env: {} });
+  assert.equal(n, 2);
+  assert.equal(rastro.roteiro, 'anthropic');
+  assert.equal(roteiro.slides[0].titulo, 'Retiro 27');
+});
+
+test('composição varia com a semente (mesmo roteiro, móveis diferentes)', async () => {
+  const roteiro = RoteiroSchema.parse(NEUTRO);
+  const xmls = new Set();
+  for (const semente of [1, 2, 3, 4, 5, 6]) {
+    const zip = await JSZip.loadAsync(await renderizarPptx(roteiro, { cor: '#C2410C', semente, midia: {} }));
+    xmls.add((await zip.file('ppt/slides/slide1.xml').async('string')).replace(/id="\d+"/g, ''));
+  }
+  assert.ok(xmls.size >= 2, 'capas diferentes entre sementes');
 });
 
 test('planejar: IA fora do ar cai no roteirizador local com aviso', async () => {
