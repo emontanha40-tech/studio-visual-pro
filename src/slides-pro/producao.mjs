@@ -67,7 +67,7 @@ function arquivosDoLote(item, entries) {
 }
 
 async function fotoDe(st) {
-  return st.fotoPath && existsSync(st.fotoPath) ? { bytes: await readFile(st.fotoPath), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
+  return st.fotoPath && existsSync(st.fotoPath) ? { bytes: await readFile(st.fotoPath), mime: st.fotoPath.endsWith('.png') ? 'image/png' : 'image/jpeg', ...(/foto-(ia|banco)\./.test(st.fotoPath) ? { source: 'automatica', credit: 'Imagem escolhida automaticamente' } : { source: 'cliente', credit: 'Foto enviada pelo cliente' }) } : null;
 }
 const paraMotor = (t) => ({ hero: t.titulo, subtitulo: t.subtitulo || t.apoio?.[0] || '', cta_principal: t.cta || '' });
 
