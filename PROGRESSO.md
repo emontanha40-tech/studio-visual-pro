@@ -371,3 +371,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Imagens por IA ligadas (2026-12-08)
 - O dono ativou o pré-pagamento na Google. Sem foto anexada, as artes recebem imagem 4:5 por IA (`gemini-3.1-flash-image`, ~US$ 0,067, FORA do medidor; slides podem gerar mais 1). Texto/áudio em `gemini-3.8-flash`, preço cadastrado 1,5/7,5 (conservador). Tetos inalterados (0,50 por geração, 1,00 total). Real no teste: 93 s, 11 slides + 3 peças; acumulado US$ 0,5871. Retorno: `~/.config/svp/ia.env.antes-imagens`.
+
+## Teto total de IA: US$ 10 (2026-12-08)
+- Autorizado pelo dono. Por geração segue US$ 0,50. Teto é acumulado (não mensal), inclui Claude reserva e não conta imagens.
+
+## Menu em blocos e layout de celular (2026-12-08)
+- Pedido do dono: um link só, menu lateral em blocos maiores; no celular, barra inferior e menu em quadrados (`public/shell.mjs`, `public/style.css`). 222/222; 8 rotas sem estouro em 1440/1000/390 px.
