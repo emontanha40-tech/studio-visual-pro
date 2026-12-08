@@ -223,3 +223,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
   - impressos em RGB;
   - link de homologação depende do servidor (Tailscale).
 - Próximo passo: rodar `COM_IA=1 bash scripts/homologacao.sh` no servidor, gerar a série com IA e aprovar as peças em `/revisao`.
+
+## Transferência de conta (2026-12-08)
+- Objetivo: preservar o trabalho antes da troca de conta do Claude.
+- Feito: auditoria do repositório (árvore limpa, branch `claude/slides-pro-habilidades` sincronizada com o remoto, PR #4 aberto e sem merge); criado `docs/HANDOFF-SVP.md` com histórico, arquitetura, regras, integrações, testes, bloqueios e roteiro de retomada; corrigido o procedimento de homologação (o script roda dentro do `git worktree`, nunca na pasta da produção).
+- Achado: o GitHub mostra o repositório como público; avaliar voltar a privado.
+- Homologação real com IA: não realizada (sem acesso ao servidor e sem chave de IA na sessão).
+- Próximo passo: na conta nova, seguir a §9 de `docs/HANDOFF-SVP.md`.
