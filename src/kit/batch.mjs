@@ -32,7 +32,7 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
     return t ? { ...identity, headlines: { ...identity.headlines, ...Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v === 'string')) } } : identity;
   };
   const photo = await photoResolver({ nicho: identity.nicho });
-  const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), idPara);
+  const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), idPara, { foto: photo });
   const qaPecas = {};
   const svgs = new Map();
   const sessao = qa && pieces.some((p) => p.format === 'svg') ? await (qa.sessao || sessaoGeometria)() : null;

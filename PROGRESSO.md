@@ -381,3 +381,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 ## Cérebro, menu compacto e estilo automático (2026-12-08)
 - Pedido do dono. `src/cerebro/`, `/cerebro`, `/api/cerebro*`: referências visuais (lidas uma vez) e regras em texto, aplicadas sozinhas em toda geração (arquivos em `data/cerebro`, fora do Git). Menu: Criar, Pedidos, Entregas, Cérebro; resto em "Mais". Corrigido: a tela sempre enviava o preset cinematico. Cérebro ainda não alimenta Criador de Sites.
 - Auditoria do kit completo com QA por IA ligado só no teste: 17 min, 31 chamadas; reprovadas story, invitation, prayer, decision, backdrop, wind, teaser. Impressos saem sem foto nem identidade (`src/kit/print.mjs`).
+
+## Impressos com identidade (2026-12-08)
+- `src/kit/print.mjs`: convite, backdrop e wind com foto, letra do estilo e cores; oração e decisão com faixa de identidade, frase fixa e opções de decisão (o dono deve conferir os textos). Amostra: 5 peças sem bloqueio no QA geométrico. Foto de IA tem resolução baixa para backdrop/wind grandes: conferir com a gráfica. QA por IA segue DESLIGADO no uso diário (17 min num kit completo; precisa virar fila em segundo plano).
