@@ -167,3 +167,31 @@ test('unidades systemd: nenhuma diretiva com comentário na mesma linha (o syste
     }
   }
 });
+
+test('painel no navegador: definir senha, entrar, ver tarefas, gerar e baixar a cópia, sem estouro em 390 px', { timeout: 60000 }, async (t) => {
+  const { createRequire } = await import('node:module'); let chromium;
+  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { return t.skip('playwright indisponível'); }
+  const { dir, fila } = novo(); const ap = criarAprovacoes({ dir, fila });
+  const chave = path.join(dir, 'chave'); gerarChave(chave); const rec = path.join(dir, 'rec.enc');
+  const auth = criarAuth({ arquivo: path.join(dir, 'senha.json') });
+  const cfg = { nome: 'TESTE', dir: 'ops', servicos: [], backups: { dir: path.join(dir, 'nada') }, diagnosticoDir: path.join(dir, 'nada') };
+  const srv = criarServidor({ cfg, raiz: dir, fila, aprovacoes: ap, auth, recuperacao: { gerar: (s) => { fs.rmSync(rec, { force: true }); cifrarChave(chave, rec, s); }, arquivo: () => (fs.existsSync(rec) ? fs.readFileSync(rec) : null) } });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => srv.close(r)));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const nav = await chromium.launch({ executablePath: process.env.SVP_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] }); t.after(() => nav.close());
+  const pag = await nav.newPage({ viewport: { width: 390, height: 800 }, acceptDownloads: true });
+  const erros = []; pag.on('pageerror', (e) => erros.push(e.message)); pag.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
+  await pag.goto(`${base}/setup?t=${encodeURIComponent(auth.iniciarSetup().token)}`);
+  await pag.fill('#nova', 'senha-bem-longa-123'); await pag.click('#definir');
+  await pag.waitForSelector('#login-box:not([hidden])');
+  await pag.fill('#senha', 'senha-bem-longa-123'); await pag.click('#entrar');
+  await pag.waitForSelector('#tarefas tr');
+  assert.ok((await pag.$$('#tarefas tr')).length >= 1, 'tarefas aparecem após o login');
+  assert.equal(await pag.isHidden('#login-box'), true, 'a tela não volta a pedir senha');
+  await pag.fill('#rs', 'senha-recuperacao-123'); await pag.fill('#rc', 'senha-recuperacao-123'); await pag.click('#rgerar');
+  await pag.waitForFunction(() => document.body.innerText.includes('ecupera'));
+  const [dl] = await Promise.all([pag.waitForEvent('download'), pag.click('#rbaixar')]);
+  assert.match(dl.suggestedFilename(), /\.enc$/);
+  assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'sem estouro lateral em 390 px');
+  assert.deepEqual(erros, [], 'sem erros no console');
+});

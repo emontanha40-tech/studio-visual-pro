@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('ops:token') || '';
 const setupToken = location.pathname === '/setup' ? new URLSearchParams(location.search).get('t') : null;
-function el(tag, a = {}, ...kids) { const n = document.createElement(tag); for (const [k, v] of Object.entries(a)) { if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v != null && v !== false) n.setAttribute(k, v === true ? '' : v); } n.append(...kids.flat().filter((x) => x != null && x !== false)); return n; }
+function el(tag, a = {}, ...kids) { const n = document.createElement(tag); for (const [k, v] of Object.entries(a)) { if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'style') { for (const d of String(v).split(';')) { const [p, ...r] = d.split(':'); if (r.length) n.style.setProperty(p.trim(), r.join(':').trim()); } } else if (v != null && v !== false) n.setAttribute(k, v === true ? '' : v); } n.append(...kids.flat().filter((x) => x != null && x !== false)); return n; }
 const aviso = (t) => { $('aviso').textContent = t; $('aviso').hidden = !t; };
 async function api(url, corpo, auth) {
   const r = await fetch(url, corpo !== undefined ? { method: 'POST', headers: { 'content-type': 'application/json', ...(auth && token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(corpo) } : { headers: auth && token ? { authorization: `Bearer ${token}` } : {} });
@@ -17,7 +17,7 @@ function cartaoAprovacao(a) {
       el('p', {}, el('button', { onclick: () => decidir(a.id, 'aprovado') }, 'Aprovar'), ' ', el('button', { class: 'sec', onclick: () => decidir(a.id, 'rejeitado') }, 'Rejeitar')),
       el('p', { class: 'sub' }, 'Aprovar aqui registra a sua decisão. A sessão do servidor ainda pode pedir a confirmação própria da ferramenta.'))
     : el('div', { class: 'sub' }, `Decidido em ${new Date(a.decididoEm).toLocaleString('pt-BR')}${a.nota ? ` · ${a.nota}` : ''}`);
-  return el('div', { class: 'card', style: 'margin:8px 0' }, el('b', {}, a.titulo), ' ', tag(a.estado, cls(a.estado)), el('div', { class: 'sub' }, info),
+  return el('div', { class: 'card cardm' }, el('b', {}, a.titulo), ' ', tag(a.estado, cls(a.estado)), el('div', { class: 'sub' }, info),
     a.detalhe ? el('p', {}, a.detalhe) : null, a.link ? el('p', {}, el('a', { href: a.link, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir link direto')) : null, acoes);
 }
 function render(s) {
@@ -41,9 +41,9 @@ function render(s) {
   $('tarefas').replaceChildren(...s.tarefas.map((t) => el('tr', {}, el('td', {}, t.id), el('td', {}, t.titulo, t.depende.length ? el('div', { class: 'sub' }, `depende de ${t.depende.join(', ')}`) : null, t.erro ? el('div', { class: 'sub' }, `erro: ${t.erro}`) : null), el('td', {}, t.dono), el('td', {}, tag(t.estado, cls(t.estado)), t.lease ? el('div', { class: 'sub' }, `com ${t.lease.agente}`) : null), el('td', {}, String(t.evidencias)))));
 }
 async function decidir(id, decisao) { try { await api(`/api/aprovacoes/${id}/decidir`, { decisao, nota: $(`n-${id}`)?.value || '' }, true); await atualizar(); } catch (e) { aviso(e.message); } }
-async function atualizar() { try { render(await api('/api/estado')); } catch (e) { aviso(`Sem resposta do painel: ${e.message}`); } }
+async function atualizar() { try { render(await api('/api/estado', undefined, true)); } catch (e) { aviso(`Sem resposta do painel: ${e.message}`); } }
 $('entrar').addEventListener('click', async () => { try { token = (await api('/api/login', { senha: $('senha').value })).token; sessionStorage.setItem('ops:token', token); $('senha').value = ''; await atualizar(); } catch (e) { aviso(e.message); } });
 $('definir').addEventListener('click', async () => { try { await api(`/api/setup/${encodeURIComponent(setupToken)}`, { senha: $('nova').value }); $('nova').value = ''; history.replaceState(null, '', '/'); aviso('Senha definida. Entre para continuar.'); await atualizar(); } catch (e) { aviso(e.message); } });
-$('rgerar').addEventListener('click', async () => { try { const j = await api('/api/backup/recuperacao', { senha: $('rs').value, confirmacao: $('rc').value }, true); $('rs').value = ''; $('rc').value = ''; aviso(j.mensagem); await atualizar(); } catch (e) { aviso(e.message); } });
+$('rgerar').addEventListener('click', async () => { try { const j = await api('/api/backup/recuperacao', { senha: $('rs').value, confirmacao: $('rc').value }, true); $('rs').value = ''; $('rc').value = ''; await atualizar(); aviso(j.mensagem); } catch (e) { aviso(e.message); } });
 $('rbaixar').addEventListener('click', async () => { try { const r = await fetch('/api/backup/recuperacao.enc', { headers: { authorization: `Bearer ${token}` } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Indisponível.'); const u = URL.createObjectURL(await r.blob()); el('a', { href: u, download: 'chave-backup-recuperacao.enc' }).click(); setTimeout(() => URL.revokeObjectURL(u), 2000); } catch (e) { aviso(e.message); } });
 atualizar(); setInterval(atualizar, 10_000);
