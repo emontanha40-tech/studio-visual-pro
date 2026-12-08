@@ -132,3 +132,18 @@ test('rotas de revisão: 404 sem produção, caminho de arquivo seguro', async (
   assert.equal(pag.status, 200);
   assert.match(await pag.text(), /Revisão e aprovação/);
 });
+
+test('medidor: teto TOTAL em US$ acumula em razão persistente, sobrevive a nova geração e falha fechada', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-razao-'));
+  const env = { SVP_ORCAMENTO_USD: '1', SVP_ORCAMENTO_TOTAL_USD: '0.09', SVP_LEDGER_PATH: path.join(dir, 'r.jsonl'), SVP_PRECO_ANTHROPIC_IN: '2', SVP_PRECO_ANTHROPIC_OUT: '10' };
+  const g1 = criarMedidor(env);
+  g1.reservar(1000, 'kit', 'anthropic');
+  g1.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 4000, saida: 5000 }); // 0.008 + 0.050 = 0.058
+  assert.equal(g1.resumo().acumuladoUSD, 0.058);
+  const g2 = criarMedidor(env); // nova geração (novo medidor) enxerga o acumulado
+  assert.throws(() => g2.reservar(1000, 'kit', 'anthropic'), /TOTAL/);
+  fs.writeFileSync(env.SVP_LEDGER_PATH, 'lixo\n');
+  assert.throws(() => criarMedidor(env).reservar(10, 'kit', 'anthropic'), /ilegível/);
+  assert.equal(fs.statSync(path.join(dir)).isDirectory(), true);
+});

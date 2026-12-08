@@ -27,11 +27,13 @@ CHAVES='^(ANTHROPIC_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|FAL_KEY|SVP_IA_MCP_URL
 # Chaves vêm do .env da produção (servidor) OU, sem produção por perto (nuvem/AWS), de ANTHROPIC_API_KEY já definida no ambiente.
 if [ "${COM_IA:-0}" = "1" ] && { [ -f "$PROD/.env" ] || [ -n "${ANTHROPIC_API_KEY:-}" ]; }; then
   ( umask 077; if [ -f "$PROD/.env" ]; then grep -E "$CHAVES" "$PROD/.env" > .env || true; else : > .env; fi )
-  echo "IA: ligada com as chaves da produção ($(grep -cE '_KEY=|MCP_URL=' .env || true) chave(s); valores não exibidos). Chamadas reais e pagas."
+  echo "IA: ligada ($(grep -cE '_KEY=|MCP_URL=' .env || true) chave(s) no .env da cópia; a chave de ANTHROPIC_API_KEY pode vir só do ambiente; valores não exibidos). Chamadas reais e pagas."
   export SVP_QA_IA="${SVP_QA_IA:-1}" SVP_ORCAMENTO_TOKENS="${SVP_ORCAMENTO_TOKENS:-200000}" SVP_QA_IA_MAX="${SVP_QA_IA_MAX:-24}" SVP_QA_TENTATIVAS="${SVP_QA_TENTATIVAS:-1}" SLIDES_PRO_IMAGENS_MAX="${SLIDES_PRO_IMAGENS_MAX:-0}"
   # Limite financeiro ANTES de qualquer chamada: teto em US$ por geração. Provedor sem preço configurado fica de fora.
   # Preço padrão só para o modelo padrão de texto e visão (claude-sonnet-5-5: US$ 2 entrada / US$ 10 saída por 1 milhão, tabela de 03/11/2026).
   export SVP_ORCAMENTO_USD="${SVP_ORCAMENTO_USD:-1.00}"
+  # Teto TOTAL acumulado (todas as gerações, sobrevive a reinícios): razão JSONL na cópia. Bloqueia a chamada que passaria do total.
+  export SVP_ORCAMENTO_TOTAL_USD="${SVP_ORCAMENTO_TOTAL_USD:-2.00}" SVP_LEDGER_PATH="${SVP_LEDGER_PATH:-$PWD/data/orcamento-homologacao.jsonl}"
   if ! grep -qE '^(SLIDES_PRO_ANTHROPIC_MODEL|SVP_QA_ANTHROPIC_MODEL)=' .env && [ -z "${SVP_PRECO_ANTHROPIC_IN:-}" ] && ! grep -q '^SVP_PRECO_ANTHROPIC_IN=' .env; then
     export SVP_PRECO_ANTHROPIC_IN=2 SVP_PRECO_ANTHROPIC_OUT=10
   fi
@@ -40,7 +42,7 @@ if [ "${COM_IA:-0}" = "1" ] && { [ -f "$PROD/.env" ] || [ -n "${ANTHROPIC_API_KE
       echo "Aviso: ${P} sem preço configurado (SVP_PRECO_${P}_IN/_OUT): com teto em US$ ele não será chamado."
     fi
   done
-  echo "Teto por geração: US\$ ${SVP_ORCAMENTO_USD} e ${SVP_ORCAMENTO_TOKENS} tokens · QA por IA em até ${SVP_QA_IA_MAX} peças · ${SVP_QA_TENTATIVAS} rodada(s) de correção · fundos por IA: ${SLIDES_PRO_IMAGENS_MAX}."
+  echo "Teto por geração: US\$ ${SVP_ORCAMENTO_USD} · TOTAL acumulado: US\$ ${SVP_ORCAMENTO_TOTAL_USD} e ${SVP_ORCAMENTO_TOKENS} tokens · QA por IA em até ${SVP_QA_IA_MAX} peças · ${SVP_QA_TENTATIVAS} rodada(s) de correção · fundos por IA: ${SLIDES_PRO_IMAGENS_MAX}."
 else
   rm -f .env
   echo "IA: desligada (modo local, sem custo). Para ligar: COM_IA=1 bash scripts/homologacao.sh"

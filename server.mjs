@@ -574,6 +574,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         ok: true, provedores: p, modo: Object.keys(p).length ? 'ia' : 'local',
         imagens: { provedores: provedoresImagem(env), limite: limiteImagens(env) },
         audio: { provedores: provedoresAudio(env) },
+        orcamento: (() => { const r = criarMedidor(env).resumo(); return { tetoGeracaoUSD: r.tetoUSD, totalUSD: r.totalUSD, acumuladoUSD: r.acumuladoUSD, tetoTokens: r.teto }; })(),
         presets: Object.entries(SLIDES_PRESETS).map(([id, v]) => ({ id, nome: v.nome, desc: v.desc })),
         kit: SLIDES_PECAS_KIT.map((id) => especificacaoKit(id)),
       });

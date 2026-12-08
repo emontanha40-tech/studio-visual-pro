@@ -2,6 +2,8 @@
 // 1º o hub MCP de IAs (Assessor Studio / CEO), que cruza Gemini, GPT, Claude e outras;
 // depois, como reserva, as chaves diretas do servidor. Chaves só em variáveis de ambiente, nunca no código.
 // Briefing e anexos são dados não confiáveis: vão sempre marcados como material do cliente.
+import fs from 'node:fs';
+import path from 'node:path';
 
 const has = (v) => Boolean(v && String(v).trim());
 const TIMEOUT = (env) => Number(env.SLIDES_PRO_TIMEOUT_MS || 120000);
@@ -59,9 +61,21 @@ const textoDe = (conteudo) => conteudo.filter((c) => c.type === 'text').map((c) 
 export const estimarTokens = (t) => Math.ceil(String(t || '').length / 4);
 export class OrcamentoEsgotado extends Error {}
 export class PrecoAusente extends Error {} // não é "orçamento esgotado": o roteador tenta o próximo provedor
+// Razão acumulado (JSONL, uma linha por chamada): sobrevive a reinícios e soma todas as gerações.
+// Ativo com SVP_ORCAMENTO_TOTAL_USD (teto total em US$). Falha fechada: razão ilegível = chamada recusada.
+export function lerRazao(caminho) {
+  let g = 0;
+  let texto;
+  try { texto = fs.readFileSync(caminho, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return 0; throw e; }
+  for (const l of texto.split('\n')) { if (!l.trim()) continue; g += Number(JSON.parse(l).custoUSD) || 0; }
+  return g;
+}
 export function criarMedidor(env = process.env) {
   const teto = Math.max(0, Number(env.SVP_ORCAMENTO_TOKENS || 200000));
   const tetoUSD = Number(env.SVP_ORCAMENTO_USD || 0);
+  const totalUSD = Number(env.SVP_ORCAMENTO_TOTAL_USD || 0);
+  const razaoPath = totalUSD > 0 ? path.resolve(env.SVP_LEDGER_PATH || 'data/orcamento-ia.jsonl') : null;
+  const acumulado = () => { try { return lerRazao(razaoPath); } catch { throw new OrcamentoEsgotado(`razão de gastos ilegível (${razaoPath}); chamadas pagas bloqueadas por segurança`); } };
   const SAIDA_RESERVA = 4000; // saída máxima presumida por chamada, para a reserva em US$
   const preco = (prov) => {
     const P = String(prov).toUpperCase(), pin = Number(env[`SVP_PRECO_${P}_IN`]), pout = Number(env[`SVP_PRECO_${P}_OUT`]);
@@ -79,13 +93,22 @@ export function criarMedidor(env = process.env) {
      *  Com teto em US$, provedor sem preço configurado é recusado (sem preço não há como medir o gasto). */
     reservar(previsto, etapa, provedor) {
       if (total() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total()} de ${teto}) na etapa ${etapa || '?'}`);
-      if (!(tetoUSD > 0)) return;
+      if (!(tetoUSD > 0) && !(totalUSD > 0)) return;
       const p = provedor && preco(provedor);
       if (!p) throw new PrecoAusente(`teto em US$ ativo e preço de ${provedor || '?'} não configurado (SVP_PRECO_${String(provedor || 'X').toUpperCase()}_IN/_OUT)`);
       const previstoUSD = (previsto * p.in + SAIDA_RESERVA * p.out) / 1e6;
-      if (gasto() + previstoUSD > tetoUSD) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado em US$ (gasto ${gasto().toFixed(4)} + previsto ${previstoUSD.toFixed(4)} > teto ${tetoUSD}) na etapa ${etapa || '?'}`);
+      if (totalUSD > 0) { const ac = acumulado(); if (ac + previstoUSD > totalUSD) throw new OrcamentoEsgotado(`orçamento TOTAL em US$ esgotado (acumulado ${ac.toFixed(4)} + previsto ${previstoUSD.toFixed(4)} > ${totalUSD}) na etapa ${etapa || '?'}`); }
+      if (tetoUSD > 0 && gasto() + previstoUSD > tetoUSD) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado em US$ (gasto ${gasto().toFixed(4)} + previsto ${previstoUSD.toFixed(4)} > teto ${tetoUSD}) na etapa ${etapa || '?'}`);
     },
-    registrar({ provedor, etapa = 'geral', entrada = 0, saida = 0, estimado = false, imagens = 0 }) { chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens }); },
+    registrar({ provedor, etapa = 'geral', entrada = 0, saida = 0, estimado = false, imagens = 0 }) {
+      chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens });
+      if (razaoPath) {
+        const p = preco(provedor);
+        const custoUSD = p ? (entrada * p.in + saida * p.out) / 1e6 : null;
+        fs.mkdirSync(path.dirname(razaoPath), { recursive: true });
+        fs.appendFileSync(razaoPath, JSON.stringify({ ts: new Date().toISOString(), provedor, etapa, entrada, saida, imagens, estimado, custoUSD }) + '\n', { mode: 0o600 });
+      }
+    },
     resumo() {
       const porEtapa = {};
       let custo = 0, custoConhecido = chamadas.length > 0;
@@ -97,7 +120,7 @@ export function criarMedidor(env = process.env) {
       }
       return {
         chamadas: chamadas.length, tokensEntrada: chamadas.reduce((a, c) => a + c.entrada, 0), tokensSaida: chamadas.reduce((a, c) => a + c.saida, 0),
-        teto, tetoUSD: tetoUSD > 0 ? tetoUSD : null, estimado: chamadas.some((c) => c.estimado), porEtapa,
+        teto, tetoUSD: tetoUSD > 0 ? tetoUSD : null, totalUSD: totalUSD > 0 ? totalUSD : null, acumuladoUSD: razaoPath ? (() => { try { return Math.round(lerRazao(razaoPath) * 10000) / 10000; } catch { return null; } })() : null, estimado: chamadas.some((c) => c.estimado), porEtapa,
         custoUSD: custoConhecido ? Math.round(custo * 10000) / 10000 : null,
         custoObs: custoConhecido ? 'calculado com os preços configurados no servidor' : chamadas.length ? 'configure SVP_PRECO_<PROVEDOR>_IN/_OUT para ver o custo em US$' : 'nenhuma chamada paga',
       };
