@@ -41,14 +41,14 @@ export function limparBriefing(d = {}) {
 export function mapearParaGeracao(cliente, projeto, b) {
   const d = b?.dados || {};
   const cor = String(d.cores || '').match(/#[0-9a-f]{6}\b/i)?.[0] || '';
-  const conteudo = [
-    // Tema, público, data e local já têm campo próprio no formulário: não repetir aqui (viraria slide "Tema: …").
-    d.textos && `Textos que devem aparecer:\n${d.textos}`, d.referencias && `Referências do cliente:\n${d.referencias}`, d.observacoes && `Observações do cliente:\n${d.observacoes}`,
-  ].filter(Boolean).join('\n\n');
+  // Só os textos do cliente viram conteúdo de slide, SEM rótulo (o roteirizador usaria o rótulo como título).
+  // Referências e observações são orientação para a equipe/direção de arte, nunca texto de slide.
+  const conteudo = String(d.textos || '').trim();
+  const orientacao = [d.referencias && `Referências do cliente: ${d.referencias}`, d.observacoes && `Observações do cliente: ${d.observacoes}`].filter(Boolean).join(' · ');
   return {
     campos: {
       tema: String(d.tema || projeto.titulo).slice(0, 300), conteudo: conteudo.slice(0, 20000), publico: String(d.publico || '').slice(0, 200),
-      marca: String(cliente.nome || '').slice(0, 40), cor, direcao: [d.tom && `Tom: ${d.tom}`, d.cores && !cor && `Cores/identidade: ${d.cores}`].filter(Boolean).join('. ').slice(0, 400),
+      marca: String(cliente.nome || '').slice(0, 40), cor, direcao: [d.tom && `Tom: ${d.tom}`, d.cores && !cor && `Cores/identidade: ${d.cores}`, orientacao].filter(Boolean).join('. ').slice(0, 400),
       data: String(d.data || '').slice(0, 80), local: String(d.local || '').slice(0, 120),
       // WhatsApp do cadastro é contato interno do cliente, não resposta de briefing: não vai para o campo que sai impresso nas artes.
     },
