@@ -390,3 +390,12 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Dossiê IASD Brasil e radar diário (2026-12-08)
 - Missão do dono. Pesquisa por 3 agentes em fontes públicas: `docs/DOSSIE-IASD-BRASIL.md`. `src/radar/` + `scripts/svp-radar.mjs` + timer de usuário `svp-radar` (6h de Brasília): títulos, datas e capas de noticias/downloads; até 3 capas lidas por IA por dia; sem baixar kits (Backblaze proíbe robôs), sem redes sociais. Resultado vira o item "Radar oficial" no Cérebro, atrás do material da igreja. 229/229.
+
+## Briefing público no ar (2026-12-08)
+- Autorizado pelo dono. https://briefing.pastoreio.app.br → portal (172.24.0.1:4195), pelo portão REAL `/srv/pastoreio/gateway/Caddyfile` (Docker do sistema; cópia `.bak-antes-briefing-20261208`). Um deploy do Pastoreio que substitua esse arquivo derruba o bloco do briefing.
+- Tela Pedidos (4173) usa a mesma base do portal (`/var/lib/svp-portal`, ACL ubuntu + svp-portal). Ponta a ponta testado com anexo e antivírus; teste apagado.
+- `~/pastoreio/Caddyfile.direto` (Docker rootless) é cópia parada, não é o portão; foi restaurada.
+- Pendente (pausado pelo dono): revisão jurídica do termo de privacidade e auditoria independente.
+
+## Pedidos: enviar briefing em uma tela (2026-12-08)
+- Pedido do dono. Formulário único (igreja, responsável, WhatsApp, projeto) gera o link; botões enviar no WhatsApp (com 55), copiar, abrir como o cliente; "Ver o que o cliente vê" (`/previa-briefing`). O link em vigor pode ser revisto: é derivado de um segredo em `data/link.segredo` (fora do Git); o banco segue só com o hash. Corrigido o texto "null" na ficha. 230/230.

@@ -387,3 +387,23 @@ test('painel executivo: progresso por etapa e pendências humanas separadas das 
   assert.deepEqual(r.bloqueadas, ['B']);
   assert.ok(!html(q).includes('<b>depende'), 'texto escapado');
 });
+
+test('equipe revê o link em vigor; sem o segredo ele não é recuperável', async () => {
+  const { abrirClientes: abrir } = await import('../src/clientes/store.mjs');
+  const st = abrir(':memory:', { segredo: 'segredo-de-teste' });
+  const c = st.criarCliente({ nome: 'Igreja', tipo: 'igreja' });
+  const p = st.criarProjeto(c.id, 'Semana Santa');
+  assert.equal(st.linkAtual(p.id), null);
+  const l = st.gerarLink(p.id);
+  assert.deepEqual(st.linkAtual(p.id), l);
+  assert.ok(st.porToken(l.token));
+  const n = st.gerarLink(p.id, { agora: Date.now() + 1000 });
+  assert.notEqual(n.token, l.token);
+  assert.equal(st.porToken(l.token), null);
+  st.revogarLink(p.id);
+  assert.equal(st.linkAtual(p.id), null);
+  const semSegredo = abrir(':memory:');
+  const p2 = semSegredo.criarProjeto(semSegredo.criarCliente({ nome: 'Outra', tipo: 'igreja' }).id, 'Culto jovem');
+  semSegredo.gerarLink(p2.id);
+  assert.equal(semSegredo.linkAtual(p2.id), null);
+});

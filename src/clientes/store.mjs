@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, createHmac } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -69,7 +69,17 @@ export function validarCliente(d = {}) {
   return { c, erros };
 }
 
-export function abrirClientes(dbPath = process.env.SVP_CLIENTES_DB || path.join(PROJECT_ROOT, 'data', 'clientes.db'), { dirAnexos } = {}) {
+const derivar = (segredo, projetoId, expiraEm) => createHmac('sha256', segredo).update(`briefing:${projetoId}:${expiraEm}`).digest('base64url');
+
+/** Segredo da equipe (fora do Git e fora da pasta do portal público). Criado na primeira vez, legível só pelo dono. */
+export function lerSegredo(arquivo = path.join(PROJECT_ROOT, 'data', 'link.segredo')) {
+  fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  try { fs.writeFileSync(arquivo, randomBytes(32).toString('base64url'), { flag: 'wx', mode: 0o600 }); }
+  catch (e) { if (e.code !== 'EEXIST') throw e; }
+  return fs.readFileSync(arquivo, 'utf8').trim();
+}
+
+export function abrirClientes(dbPath = process.env.SVP_CLIENTES_DB || path.join(PROJECT_ROOT, 'data', 'clientes.db'), { dirAnexos, segredo } = {}) {
   const raizAnexos = dirAnexos || (dbPath === ':memory:' ? fs.mkdtempSync(path.join(os.tmpdir(), 'svp-anexos-')) : path.join(path.dirname(dbPath), 'anexos-clientes'));
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
@@ -132,11 +142,20 @@ export function abrirClientes(dbPath = process.env.SVP_CLIENTES_DB || path.join(
     },
     // ---- Link de briefing (fatia 2): o token só existe em claro na resposta da geração; o banco guarda o hash. ----
     gerarLink(projetoId, { dias = 30, agora = Date.now() } = {}) {
-      const token = randomBytes(32).toString('base64url');
+      const expiraEm = agora + Math.min(Math.max(Number(dias) || 30, 1), 90) * 86400000;
+      // Com segredo da equipe, o link pode ser recalculado para ser visto de novo; o banco continua guardando só o hash.
+      const token = segredo ? derivar(segredo, Number(projetoId), expiraEm) : randomBytes(32).toString('base64url');
       const r = db.prepare('UPDATE projetos SET token_hash = ?, token_expira_em = ?, atualizado_em = ? WHERE id = ?')
-        .run(hash(token), agora + Math.min(Math.max(Number(dias) || 30, 1), 90) * 86400000, agora, Number(projetoId));
+        .run(hash(token), expiraEm, agora, Number(projetoId));
       if (!r.changes) throw erro('Projeto não encontrado.', 404);
-      return { token, expiraEm: agora + Math.min(Math.max(Number(dias) || 30, 1), 90) * 86400000 };
+      return { token, expiraEm };
+    },
+    // Link em vigor, para a equipe rever e reenviar. null se não há link, se venceu ou se foi gerado sem o segredo.
+    linkAtual(projetoId, agora = Date.now()) {
+      const p = db.prepare('SELECT token_hash, token_expira_em FROM projetos WHERE id = ?').get(Number(projetoId));
+      if (!segredo || !p?.token_hash || !(p.token_expira_em > agora)) return null;
+      const token = derivar(segredo, Number(projetoId), p.token_expira_em);
+      return hash(token) === p.token_hash ? { token, expiraEm: p.token_expira_em } : null;
     },
     revogarLink(projetoId) {
       const r = db.prepare('UPDATE projetos SET token_hash = NULL, token_expira_em = NULL WHERE id = ?').run(Number(projetoId));
