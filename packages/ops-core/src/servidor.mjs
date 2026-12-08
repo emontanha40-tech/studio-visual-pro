@@ -12,16 +12,19 @@ const json = (res, s, o) => { res.writeHead(s, { ...CAB, 'content-type': 'applic
 const corpo = (req, max = 16 * 1024) => new Promise((ok, no) => { let r = '', n = 0, x = false; req.on('data', (c) => { if (x) return; n += c.length; if (n > max) { x = true; no(Object.assign(new Error('Conteúdo grande demais.'), { status: 413 })); return; } r += c; }); req.on('end', () => { if (x) return; try { ok(JSON.parse(r || '{}')); } catch { no(Object.assign(new Error('Conteúdo inválido.'), { status: 400 })); } }); });
 
 /** @param {{cfg:object, raiz:string, fila:any, aprovacoes:any, auth:any, recuperacao?:{gerar:(senha:string)=>object, arquivo:()=>Buffer|null}}} d */
-export function criarServidor({ cfg, raiz, fila, aprovacoes, auth, recuperacao }) {
+export function criarServidor({ cfg, raiz, fila, aprovacoes, auth, recuperacao, hostsPermitidos = [] }) {
+  // Defesa contra DNS rebinding: só aceita Host conhecido (loopback + os informados em OPS_HOSTS).
+  const hostOk = (req) => { const h = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, ''); return ['localhost', '127.0.0.1', '::1', ...hostsPermitidos.map((x) => String(x).toLowerCase())].includes(h); };
   const bearer = (req) => String(req.headers.authorization || '').replace(/^Bearer /, '');
   const exigirLogin = (req) => { if (!auth.valida(bearer(req))) throw Object.assign(new Error('Faça login no painel.'), { status: 401 }); };
   const mesmaOrigem = (req) => { const o = req.headers.origin; if (o && o !== `http://${req.headers.host}` && o !== `https://${req.headers.host}`) throw Object.assign(new Error('Origem não permitida.'), { status: 403 }); };
   return http.createServer(async (req, res) => {
     try {
+      if (!hostOk(req)) { res.writeHead(421, { ...CAB, 'content-type': 'application/json; charset=utf-8' }); return res.end('{"erro":"Host não permitido."}'); }
       const { pathname } = new URL(req.url || '/', 'http://x'); let m;
       if (req.method === 'GET' && ESTATICOS[pathname]) { const [a, t] = ESTATICOS[pathname]; res.writeHead(200, { ...CAB, 'content-type': `${t}; charset=utf-8` }); return res.end(fs.readFileSync(path.join(WEB, a))); }
       if (req.method === 'GET' && pathname === '/setup') { res.writeHead(200, { ...CAB, 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(WEB, 'index.html'))); }
-      if (req.method === 'GET' && pathname === '/api/estado') return json(res, 200, { ...(await montarEstado({ cfg, fila, aprovacoes, raiz })), auth: { senhaDefinida: auth.configurada() } });
+      if (req.method === 'GET' && pathname === '/api/estado') { if (!auth.valida(bearer(req))) return json(res, 200, { restrito: true, auth: { senhaDefinida: auth.configurada() } }); } if (req.method === 'GET' && pathname === '/api/estado') return json(res, 200, { ...(await montarEstado({ cfg, fila, aprovacoes, raiz })), auth: { senhaDefinida: auth.configurada() } });
       if (req.method !== 'GET') mesmaOrigem(req);
       if (req.method === 'POST' && pathname === '/api/login') return json(res, 200, auth.login((await corpo(req)).senha));
       if (req.method === 'POST' && (m = pathname.match(/^\/api\/setup\/([A-Za-z0-9_-]{20,60})$/))) { auth.definirSenha(m[1], (await corpo(req)).senha); return json(res, 200, { ok: true }); }

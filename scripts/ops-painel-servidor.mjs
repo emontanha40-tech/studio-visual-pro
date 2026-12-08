@@ -25,7 +25,7 @@ const recuperacao = cfg.backups?.chave && rec ? {
   arquivo: () => (fs.existsSync(rec) ? fs.readFileSync(rec) : null),
 } : undefined;
 const host = process.env.OPS_HOST || '127.0.0.1', porta = Number(process.env.OPS_PORT) || cfg.portaPainel || 4197;
-criarServidor({ cfg, raiz: RAIZ, fila, aprovacoes, auth, recuperacao }).listen(porta, host, () => {
+criarServidor({ cfg, raiz: RAIZ, fila, aprovacoes, auth, recuperacao, hostsPermitidos: [host, ...(process.env.OPS_HOSTS || '').split(',').map((x) => x.trim()).filter(Boolean)] }).listen(porta, host, () => {
   console.log(`Painel operacional em http://${host}:${porta} (${cfg.nome})`);
   if (!auth.configurada() || a.includes('--setup')) {
     if (auth.configurada()) console.log('Senha já definida; --setup ignorado.');

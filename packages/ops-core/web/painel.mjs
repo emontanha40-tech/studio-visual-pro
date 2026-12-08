@@ -21,6 +21,7 @@ function cartaoAprovacao(a) {
     a.detalhe ? el('p', {}, a.detalhe) : null, a.link ? el('p', {}, el('a', { href: a.link, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir link direto')) : null, acoes);
 }
 function render(s) {
+  if (s.restrito) { $('titulo').textContent = 'Painel operacional'; $('atualizado').textContent = ''; $('login-box').hidden = !(s.auth.senhaDefinida); $('setup-box').hidden = !(setupToken && !s.auth.senhaDefinida); for (const id of ['progresso', 'servicos', 'tarefas']) if ($(id)) $(id).replaceChildren(); aviso(s.auth.senhaDefinida ? 'Entre com a senha para ver o painel.' : 'Senha do painel ainda não definida: peça à sessão do servidor o link de configuração (uso único).'); return; }
   $('titulo').textContent = `Painel operacional · ${s.produto}`; $('atualizado').textContent = `Atualizado ${new Date(s.geradoEm).toLocaleString('pt-BR')} · atualiza sozinho a cada 10 s · ${s.progresso.concluidas}/${s.progresso.total} tarefas concluídas`;
   $('login-box').hidden = !(s.auth.senhaDefinida && !token) ; $('setup-box').hidden = !(setupToken && !s.auth.senhaDefinida);
   if (!s.auth.senhaDefinida && !setupToken) aviso('Senha do painel ainda não definida: peça à sessão do servidor o link de configuração (uso único).'); else if (!token && s.auth.senhaDefinida) aviso('Modo leitura. Entre para decidir aprovações e gerar a cópia de recuperação.'); else aviso('');

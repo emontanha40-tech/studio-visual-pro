@@ -35,10 +35,14 @@ EOF"
 fi
 # Painel operacional (leitura no tailnet/loopback; decisões exigem senha). Estado em /var/lib/svp-ops (não vai ao Git).
 OPSD=/var/lib/svp-ops
-run "install -d -m 0750 -o svp-portal -g svp-portal $OPSD"
-run "install -m 0640 -o svp-portal -g svp-portal '$ORIGEM/ops/quadro.json' $OPSD/quadro.json"
-run "install -m 0640 -o svp-portal -g svp-portal '$ORIGEM/ops/custos.json' $OPSD/custos.json"
-run "node -e \"const c=JSON.parse(require('fs').readFileSync('$ORIGEM/ops/config.json','utf8'));c.dir='$OPSD';c.senhaPainel='$OPSD/painel-senha.json';c.backups.recuperacao='$OPSD/chave-backup-recuperacao.enc';c.custosIA=null;require('fs').writeFileSync('$OPSD/config.json',JSON.stringify(c,null,2))\" && chown svp-portal:svp-portal $OPSD/config.json"
+# Usuário PRÓPRIO do painel (separado do portal, que um dia ficará público): o portal não lê tarefas nem o hash da senha do painel.
+id svp-ops >/dev/null 2>&1 || run "useradd --system --home $OPSD --shell /usr/sbin/nologin svp-ops"
+getent group svp-chave >/dev/null 2>&1 || run "groupadd --system svp-chave"
+run "usermod -aG svp-chave svp-ops && usermod -aG svp-chave svp-portal"
+run "install -d -m 0750 -o svp-ops -g svp-ops $OPSD"
+run "install -m 0640 -o svp-ops -g svp-ops '$ORIGEM/ops/quadro.json' $OPSD/quadro.json"
+run "install -m 0640 -o svp-ops -g svp-ops '$ORIGEM/ops/custos.json' $OPSD/custos.json"
+run "node -e \"const c=JSON.parse(require('fs').readFileSync('$ORIGEM/ops/config.json','utf8'));c.dir='$OPSD';c.senhaPainel='$OPSD/painel-senha.json';c.backups.recuperacao='$OPSD/chave-backup-recuperacao.enc';c.custosIA=null;require('fs').writeFileSync('$OPSD/config.json',JSON.stringify(c,null,2))\" && chown svp-ops:svp-ops $OPSD/config.json"
 if [ ! -f /etc/svp-ops.env ]; then
   TS="$(tailscale ip -4 2>/dev/null | head -1 || true)"
   run "umask 077; printf 'OPS_HOST=%s\nOPS_PORT=4197\nOPS_CONFIG=$OPSD/config.json\n' '${TS:-127.0.0.1}' > /etc/svp-ops.env"
@@ -56,7 +60,7 @@ run "install -m 0644 '$ORIGEM/deploy/svp-portal-diagnostico.timer' /etc/systemd/
 run "systemctl daemon-reload"
 run "systemctl enable --now svp-portal.service svp-portal-saude.timer svp-portal-diagnostico.timer svp-ops-painel.service"
 # Gera a chave do backup se não existir (valor NUNCA exibido) e liga o timer. A cópia de recuperação cifrada é passo humano (BKP-2).
-[ -f /etc/svp-portal.backup-senha ] || run "node '$DESTINO/scripts/svp-backup-chave.mjs' gerar /etc/svp-portal.backup-senha && chown svp-portal:svp-portal /etc/svp-portal.backup-senha"
+[ -f /etc/svp-portal.backup-senha ] || run "node '$DESTINO/scripts/svp-backup-chave.mjs' gerar /etc/svp-portal.backup-senha && chown svp-portal:svp-chave /etc/svp-portal.backup-senha && chmod 0640 /etc/svp-portal.backup-senha"
 if [ -f /etc/svp-portal.backup-senha ] || [ "${DRY_RUN:-0}" = 1 ]; then run "systemctl enable --now svp-portal-backup.timer"; else echo "Backup cifrado NÃO ativado: crie /etc/svp-portal.backup-senha (600, dono svp-portal, ≥16 caracteres) e rode: systemctl enable --now svp-portal-backup.timer"; fi
 echo "Painel operacional: veja o link de configuração da senha com: journalctl -u svp-ops-painel -n 20 --no-pager | grep 'Link de configuração' (uso único; repasse ao dono)."
 echo "Portal local em http://127.0.0.1:4195/saude (nenhuma exposição pública foi feita)."

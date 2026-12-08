@@ -2,7 +2,8 @@
 Description=Painel operacional (@connect/ops-core) para o SVP: leitura no tailnet/loopback, decisões com senha
 After=network.target
 [Service]
-User=svp-portal
+User=svp-ops
+SupplementaryGroups=svp-chave
 WorkingDirectory=/opt/svp-portal
 EnvironmentFile=/etc/svp-ops.env
 ExecStart=/usr/bin/env node scripts/ops-painel-servidor.mjs --config /var/lib/svp-ops/config.json
