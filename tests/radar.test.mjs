@@ -7,7 +7,7 @@ import { rodarRadar, proximos, TITULO_RADAR } from '../src/radar/radar.mjs';
 import { listar, guardarTexto, consultar } from '../src/cerebro/cerebro.mjs';
 
 const temp = () => mkdtemp(path.join(os.tmpdir(), 'radar-'));
-const post = (n) => ({ link: `https://downloads.adventistas.org/pt/x/${n}/`, date: `2026-12-0${n}T10:00:00`, title: { rendered: `Kit <b>${n}</b> &#8211; Natal` }, featured_media_url: 'https://fora.exemplo.com/a.jpg', author: 99 });
+const post = (n) => ({ link: `https://downloads.adventistas.org/pt/x/${n}/`, date: `2026-12-0${n}T10:00:00`, title: { rendered: `Kit <b>${n}</b> &#8211; Natal` }, featured_media_url: { medium: 'https://fora.exemplo.com/a.jpg' }, author: 99 });
 const resposta = (status, corpo) => ({ ok: status === 200, status, json: async () => corpo });
 
 test('radar guarda só o essencial, mantém um item no cérebro e fica atrás do material da igreja', async () => {
