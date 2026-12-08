@@ -17,6 +17,11 @@ case "${1:-status}" in
   iniciar)
     subir portal "${base[@]}" SVP_PORTAL_HOST="$IP" SVP_PORTAL_PORT=$PPORTAL SVP_ANTIVIRUS=clamav SVP_ANTIVIRUS_OBRIGATORIO=1 node portal.mjs
     subir svp "${base[@]}" PORT=$PSVP BIND_HOST="$IP" ALLOWED_HOSTS="$IP,$IP:$PSVP,$NOME,$NOME:$PSVP" STUDIO_DB_PATH="$D/studio.db" SLIDES_PRO_DIR="$D/saida" SVP_PORTAL_URL="http://$IP:$PPORTAL" SVP_CHROMIUM_PATH="${SVP_CHROMIUM_PATH:-$HOME/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome}" node server.mjs
+    sleep 3
+    # Confere de verdade: processo vivo E porta respondendo (um comando faltando passaria despercebido).
+    for n in svp portal; do vivo "$n" || { echo "FALHA: $n não subiu. Veja $D/$n.log" >&2; exit 1; }; done
+    curl -fsS -o /dev/null --max-time 5 "http://$IP:$PPORTAL/saude" || { echo "FALHA: portal não responde em $IP:$PPORTAL" >&2; exit 1; }
+    curl -sS -o /dev/null --max-time 5 "http://$IP:$PSVP/clientes" || { echo "FALHA: SVP não responde em $IP:$PSVP" >&2; exit 1; }
     echo "Equipe: http://$IP:$PSVP/clientes · link do cliente: http://$IP:$PPORTAL/b/<código>";;
   parar) for n in svp portal; do vivo "$n" && kill "$(cat "$D/$n.pid")"; rm -f "$D/$n.pid"; done; echo parado;;
   status) for n in svp portal; do if vivo "$n"; then echo "$n: ativo (pid $(cat "$D/$n.pid"))"; else echo "$n: parado"; fi; done;;
