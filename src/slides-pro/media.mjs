@@ -73,7 +73,7 @@ export async function salvarAnexo(buf, { nome = 'anexo', mime = '', papel = '' }
       if (tipo === 'imagem') {
         await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', "scale='min(1280,iw)':-2", '-q:v', '4', path.join(dir, 'ref-1.jpg')], { timeout: 60000 });
         prev.push('ref-1.jpg');
-      } else if (existsSync(pdf)) {
+      } else if (existsSync(pdf) && process.env.SVP_PDFTOPPM !== '0') { // SVP_PDFTOPPM=0: força o caminho sem poppler (testes)
         await run('pdftoppm', ['-jpeg', '-r', '60', '-f', '1', '-l', '3', pdf, path.join(dir, 'ref')], { timeout: 120000 });
         for (const f of ['ref-1.jpg', 'ref-2.jpg', 'ref-3.jpg', 'ref-01.jpg', 'ref-02.jpg', 'ref-03.jpg']) if (existsSync(path.join(dir, f))) prev.push(f);
       }

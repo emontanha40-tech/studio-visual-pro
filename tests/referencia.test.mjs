@@ -79,3 +79,15 @@ test('PPTX como modelo: lido sem IA mesmo sem visão; PPTX fora do papel de refe
 test('referência só aceita imagem, PDF e PPTX', async () => {
   await assert.rejects(salvarAnexo(Buffer.from('texto'), { nome: 'a.txt', mime: 'text/plain', papel: 'referencia' }), /PNG, JPG, WebP, PDF ou PPTX/);
 });
+
+test('PDF sem pdftoppm: vai inteiro à IA como documento (até 3 MB) e é recusado acima disso', async () => {
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+  process.env.SVP_PDFTOPPM = '0';
+  const meta = await salvarAnexo(pdf, { nome: 'modelo.pdf', mime: 'application/pdf', papel: 'referencia' });
+  delete process.env.SVP_PDFTOPPM;
+  assert.equal(meta.formato, 'pdf');
+  let mime = ''; const visao = { anthropic: async (a) => { mime = a.imagens[0].mime; return JSON_IA; } };
+  const r = await analisarModelo(meta.id, { visao });
+  assert.ok(r.perfil.paleta.length >= 1);
+  assert.equal(mime, 'application/pdf'); assert.ok(r.avisos.some((x) => /sem pdftoppm/.test(x)));
+});

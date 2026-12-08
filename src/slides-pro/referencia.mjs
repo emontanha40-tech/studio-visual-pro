@@ -175,6 +175,12 @@ export async function analisarModelo(id, { visao, forcar = false } = {}) {
   let medido = null, ia = null; const avisos = [];
   if (a.formato === 'pptx') medido = perfilDoPptx(await readFile(a.original));
   const imgs = await Promise.all((a.previas || []).map(async (f) => ({ mime: 'image/jpeg', base64: (await readFile(f)).toString('base64') })));
+  // PDF sem pdftoppm no servidor: a Claude e o Gemini leem o PDF direto (limite de tamanho para controlar o custo).
+  if (!imgs.length && a.formato === 'pdf' && a.original) {
+    const bytes = await readFile(a.original);
+    if (bytes.length <= 3 * 1024 * 1024) { imgs.push({ mime: 'application/pdf', base64: bytes.toString('base64') }); avisos.push('PDF enviado inteiro à IA (sem pdftoppm no servidor); custo maior que o de uma imagem.'); }
+    else throw new Error('PDF acima de 3 MB e sem pdftoppm no servidor para gerar prévia: exporte uma página como PNG/JPG ou instale poppler-utils.');
+  }
   if (imgs.length) {
     try { ia = (await perfilPorVisao(imgs, visao)).perfil; } catch (e) { if (!medido) throw e; avisos.push(`Leitura por IA indisponível: ${String(e.message).slice(0, 160)}. Usei só o que foi medido no arquivo.`); }
   } else if (!medido) throw new Error('Sem pré-visualização do modelo e sem leitura possível do arquivo.');

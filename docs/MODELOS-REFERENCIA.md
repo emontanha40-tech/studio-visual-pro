@@ -9,7 +9,7 @@ Identidade (estilo, personalidade, tom) · composição e hierarquia · tipograf
 | Formato | Leitura | Custo | Estado |
 |---|---|---|---|
 | PNG/JPG/WebP | IA com visão (Claude; Gemini se ativo) sobre a imagem | tokens, dentro do teto | implementado, testado com IA simulada |
-| PDF | `pdftoppm` gera até 3 páginas e a IA com visão lê | tokens, dentro do teto | implementado; depende de `pdftoppm` no servidor |
+| PDF | `pdftoppm` gera até 3 páginas e a IA lê; sem `pdftoppm`, o PDF (até 3 MB) vai inteiro à IA como documento | tokens (maior no envio inteiro), dentro do teto | implementado; testado com IA simulada |
 | PPTX | leitura **determinística** do arquivo (tema, fontes, tamanhos, posições, margens) + visão se o LibreOffice gerar prévia | grátis (a visão é opcional) | implementado; o medido prevalece sobre a estimativa da IA |
 
 ## Fluxo
