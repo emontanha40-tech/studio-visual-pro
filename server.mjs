@@ -15,7 +15,7 @@ import { openKitHistoryStore, isBatchId, createBatchSlug, publishKitSite } from 
 import { fillQuickBrief } from './src/brand/quickBrief.mjs';
 import { generateKit } from './src/brand/kitService.mjs';
 import { openProjectStore, isKitId } from './src/brand/projectStore.mjs';
-import { abrirClientes } from './src/clientes/store.mjs';
+import { lerSegredo, abrirClientes } from './src/clientes/store.mjs';
 import { openStyleStore, isPresetId } from './src/style-lab/store.mjs';
 import { extractStyleFromUrl } from './src/style-lab/urlExtractor.mjs';
 import { extractStyleFromImage } from './src/style-lab/imageExtractor.mjs';
@@ -87,6 +87,11 @@ const routes = new Map([
   ['/revisao', ['public/revisao.html', 'text/html']],
   ['/clientes', ['public/clientes.html', 'text/html']],
   ['/clientes.mjs', ['public/clientes.mjs', 'text/javascript']],
+  // Prévia interna da página do cliente (mesmos arquivos do portal público).
+  ['/previa-briefing', ['portal/b.html', 'text/html']],
+  ['/portal.css', ['portal/b.css', 'text/css']],
+  ['/portal.mjs', ['portal/b.mjs', 'text/javascript']],
+  ['/privacidade', ['portal/privacidade.html', 'text/html']],
   ['/cerebro', ['public/cerebro.html', 'text/html']],
   ['/cerebro.mjs', ['public/cerebro.mjs', 'text/javascript']],
   ['/icones.mjs', ['public/icones.mjs', 'text/javascript']],
@@ -191,7 +196,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
   let activeStyleStore = styleStore ?? null;
   let activeKitHistoryStore = kitHistoryStore ?? null;
   let clientesStore = null;
-  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.SVP_CLIENTES_DB || undefined));
+  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.SVP_CLIENTES_DB || undefined, { segredo: lerSegredo(env.SVP_LINK_SEGREDO_ARQ || undefined) }));
   const getStore = () => activeStore ?? (activeStore = openProjectStore());
   const getStyleStore = () => activeStyleStore ?? (activeStyleStore = openStyleStore());
   const getKitHistoryStore = () => activeKitHistoryStore ?? (activeKitHistoryStore = openKitHistoryStore());
@@ -684,11 +689,16 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/status$/)) && req.method === 'POST') {
           sendJson(res, 200, { ok: true, projeto: cl.mudarStatus(m[1], (await readJsonBody(req, 4 * 1024)).status) }); return;
         }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'GET') {
+          const l = cl.linkAtual(m[1]);
+          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4195}`).replace(/\/+$/, '');
+          sendJson(res, 200, { ok: true, url: l ? `${base}/b/${l.token}` : null, expiraEm: l?.expiraEm ?? null, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
+        }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'POST') {
           const { dias } = await readJsonBody(req, 1024);
           const l = cl.gerarLink(m[1], { dias });
           const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4195}`).replace(/\/+$/, '');
-          // O link aparece uma única vez: o banco guarda só o hash. Gerar outro invalida o anterior.
+          // O banco guarda só o hash; a equipe pode rever o link (GET). Gerar outro invalida o anterior.
           sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
         }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link\/revogar$/)) && req.method === 'POST') { cl.revogarLink(m[1]); sendJson(res, 200, { ok: true }); return; }

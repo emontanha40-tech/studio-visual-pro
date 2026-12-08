@@ -26,7 +26,17 @@ $('#arq').addEventListener('change', async (e) => {
   e.target.value = ''; am.textContent = erros.length ? erros.join(' · ') : 'Arquivos enviados.';
   await recarregarAnexos();
 });
+// Prévia para a equipe ver o que o cliente recebe: mesmos campos, sem ler nem gravar nada.
+const PREVIA = token === 'previa-briefing';
 async function carregar() {
+  if (PREVIA) {
+    const q = new URLSearchParams(location.search);
+    $('#titulo').textContent = q.get('projeto') || 'Nome do projeto';
+    $('#f').hidden = false;
+    $('#cliente').textContent = `Cliente: ${q.get('cliente') || 'Nome da igreja'}`;
+    for (const e of $('#f').elements) e.disabled = true;
+    return msg('Prévia: é isto que o cliente vê ao abrir o link. Nada é enviado por aqui.', true);
+  }
   const r = await fetch(`/api/b/${encodeURIComponent(token)}`);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { $('#titulo').textContent = 'Link indisponível'; return msg(j.erro || 'Não foi possível abrir o link.'); }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Studio Visual Pro · Clientes e projetos</title>
+  <title>Studio Visual Pro · Pedidos</title>
   <link rel="stylesheet" href="/style.css">
   <style>
     [hidden]{display:none!important}
@@ -15,6 +15,15 @@
     .cl-form{display:grid;gap:8px}.cl-form label{display:grid;gap:2px;font-size:13px;color:#334155}
     .cl-form input,.cl-form select,.cl-form textarea{font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px}
     .cl-proj{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #e4e4e7;border-radius:10px;padding:8px 12px;margin:6px 0}
+    .cl-proj{flex-wrap:wrap}.cl-proj>div:last-child{flex-basis:100%}
+    .cl-acoes{display:flex;flex-wrap:wrap;gap:8px}
+    .cl-link{display:grid;gap:8px;margin-top:8px}.cl-link textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #d4d4d8;border-radius:10px}
+    .cl-novo{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}.cl-novo input{min-width:0}.cl-novo .cl-acoes{grid-column:1/-1}
+    #cl-det{min-width:0;overflow-wrap:anywhere}
+    .cl-acoes .btn,#cl-det .btn{border:1px solid #cfc8b8;color:#0f2229;text-decoration:none;text-align:center}
+    .cl-acoes .btn-primary{border-color:transparent;color:#f5f2ea}
+    #cl-busca{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px;margin-top:4px}
+    @media (max-width:560px){.cl-acoes{flex-direction:column;align-items:stretch}}
     .cl-aviso{font-size:13px;padding:10px 14px;border-radius:10px;background:#fff7ed;color:#7c2d12}
     @media (prefers-reduced-motion:reduce){.cl-lista button{transition:none}}
   </style>
@@ -22,17 +31,30 @@
 <body>
   <main class="kit">
     <header>
-      <p class="eyebrow">SVP · CLIENTES E PROJETOS (USO INTERNO DA CONNECT)</p>
-      <h1>Clientes e projetos</h1>
-      <p class="lead">Cadastro dos clientes e projetos. Gere o link de briefing de cada projeto: o cliente responde e anexa arquivos por ele, sem acessar o SVP. O link é copiado por você e enviado manualmente (nada é enviado automaticamente).</p>
+      <p class="eyebrow">SVP · PEDIDOS</p>
+      <h1>Pedidos</h1>
+      <p class="lead">Envie o link do briefing ao cliente pelo WhatsApp. As respostas e os arquivos chegam aqui.</p>
     </header>
+    <section class="card">
+      <h2>Enviar briefing</h2>
+      <form id="cl-novo" class="cl-form cl-novo">
+        <label>Igreja ou cliente<input name="nome" required maxlength="120"></label>
+        <label>Nome do responsável<input name="responsavel" maxlength="120"></label>
+        <label>WhatsApp (com DDD)<input name="whatsapp" inputmode="tel" maxlength="30"></label>
+        <label>Projeto<input name="titulo" required maxlength="140" placeholder="Ex.: Semana Santa"></label>
+        <div class="cl-acoes">
+          <button class="btn btn-primary" type="submit">Gerar link</button>
+          <button class="btn" type="button" id="cl-previa">Ver o que o cliente vê</button>
+        </div>
+      </form>
+    </section>
     <p id="cl-msg" class="cl-aviso" role="alert" hidden></p>
     <div class="cl-grid">
       <section class="card">
         <label for="cl-busca"><b>Buscar</b></label>
         <input id="cl-busca" type="search" placeholder="Nome, responsável ou e-mail">
         <ul id="cl-lista" class="cl-lista" style="margin-top:10px"></ul>
-        <details style="margin-top:12px"><summary><b>Novo cliente</b></summary>
+        <details style="margin-top:12px"><summary><b>Cadastro completo</b></summary>
           <form id="cl-form" class="cl-form" style="margin-top:8px">
             <label>Nome (igreja, empresa ou pessoa)<input name="nome" required maxlength="120"></label>
             <label>Tipo<select name="tipo"><option value="igreja">Igreja</option><option value="empresa">Empresa</option><option value="pessoa">Pessoa</option><option value="outro">Outro</option></select></label>

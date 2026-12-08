@@ -396,3 +396,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Tela Pedidos (4173) usa a mesma base do portal (`/var/lib/svp-portal`, ACL ubuntu + svp-portal). Ponta a ponta testado com anexo e antivírus; teste apagado.
 - `~/pastoreio/Caddyfile.direto` (Docker rootless) é cópia parada, não é o portão; foi restaurada.
 - Pendente (pausado pelo dono): revisão jurídica do termo de privacidade e auditoria independente.
+
+## Pedidos: enviar briefing em uma tela (2026-12-08)
+- Pedido do dono. Formulário único (igreja, responsável, WhatsApp, projeto) gera o link; botões enviar no WhatsApp (com 55), copiar, abrir como o cliente; "Ver o que o cliente vê" (`/previa-briefing`). O link em vigor pode ser revisto: é derivado de um segredo em `data/link.segredo` (fora do Git); o banco segue só com o hash. Corrigido o texto "null" na ficha. 230/230.

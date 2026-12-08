@@ -28,7 +28,7 @@ async function abrir(id) {
   const det = $('cl-det'); det.replaceChildren(
     el('h2', {}, c.nome),
     el('p', { class: 'muted' }, [c.responsavel, c.whatsapp, c.email, c.documento, c.cidade].filter(Boolean).join(' · ') || 'Sem dados de contato'),
-    c.observacoes ? el('p', {}, c.observacoes) : null,
+    el('p', { hidden: !c.observacoes }, c.observacoes || ''),
     el('button', { class: 'btn', type: 'button', onclick: async () => { if (!confirm(`Excluir o cliente "${c.nome}" com TODOS os projetos, briefings e arquivos? Não tem volta.`)) return; try { await api(`/api/clientes/${c.id}/excluir`, {}); atual = null; $('cl-det').replaceChildren(el('p', { class: 'muted' }, 'Cliente excluído.')); await lista(); } catch (x) { aviso(x.message); } } }, 'Excluir cliente (pedido de exclusão de dados)'),
     el('h3', {}, 'Projetos'),
     ...(c.projetos.length ? c.projetos.map((p) => el('div', { class: 'cl-proj' }, el('b', {}, p.titulo),
@@ -36,6 +36,8 @@ async function abrir(id) {
         Object.entries(STATUS).map(([v, t]) => el('option', { value: v, selected: v === p.status }, t))),
       el('div', { class: 'cl-acoes' },
         el('button', { class: 'btn', type: 'button', onclick: () => gerarLink(c, p) }, p.linkAtivo ? 'Novo link (invalida o anterior)' : 'Gerar link de briefing'),
+        p.linkAtivo ? el('button', { class: 'btn btn-primary', type: 'button', onclick: () => verLink(c, p) }, 'Ver e enviar o link') : null,
+        el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: previa(c.nome, p.titulo) }, 'Ver o que o cliente vê'),
         p.linkAtivo ? el('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/api/projetos/${p.id}/link/revogar`, {}); await abrir(c.id); } }, 'Revogar link') : null,
         el('button', { class: 'btn', type: 'button', onclick: () => briefings(p) }, 'Ver briefing'),
         el('a', { class: 'btn btn-primary', href: `/?projeto=${p.id}` }, 'Gerar a partir do briefing'),
@@ -45,19 +47,57 @@ async function abrir(id) {
       el('label', {}, 'Novo projeto', el('input', { name: 'titulo', required: true, maxlength: 140, placeholder: 'Ex.: Série Esperança Viva' })), el('button', { class: 'btn', type: 'submit' }, 'Criar projeto')));
   await lista();
 }
+const previa = (cliente, projeto) => `/previa-briefing?${new URLSearchParams({ cliente: cliente || '', projeto: projeto || '' })}`;
+// wa.me exige o código do país: número brasileiro digitado só com DDD ganha o 55.
+const fone = (n) => { const d = String(n || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? `55${d}` : d; };
+// O SVP abre por http na rede privada, onde a área de transferência moderna não existe: seleciona e copia.
+function copiar(campo) {
+  campo.focus(); campo.select();
+  aviso(document.execCommand('copy') ? 'Mensagem copiada.' : 'Texto selecionado: copie pelo menu do aparelho.');
+}
+function cartaoLink(x, c, p, l) {
+  const msg = `Olá${c.responsavel ? `, ${c.responsavel}` : ''}! Para começarmos "${p.titulo}", preencha o briefing neste link: ${l.url}`;
+  x.replaceChildren(el('div', { class: 'cl-link' },
+    el('p', { class: 'muted' }, `Mensagem que o cliente recebe. Link válido até ${new Date(l.expiraEm).toLocaleDateString('pt-BR')}.${l.portalPublico ? '' : ' ATENÇÃO: sem endereço público, este link só abre na rede interna.'}`),
+    el('textarea', { readonly: true, rows: 4 }, msg),
+    el('div', { class: 'cl-acoes' },
+      el('a', { class: 'btn btn-primary', target: '_blank', rel: 'noopener', href: `https://wa.me/${fone(c.whatsapp)}?text=${encodeURIComponent(msg)}` }, 'Enviar pelo WhatsApp'),
+      el('button', { class: 'btn', type: 'button', onclick: () => copiar(x.querySelector('textarea')) }, 'Copiar mensagem'),
+      el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: l.url }, 'Abrir como o cliente'))));
+}
 async function gerarLink(c, p) {
   try {
     const l = await api(`/api/projetos/${p.id}/link`, {});
-    const msg = `Olá${c.responsavel ? `, ${c.responsavel}` : ''}! Para começarmos "${p.titulo}", preencha o briefing neste link: ${l.url}`;
-    const x = $(`cl-x-${p.id}`);
-    x.replaceChildren(
-      el('p', { class: 'muted' }, `Link válido até ${new Date(l.expiraEm).toLocaleDateString('pt-BR')}. Aparece só agora; gerar outro invalida este.${l.portalPublico ? '' : ' ATENÇÃO: o endereço público do portal (SVP_PORTAL_URL) não está configurado; este link só abre na rede interna.'}`),
-      el('textarea', { readonly: true, rows: 3, style: 'width:100%' }, msg),
-      el('button', { class: 'btn', type: 'button', onclick: () => navigator.clipboard?.writeText(msg).then(() => aviso('Mensagem copiada.')).catch(() => aviso('Copie manualmente.')) }, 'Copiar mensagem'),
-      c.whatsapp ? el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: `https://wa.me/${c.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}` }, 'Abrir no WhatsApp') : null);
-    await lista();
+    await abrir(c.id);
+    cartaoLink($(`cl-x-${p.id}`), c, p, l);
   } catch (x) { aviso(x.message); }
 }
+async function verLink(c, p) {
+  try {
+    const l = await api(`/api/projetos/${p.id}/link`);
+    if (!l.url) return $(`cl-x-${p.id}`).replaceChildren(el('p', { class: 'muted' }, 'Este link foi criado antes e não pode ser mostrado de novo. Toque em "Novo link".'));
+    cartaoLink($(`cl-x-${p.id}`), c, p, l);
+  } catch (x) { aviso(x.message); }
+}
+$('cl-novo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('button[type=submit]'); b.disabled = true; aviso('');
+  try {
+    const d = Object.fromEntries(new FormData(f));
+    // Mesma igreja já cadastrada ganha só um projeto novo.
+    const nome = d.nome.trim().toLocaleLowerCase('pt-BR');
+    const achado = (await api(`/api/clientes?q=${encodeURIComponent(d.nome.trim())}`)).clientes.find((c) => c.nome.toLocaleLowerCase('pt-BR') === nome);
+    const cliente = achado
+      ? { ...achado, responsavel: d.responsavel || achado.responsavel, whatsapp: d.whatsapp || achado.whatsapp }
+      : (await api('/api/clientes', { nome: d.nome, tipo: 'igreja', responsavel: d.responsavel, whatsapp: d.whatsapp })).cliente;
+    const { projeto } = await api(`/api/clientes/${cliente.id}/projetos`, { titulo: d.titulo });
+    f.reset();
+    await gerarLink(cliente, projeto);
+    $(`cl-x-${projeto.id}`).scrollIntoView({ block: 'center' });
+  } catch (x) { aviso(x.message); }
+  b.disabled = false;
+});
+$('cl-previa').addEventListener('click', () => { const f = $('cl-novo'); window.open(previa(f.nome.value, f.titulo.value), '_blank', 'noopener'); });
 async function briefings(p) {
   try {
     const { briefings: bs } = await api(`/api/projetos/${p.id}/briefings`);
