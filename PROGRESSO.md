@@ -170,3 +170,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Limitações: animações não testadas em PowerPoint real; sem desfoque automático de dados pessoais; versão web animada pendente; serviço não reiniciado; nada enviado ao GitHub.
 - Próximo passo: homologar o PPTX gerado no PowerPoint (Windows/Mac) e decidir a fatia seguinte (web animada ou fotos por IA).
 - Ajuste posterior: princípio "a casa, não os móveis" (regras §0, trava anticópia, composição sorteada). Branch `claude/gerador-slides-pro` enviada ao GitHub em 2026-12-08 (sem Pull Request, sem reinício do serviço).
+
+## Fatia 13b — Gerador de Slides PRO no navegador (2026-12-08)
+- Objetivo: dar link de teste (web e iPhone) sem depender de deploy no servidor.
+- Mudanças: `tools/slides-pro-artifact/` (página, entrada e build que empacota `src/slides-pro` para o navegador), `docs/SLIDES-PRO-ARTEFATO.md`, `.gitignore` (`output/slides-pro-artifact/`). Artefato publicado (privado) em https://claude.ai/artifact/5D9LxFVhZoLAdgJXsABwsb.
+- Verificações: build a partir do repositório; geração de ponta a ponta em Chromium automático (vídeo, print, foto, PDF, logo) com PPTX aprovado no validador.
+- Limitações: IA real, PowerPoint real e iPhone ainda não testados; vídeos só MP4/MOV H.264 no navegador.
+- Próximo passo: homologação humana pelo link.
