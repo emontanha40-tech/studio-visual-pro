@@ -199,3 +199,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Limitações: Assessor Studio inacessível (o `meu-assessor` é o assessor pastoral, sem CEO/hub; não usado). Contrato `listar_agentes`/chat é proposta. Sem IA real nesta sessão. Vídeos exigem Chromium + FFmpeg no servidor. Impressos em RGB. Homologação humana pendente.
 - Próximo passo: configurar `SVP_IA_MCP_URL` e as ferramentas do hub; homologar vídeos no telão real e impressos com a gráfica.
 
+
+## Homologação prática — preparação (2026-12-08)
+- Feito: PR #4 aberto (sem merge); `scripts/homologacao.sh` sobe a branch ao lado da produção (cópia separada, porta 4180, só IP do Tailscale), testado no container com Tailscale simulado; diagnóstico completo e teste real (série de evangelismo, 12 peças em 2 min 16 s, sem IA) em `docs/HOMOLOGACAO-SVP.md`.
+- Defeitos encontrados (não corrigidos, aguardando avaliação): conteúdo fraco sem IA, headline = tema bruto, data repetida no convite, quebra de palavra sem hífen, rodapé cortado em feed/WhatsApp.
+- Próximo passo: rodar o script no servidor, homologar com IA ligada e decidir as correções.
