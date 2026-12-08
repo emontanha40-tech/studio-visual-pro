@@ -194,7 +194,7 @@ export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.f
       return { texto: d.content?.find((c) => c.type === 'text')?.text || '', uso: d.usage && { entrada: d.usage.input_tokens || 0, saida: d.usage.output_tokens || 0 } };
     },
     gemini: async ({ system, user, json }) => {
-      const model = env.SLIDES_PRO_GEMINI_MODEL || 'gemini-2.5-flash';
+      const model = env.SLIDES_PRO_GEMINI_MODEL || 'gemini-3.5-flash';
       const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', signal: sinal(),
         headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
@@ -259,7 +259,7 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
   };
   const c = {};
   if (has(env.GEMINI_API_KEY)) c.gemini = (args) => medir('gemini', args, async () => {
-    const model = env.SVP_QA_GEMINI_MODEL || env.SLIDES_PRO_GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = env.SVP_QA_GEMINI_MODEL || env.SLIDES_PRO_GEMINI_MODEL || 'gemini-3.5-flash';
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', signal: sinal(), headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
       body: JSON.stringify({
@@ -323,7 +323,18 @@ export async function gerarImagem(cena, { env = process.env, fetchImpl = globalT
         throw new Error('hub não devolveu imagem');
       }
       if (prov === 'gemini') {
-        const model = env.SLIDES_PRO_IMAGEN_MODEL || 'imagen-4.0-generate-001';
+        const model = env.SLIDES_PRO_IMAGEN_MODEL || 'gemini-3.1-flash-image';
+        if (!model.startsWith('imagen')) { // modelos de imagem Gemini usam generateContent; Imagen usa predict
+          const g = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '16:9' } } }),
+          });
+          if (!g.ok) throw new Error(`Gemini imagem HTTP ${g.status}`);
+          const im = (await g.json()).candidates?.[0]?.content?.parts?.find((x) => x.inlineData?.data)?.inlineData;
+          if (im) return { bytes: Buffer.from(im.data, 'base64'), mime: im.mimeType || 'image/png', provedor: 'gemini' };
+          throw new Error('Gemini sem imagem');
+        }
         const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`, {
           method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
@@ -374,7 +385,7 @@ export async function transcreverAudio(bytes, mime = 'audio/mpeg', { env = proce
       }
       if (prov === 'gemini') {
         if (bytes.length > 18 * 1024 * 1024) throw new Error('áudio acima de 18 MB para envio direto');
-        const model = env.SLIDES_PRO_GEMINI_MODEL || 'gemini-2.5-flash';
+        const model = env.SLIDES_PRO_GEMINI_MODEL || 'gemini-3.5-flash';
         const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },

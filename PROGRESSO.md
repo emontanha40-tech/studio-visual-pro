@@ -352,3 +352,13 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - `src/kit/estilos.mjs`: disposições Foto cheia, Faixa, Editorial e Moldura em feed/story/WhatsApp; letra e caixa seguem o modelo de referência; seletor "Disposição das artes". Slides PPTX não mudaram.
 - Teste religa no boot: serviço `svp-teste` (usar `sudo systemctl restart svp-teste`).
 - Verificação: check ok, 221/221, amostras visuais 4 disposições x 3 formatos, com e sem foto e texto longo.
+
+## Publicação na porta 4173 (2026-12-08)
+- Autorizada pelo proprietário (item 6). Produção em 83136a4 (junção de b7805d4 preservando bbe4b74), enviada à branch `claude/publicacao-2026-12-08` (main do GitHub não alterada).
+- IA pela mesma `/etc/svp-ia.env` e mesmo razão `~/.config/svp/orcamento-ia.jsonl` do teste (drop-in `studio-visual-pro.service.d/ia.conf`). Hub com 40 agentes.
+- Backup e retorno: `~/workspaces/backups-svp-producao-2026-12-08/`; retorno = `git switch --detach bbe4b74`, `npm ci`, remover o drop-in, reiniciar.
+- Verificado: 223/223 no ensaio com conteúdo idêntico, rotas 200, banco íntegro. Sem geração paga na 4173 e sem revisão independente.
+
+## Chave Google (2026-12-08)
+- Chave inserida pelo dono na página de uso único. Modelos padrão atualizados (2.5 não é oferecido a contas novas): texto/áudio `gemini-3.5-flash`, imagem `gemini-3.1-flash-image` via generateContent.
+- Real: transcrição OK; imagem HTTP 429 (cota gratuita de imagem = 0). `SLIDES_PRO_IMAGENS_MAX=0` até haver faturamento na Google.
