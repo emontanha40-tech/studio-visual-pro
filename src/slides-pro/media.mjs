@@ -24,6 +24,7 @@ function detectar(buf, nome, mime = '') {
   const e = ext(nome);
   const head = buf.subarray(0, 16).toString('latin1');
   if (head.startsWith('%PDF')) return 'pdf';
+  if (head.startsWith('PK') && /\.pptx$/.test(e)) return 'pptx';
   if (/^image\//.test(mime) || /\.(png|jpe?g|webp|heic|heif|gif|bmp|tiff?)$/.test(e)) return 'imagem';
   if (/^video\//.test(mime) || /\.(mp4|mov|m4v|webm|mkv|avi|3gp|wmv|flv|mpe?g|ts)$/.test(e)) return 'video';
   if (/^audio\//.test(mime) || /\.(mp3|m4a|wav|ogg|oga|opus|aac|amr|flac|weba)$/.test(e)) return 'audio';
@@ -54,11 +55,32 @@ export async function salvarAnexo(buf, { nome = 'anexo', mime = '', papel = '' }
   await mkdir(dir, { recursive: true });
   const tipo = detectar(buf, nome, mime);
   if (tipo === 'desconhecido') throw new Error('Formato não reconhecido. Envie vídeo, imagem, PDF ou texto.');
+  if (tipo === 'pptx' && papel !== 'referencia') throw new Error('PPTX só é aceito como modelo de referência.');
+  if (papel === 'referencia' && !['imagem', 'pdf', 'pptx'].includes(tipo)) throw new Error('Modelo de referência: envie PNG, JPG, WebP, PDF ou PPTX.');
   const original = path.join(dir, 'original' + ext(nome));
   await writeFile(original, buf);
   const meta = { id, nome: String(nome).slice(0, 120), tipo, criadoEm: new Date().toISOString() };
 
-  if (papel === 'logo') {
+  if (papel === 'referencia') {
+    meta.uso = 'referencia'; meta.formato = tipo;
+    const prev = [];
+    try {
+      let pdf = original;
+      if (tipo === 'pptx') { // pré-visualização via LibreOffice (opcional): sem ele, só a leitura medida do arquivo
+        await run('soffice', ['--headless', '--convert-to', 'pdf', '--outdir', dir, original], { timeout: 120000, env: { ...process.env, HOME: dir } });
+        pdf = path.join(dir, 'original.pdf');
+      }
+      if (tipo === 'imagem') {
+        await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', "scale='min(1280,iw)':-2", '-q:v', '4', path.join(dir, 'ref-1.jpg')], { timeout: 60000 });
+        prev.push('ref-1.jpg');
+      } else if (existsSync(pdf)) {
+        await run('pdftoppm', ['-jpeg', '-r', '60', '-f', '1', '-l', '3', pdf, path.join(dir, 'ref')], { timeout: 120000 });
+        for (const f of ['ref-1.jpg', 'ref-2.jpg', 'ref-3.jpg', 'ref-01.jpg', 'ref-02.jpg', 'ref-03.jpg']) if (existsSync(path.join(dir, f))) prev.push(f);
+      }
+    } catch { meta.aviso = 'Não consegui gerar a pré-visualização do modelo; a análise usará só o que for possível ler do arquivo.'; }
+    meta.previas = prev;
+    if (tipo === 'imagem' && !prev.length) throw new Error('Não consegui ler essa imagem.');
+  } else if (papel === 'logo') {
     if (tipo !== 'imagem') throw new Error('A logo precisa ser uma imagem (PNG com fundo transparente é o ideal).');
     await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', "scale='min(900,iw)':-2", path.join(dir, 'logo.png')], { timeout: 60000 });
     meta.uso = 'logo';
@@ -100,7 +122,7 @@ export async function carregarAnexo(id) {
   const meta = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8'));
   const f = (n) => (existsSync(path.join(dir, n)) ? path.join(dir, n) : null);
   return {
-    ...meta, dir, logo: f('logo.png'), video: f('video.mp4'), capa: f('capa.png'), imagem: f('imagem.jpg'), audio: f('audio.mp3'),
+    ...meta, dir, original: f(`original${ext(meta.nome)}`), previas: (meta.previas || []).map(f).filter(Boolean), logo: f('logo.png'), video: f('video.mp4'), capa: f('capa.png'), imagem: f('imagem.jpg'), audio: f('audio.mp3'),
     texto: f('texto.txt') ? await readFile(f('texto.txt'), 'utf8') : '',
   };
 }

@@ -29,7 +29,8 @@ import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { statusTime, conversarCeo } from './src/time/time.mjs';
 import { salvarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
 import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
-import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao } from './src/slides-pro/ia.mjs';
+import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
+import { analisarModelo } from './src/slides-pro/referencia.mjs';
 import { lerProducao, resumoProducao, decidir, refinar, entrega, caminhoVersao } from './src/slides-pro/producao.mjs';
 import { PRESETS as SLIDES_PRESETS } from './src/slides-pro/presets.mjs';
 import { PECAS_KIT as SLIDES_PECAS_KIT } from './src/slides-pro/schema.mjs';
@@ -178,6 +179,7 @@ export function getProvidersStatus(env = process.env) {
 export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {}, env = process.env } = {}) {
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
   let slidesProOcupado = false; // um lote por vez: vídeo + IA pesam no servidor
+  let analisandoModelo = false; // análise de modelo de referência: uma por vez (paga IA)
   let ceoOcupado = 0; // no máximo 3 conversas com o CEO ao mesmo tempo
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
@@ -589,6 +591,19 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       });
       return;
     }
+    // Interpreta um modelo de referência (engenharia visual). Usa IA com visão com teto de custo; no PPTX há leitura medida sem custo.
+    let mRef; if (req.method === 'POST' && (mRef = pathname.match(/^\/api\/slides-pro\/referencia\/([a-f0-9]{24})\/analisar$/))) {
+      if (analisandoModelo) { sendJson(res, 429, { erro: 'Já existe uma análise de modelo em andamento. Aguarde.' }); return; }
+      analisandoModelo = true;
+      try {
+        const medidor = criarMedidor(env);
+        const r = await analisarModelo(mRef[1], { visao: criarClientesVisao({ env, medidor }), forcar: urlObj.searchParams.get('refazer') === '1' });
+        sendJson(res, 200, { ...r, custo: (() => { const x = medidor.resumo(); return { tokensEntrada: x.tokensEntrada, tokensSaida: x.tokensSaida, usd: x.custoUSD, acumuladoUSD: x.acumuladoUSD }; })() });
+      } catch (e) {
+        sendJson(res, e?.constructor?.name === 'OrcamentoEsgotado' ? 402 : 400, { erro: String(e?.message || e).slice(0, 300) });
+      } finally { analisandoModelo = false; }
+      return;
+    }
     if (req.method === 'POST' && pathname === '/api/slides-pro/anexos') {
       try {
         const buf = await readRawBody(req, MAX_UPLOAD_BYTES);
@@ -596,7 +611,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const meta = await salvar(buf, {
           nome: urlObj.searchParams.get('nome') || 'anexo',
           mime: String(req.headers['content-type'] || ''),
-          papel: urlObj.searchParams.get('papel') === 'logo' ? 'logo' : '',
+          papel: ['logo', 'referencia'].includes(urlObj.searchParams.get('papel')) ? urlObj.searchParams.get('papel') : '',
         });
         sendJson(res, 200, { ok: true, anexo: meta });
       } catch (e) {

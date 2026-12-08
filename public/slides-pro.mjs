@@ -3,6 +3,7 @@ import { montarChat, CSS_CHAT } from '/ceo-chat.mjs';
 const $ = (id) => document.getElementById(id);
 const anexos = []; // {id, nome, uso, tipo} | {nome, erro}
 let logoId = null;
+const refs = []; // modelos de referência enviados: { id, nome }
 let ultimaSemente = null;
 let preset = 'cinematico';
 
@@ -95,6 +96,28 @@ if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined
     }
   });
 }
+
+$('sp-ref').addEventListener('change', async (e) => {
+  const st = $('sp-ref-resultado');
+  for (const f of [...e.target.files].slice(0, 3)) {
+    st.textContent = `Enviando ${f.name}…`;
+    try { const a = await enviar(f, 'referencia'); refs.push({ id: a.id, nome: a.nome }); st.textContent = `Modelo "${a.nome}" pronto${a.aviso ? ' (' + a.aviso + ')' : ''}.`; } catch (err) { st.textContent = err.message; }
+  }
+  e.target.value = ''; $('sp-ref-analisar').hidden = !refs.length;
+});
+$('sp-ref-analisar').addEventListener('click', async () => {
+  const st = $('sp-ref-resultado'); $('sp-ref-analisar').disabled = true; st.textContent = 'Interpretando…';
+  try {
+    const out = [];
+    for (const m of refs) {
+      const r = await fetch(`/api/slides-pro/referencia/${m.id}/analisar`, { method: 'POST' }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Falha ao interpretar.');
+      const p = j.perfil;
+      out.push(`${m.nome} (${p.origem}${j.cache ? ', em cache' : ''}): ${[p.identidade.estilo, p.tipografia.pareamento || p.tipografia.titulo, p.paleta.map((c) => c.hex).join(' '), p.espacamentos.margens && 'margens ' + p.espacamentos.margens].filter(Boolean).join(' · ')}${j.custo?.usd != null ? ` · custo US$ ${j.custo.usd}` : ''}${(j.avisos || []).length ? ' · ' + j.avisos.join(' ') : ''}`);
+    }
+    st.textContent = out.join('\n');
+  } catch (err) { st.textContent = err.message; } finally { $('sp-ref-analisar').disabled = false; }
+});
 
 $('sp-logo').addEventListener('change', async (e) => {
   const f = e.target.files[0];
@@ -196,7 +219,7 @@ async function gerar(novaVersao = false) {
   const corpo = {
     tema, conteudo: $('sp-conteudo').value, publico: $('sp-publico').value, marca: $('sp-marca').value,
     boasVindas: $('sp-boas').value, cor: $('sp-cor').value, duracaoMin: Number($('sp-duracao').value) || 20,
-    anexos: anexos.filter((a) => a.id).map((a) => a.id), preset, direcao: $('sp-direcao').value,
+    anexos: [...anexos.filter((a) => a.id).map((a) => a.id), ...refs.map((m) => m.id)].slice(0, 12), preset, direcao: $('sp-direcao').value,
   };
   if (logoId) corpo.logo = logoId;
   const pecas = kitMarcadas();

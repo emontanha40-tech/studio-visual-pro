@@ -34,6 +34,7 @@
     .sp-kit{border:0;padding:0;margin:0 0 12px}.sp-kit-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
     .sp-kit-grupos div{border:1px solid #e4e4e7;border-radius:12px;padding:12px 14px;background:#fff}.sp-kit-grupos b{display:block;margin-bottom:6px}
     .sp-kit-grupos label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px;cursor:pointer}
+    #sp-ref-resultado{white-space:pre-wrap}
     .sp-prompt pre{white-space:pre-wrap;background:#f6f8fb;border-radius:10px;padding:14px;font-size:13px;max-height:320px;overflow:auto}
     .sp-prompt summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
     .sp-passos{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:14px 0 0;list-style:none;counter-reset:p;font-size:13px;color:#4b5563}
@@ -144,6 +145,10 @@
           <div><label class="lbl" for="sp-cor">Cor</label><input class="ctl" id="sp-cor" type="color" value="#2f6fe4"></div>
           <div><label class="lbl" for="sp-logo">Logo oficial</label><input class="ctl" id="sp-logo" type="file" accept="image/*">
           <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span></div>
+          <div><label class="lbl" for="sp-ref">Modelos de referência (PNG, JPG, WebP, PDF ou PPTX)</label><input class="ctl" id="sp-ref" type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.pptx">
+          <span class="muted">O motor interpreta a engenharia visual (identidade, composição, tipografia, paleta, espaçamentos, elementos e acabamento) e cria peças novas com essa linguagem; não copia o material.</span>
+          <p class="mt"><button type="button" class="btn" id="sp-ref-analisar" hidden>Interpretar modelos agora</button></p>
+          <div id="sp-ref-resultado" class="muted" role="status" aria-live="polite"></div></div>
         </div>
       </div>
       <p class="lbl">Estilo</p>

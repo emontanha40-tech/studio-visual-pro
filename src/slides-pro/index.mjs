@@ -12,11 +12,12 @@ import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } fr
 import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
+import { analisarModelo, blocoReferencia, unirPerfis } from './referencia.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
 import { escreverWeb, fontesDe } from './web.mjs';
-import { transcreverAudio, gerarImagem, limiteImagens, criarMedidor } from './ia.mjs';
+import { transcreverAudio, gerarImagem, limiteImagens, criarMedidor, criarClientesVisao } from './ia.mjs';
 import { iniciarProducao } from './producao.mjs';
 import { textoDoCliente } from './planner.mjs';
 
@@ -69,6 +70,19 @@ export async function gerarApresentacao(entrada, deps = {}) {
   const anexos = [];
   for (const a of brutos) anexos.push(await transcrever(a, deps, avisos));
   const logoAnexo = b.logo ? await carregarAnexo(b.logo) : null;
+  // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
+  const modelos = brutos.filter((a) => a.uso === 'referencia');
+  if (modelos.length) {
+    const visao = deps.visao || criarClientesVisao({ env, medidor });
+    const perfis = [];
+    for (const m of modelos) {
+      try { const r = await analisarModelo(m.id, { visao }); perfis.push(r.perfil); avisos.push(`Modelo de referência "${m.nome}" interpretado (${r.perfil.origem}${r.cache ? ', em cache' : ''}).`, ...(r.avisos || [])); }
+      catch (e) { avisos.push(`Modelo de referência "${m.nome}" não pôde ser interpretado: ${String(e.message).slice(0, 160)}`); }
+    }
+    if (perfis.length) {
+      b.perfilVisual = blocoReferencia(perfis.reduce((a, p) => unirPerfis(a, p)));
+    }
+  }
 
   let roteiro, rastro, refinado = '';
   if (deps.roteiro) {
