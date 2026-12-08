@@ -119,6 +119,26 @@ function desenharPresets(lista) {
 }
 desenharPresets(PRESETS_PADRAO);
 
+// ---- Kit de comunicação ----
+const kitMarcadas = () => [...document.querySelectorAll('#sp-kit input:checked')].map((i) => i.value);
+const atualizarKit = () => {
+  const n = kitMarcadas().length;
+  $('sp-kit-campos').hidden = !n;
+  $('sp-gerar').textContent = n ? `Gerar apresentação + ${n} peça${n > 1 ? 's' : ''}` : 'Gerar apresentação';
+};
+document.querySelectorAll('#sp-kit input').forEach((i) => i.addEventListener('change', atualizarKit));
+document.querySelectorAll('[data-pacote]').forEach((b) => b.addEventListener('click', () => {
+  const ids = b.dataset.pacote.split(',').filter(Boolean);
+  document.querySelectorAll('#sp-kit input').forEach((i) => { i.checked = ids.includes(i.value); });
+  atualizarKit();
+$('sp-tema').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('sp-gerar').disabled) { e.preventDefault(); $('sp-gerar').click(); } });
+}));
+atualizarKit();
+$('sp-copiar').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('sp-prompt').textContent); $('sp-copiar').textContent = 'Copiado!'; } catch { $('sp-copiar').textContent = 'Selecione e copie o texto acima'; }
+  setTimeout(() => { $('sp-copiar').textContent = 'Copiar prompt base'; }, 2500);
+});
+
 async function gerar(novaVersao = false) {
   const tema = $('sp-tema').value.trim();
   if (tema.length < 3) { $('sp-status').textContent = 'Informe o tema.'; $('sp-tema').focus(); return; }
@@ -130,10 +150,15 @@ async function gerar(novaVersao = false) {
     anexos: anexos.filter((a) => a.id).map((a) => a.id), preset, direcao: $('sp-direcao').value,
   };
   if (logoId) corpo.logo = logoId;
+  const pecas = kitMarcadas();
+  if (pecas.length) {
+    corpo.kit = { pecas, responsavel: $('sp-k-resp').value, prazo: $('sp-k-prazo').value, data: $('sp-k-data').value, local: $('sp-k-local').value,
+      whatsapp: $('sp-k-whats').value, grafica: $('sp-k-grafica').value, refinamentos: $('sp-k-ref').value };
+  }
   if (novaVersao && ultimaSemente != null) corpo.semente = (ultimaSemente + 7919) % 1e9;
   $('sp-gerar').disabled = true; $('sp-outra').disabled = true;
   $('sp-prog').hidden = false; $('sp-result').hidden = true;
-  $('sp-status').textContent = 'Transcrevendo, refinando a ideia e montando as cenas… pode levar 1 a 3 minutos.';
+  $('sp-status').textContent = `Transcrevendo, refinando a ideia e montando as cenas${pecas.length ? ' e o kit' : ''}… pode levar 1 a 3 minutos.`;
   try {
     const r = await fetch('/api/slides-pro/gerar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
     const j = await r.json().catch(() => ({}));
@@ -147,8 +172,11 @@ async function gerar(novaVersao = false) {
       $('sp-web-baixar').href = j.webUrl + '?baixar=1';
       $('sp-web-baixar').setAttribute('download', j.arquivoWeb);
     }
+    $('sp-kit-zip').hidden = !j.kitUrl;
+    if (j.kitUrl) { $('sp-kit-zip').href = j.kitUrl; $('sp-kit-zip').setAttribute('download', j.arquivoKit); }
+    $('sp-prompt').textContent = j.promptBase || '';
     const ia = j.provedores?.roteiro === 'local' ? 'roteirizador local (sem IA configurada)' : `refino: ${j.provedores?.refino || '—'} · roteiro: ${j.provedores?.roteiro}`;
-    const imgs = j.imagensIa ? ` · ${j.imagensIa} fundo(s) por IA` : '';
+    const imgs = (j.imagensIa ? ` · ${j.imagensIa} fundo(s) por IA` : '') + (j.kit ? ` · kit com ${j.kit.pecas.length} peça(s)` : '');
     $('sp-info').textContent = `${j.slides.length} slides · estilo ${j.preset} · ${(j.bytes / 1048576).toFixed(1)} MB · ${ia}${imgs}` + (j.avisos?.length ? ' · avisos: ' + j.avisos.join(' ') : '');
     $('sp-slides').replaceChildren(...j.slides.map((s, i) => { const li = document.createElement('li'); li.textContent = `${i + 1}. ${s.titulo || s.tipo}`; return li; }));
     $('sp-result').hidden = false;

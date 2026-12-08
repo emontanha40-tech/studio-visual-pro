@@ -90,3 +90,7 @@
 ## Slides PRO v0.2 (2026-12-08)
 - Concluído: habilidades + presets (cinemático, palco, editorial, documentário, surpresa), cenas em movimento, vídeo em câmera lenta, texto medido (sem sobreposição), PowerPoint + web animada das mesmas cenas, áudio transcrito, porta de IA via hub MCP (Assessor Studio) com reserva Claude/Gemini/GPT. Detalhes em `docs/SLIDES-PRO-MCP.md` e `docs/HABILIDADES-SLIDES-PRO.md`.
 - Falta: confirmar o contrato do hub MCP e configurar `SVP_IA_MCP_URL`; homologar no PowerPoint (F5) e no iPhone; reiniciar o serviço após revisão.
+
+## Entrada única do SVP + Kit multiformato (2026-12-08)
+- Concluído: `/` agora é "Criar apresentação e kit" (tema → atalho de peças → Gerar). Um ZIP com PowerPoint, web animada, prompt base, peças digitais/impressas/ambientação, especificações (a/b/c), cronograma, checklist e guia de identidade. Fluxo antigo preservado em `/classico`. Detalhes: `docs/KIT-SLIDES-PRO.md`, `docs/MODELO-BASE-1-SLIDES-PRO.md`.
+- Falta: homologação humana (iPhone, PowerPoint, gráfica), IA configurada no servidor, kit no artefato do navegador, reinício do serviço após revisão.

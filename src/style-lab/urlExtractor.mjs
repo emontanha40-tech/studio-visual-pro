@@ -142,7 +142,7 @@ export async function extractStyleFromUrl(rawUrl, { allowPrivate = false, timeou
     throw new Error('A referência deve responder com uma página HTML acessível.');
   }
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ timeout: 15000 });
+  const browser = await chromium.launch({ timeout: 15000, ...(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {}) });
   try {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 }, javaScriptEnabled: false, serviceWorkers: 'block',

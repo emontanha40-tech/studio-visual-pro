@@ -7,7 +7,9 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { BriefingSchema, RoteiroSchema } from './schema.mjs';
 import { carregarAnexo, SLIDES_DIR, variante, salvarImagemIa } from './media.mjs';
-import { planejar, midiasDe } from './planner.mjs';
+import { planejar, midiasDe, promptBaseLocal, provedoresDisponiveis, criarClientes } from './planner.mjs';
+import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } from './kit.mjs';
+import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
 import { escreverWeb, fontesDe } from './web.mjs';
@@ -67,6 +69,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
     ({ roteiro, rastro, refinado } = await planejar(b, anexos, { ...deps, env, preset: b.preset }));
   }
   rastro.avisos.unshift(...avisos);
+  const promptBase = refinado || promptBaseLocal(b, roteiro); // modelo base 1: sempre entregue, para conferir e reaproveitar
 
   const id = randomBytes(12).toString('hex');
   const dir = path.join(SLIDES_DIR, id);
@@ -106,16 +109,56 @@ export async function gerarApresentacao(entrada, deps = {}) {
   const arquivo = `${nome}.pptx`, arquivoWeb = `${nome}.html`;
   await writeFile(path.join(dir, arquivo), pptx);
   await writeFile(path.join(dir, arquivoWeb), html);
+  await writeFile(path.join(dir, 'prompt-base.txt'), promptBase);
+
+  // Kit de comunicação: mesma mensagem (prompt base + roteiro), mesma identidade (paleta, logo oficial, foto do cliente).
+  let arquivoKit = null, kitResumo = null;
+  if (b.kit.pecas.length) {
+    try {
+      const disp = deps.roteiro && !deps.clientes ? {} : deps.clientes ? Object.fromEntries(Object.keys(deps.clientes).map((k) => [k, true])) : provedoresDisponiveis(env);
+      const clientes = Object.keys(disp).length ? (deps.clientes || criarClientes({ env, fetchImpl: deps.fetchImpl })) : null;
+      const { textos, rastro: rk } = await planejarKit(b, roteiro, promptBase, anexos, { clientes, env, disp });
+      rastro.avisos.push(...rk.avisos);
+      const marca = b.marca || roteiro.marca || b.tema;
+      const hex = (v) => '#' + String(v).replace('#', '');
+      const P = cena.paleta;
+      const logoUri = logoAnexo?.logo ? 'data:image/png;base64,' + (await readFile(logoAnexo.logo)).toString('base64') : null;
+      const foto = anexos.find((a) => a.uso === 'midia' && a.tipo === 'imagem' && a.w > a.h && a.imagem);
+      const especMd = especificacoesMd(b, textos, { marca });
+      const capa = roteiro.slides.find((x) => x.tipo === 'capa') || {};
+      const r = await (deps.kitBuilder || buildKit)({
+        pieces: b.kit.pecas, marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema,
+        cores: { bg: hex(P.tinta), surface: hex(P.marinho), primary: hex(P.destaque), accent: hex(P.destaqueClaro), text: '#ffffff', muted: hex(P.textoClaro) },
+        data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp,
+        textos: textosParaMotor(textos),
+        logoOficial: logo && logoUri ? { uri: logoUri, w: logo.w, h: logo.h } : null,
+        extras: [
+          { name: `apresentacao/${arquivo}`, data: pptx }, { name: `apresentacao/${arquivoWeb}`, data: html },
+          { name: 'apresentacao/prompt-base.txt', data: promptBase },
+          { name: 'kit/ESPECIFICACOES.md', data: especMd },
+          { name: 'kit/kit.json', data: JSON.stringify({ briefing_kit: b.kit, textos }, null, 2) },
+          { name: 'brand/identidade.html', data: guiaIdentidadeHtml({ marca, paleta: P, logoUri, direcao: b.direcao || roteiro.direcao, promptBase }) },
+          ...(logoUri ? [{ name: 'brand/logo-oficial.png', data: await readFile(logoAnexo.logo) }] : []),
+        ],
+      }, { photoResolver: foto ? async () => ({ bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' }) : async () => null }); // sem foto do cliente: nada de banco de imagens fora do tema
+      arquivoKit = `${nome}-kit.zip`;
+      await writeFile(path.join(dir, arquivoKit), r.zip);
+      await writeFile(path.join(dir, 'kit-especificacoes.md'), especMd);
+      kitResumo = { pecas: b.kit.pecas, provedor: rk.provedor, arquivos: r.manifest.pecas.length };
+    } catch (e) {
+      rastro.avisos.push('Kit não gerado: ' + String(e.message || e).slice(0, 200));
+    }
+  }
   const resumo = {
-    id, arquivo, arquivoWeb, semente, preset: preset || 'cinematico', bytes: pptx.length, criadoEm: new Date().toISOString(),
-    provedores: { refino: rastro.refino, roteiro: rastro.roteiro }, imagensIa: rastro.imagens || 0, avisos: rastro.avisos,
+    id, arquivo, arquivoWeb, arquivoKit, kit: kitResumo, semente, preset: preset || 'cinematico', bytes: pptx.length, criadoEm: new Date().toISOString(),
+    provedores: { refino: rastro.refino, roteiro: rastro.roteiro }, promptBase: promptBase.slice(0, 8000), imagensIa: rastro.imagens || 0, avisos: rastro.avisos,
     slides: roteiro.slides.map((s, k) => ({ tipo: s.tipo, titulo: s.titulo || s.frase || s.chamada || s.numero, cena: plano[k].cena, transicao: plano[k].transicao })),
   };
-  await writeFile(path.join(dir, 'roteiro.json'), JSON.stringify({ briefing: { ...b, conteudo: b.conteudo.slice(0, 2000) }, refinado, roteiro, plano, resumo }, null, 1));
+  await writeFile(path.join(dir, 'roteiro.json'), JSON.stringify({ briefing: { ...b, conteudo: b.conteudo.slice(0, 2000) }, promptBase, roteiro, plano, resumo }, null, 1));
   return { ...resumo, caminho: path.join(dir, arquivo), caminhoWeb: path.join(dir, arquivoWeb) };
 }
 
 export function caminhoLote(id, arquivo) {
-  if (!/^[a-f0-9]{24}$/.test(id) || !/^[A-Za-z0-9-]+\.(pptx|html)$/.test(arquivo)) return null;
+  if (!/^[a-f0-9]{24}$/.test(id) || !/^[A-Za-z0-9-]+\.(pptx|html|zip)$/.test(arquivo)) return null;
   return path.join(SLIDES_DIR, id, arquivo);
 }

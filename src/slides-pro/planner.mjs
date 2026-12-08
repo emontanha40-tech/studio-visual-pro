@@ -26,20 +26,20 @@ export function copiasDaReferencia(roteiro, textoCliente) {
   return FRASES_REFERENCIA.filter((f) => doRoteiro.includes(f) && !doCliente.includes(f));
 }
 
-const limpa = (t) => String(t || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+export const limpa = (t) => String(t || '').replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
 
 // Provedores: cada um recebe {system, user, json, etapa} e devolve texto. O hub MCP de IAs (ceo) vem primeiro.
 export const provedoresDisponiveis = provedoresTexto;
 export const criarClientes = criarClientesTexto;
 
 // Ordem: refino prefere Gemini (como no fluxo original), roteiro prefere Claude. Ajustável por env.
-function ordem(env, etapa, disp) {
+export function ordem(env, etapa, disp) {
   const pad = etapa === 'refino' ? 'ceo,gemini,anthropic,openai' : 'ceo,anthropic,openai,gemini';
   const lista = String(env[etapa === 'refino' ? 'SLIDES_PRO_REFINO' : 'SLIDES_PRO_ROTEIRO'] || pad).split(',').map((s) => s.trim());
   return lista.filter((n) => disp[n]);
 }
 
-const textoDoCliente = (b, anexos) => [b.tema, b.conteudo, b.marca, b.boasVindas, b.publico, ...anexos.map((a) => a.texto || '')].join('\n');
+export const textoDoCliente = (b, anexos) => [b.tema, b.conteudo, b.marca, b.boasVindas, b.publico, ...anexos.map((a) => a.texto || '')].join('\n');
 export const midiasDe = (anexos) => anexos.filter((a) => a.uso === 'midia');
 
 function listaMidias(anexos) {
@@ -52,7 +52,7 @@ function listaMidias(anexos) {
   }).join('\n');
 }
 
-function dadosCliente(b, anexos) {
+export function dadosCliente(b, anexos) {
   const textos = anexos.filter((a) => a.texto).map((a, i) => `--- ${a.audio ? 'Áudio transcrito' : 'Anexo'} ${i + 1} (${a.nome}) ---\n${a.texto.slice(0, 8000)}`).join('\n');
   return [
     '<dados_do_cliente>',
@@ -94,7 +94,7 @@ IMPORTANTE — "a casa, não os móveis": as regras e habilidades são o método
 Não repita a estrutura de outra apresentação: varie tipos e cenas, não use o mesmo tipo em mais de 2 slides seguidos, use as mídias do cliente onde fizerem sentido.
 Ícones permitidos: ${ICONES.join(', ')}.`;
 
-async function chamar(clientes, nomes, args, valida) {
+export async function chamar(clientes, nomes, args, valida) {
   const erros = [];
   for (const nome of nomes) {
     for (let tentativa = 0; tentativa < 2; tentativa++) {
@@ -111,17 +111,47 @@ async function chamar(clientes, nomes, args, valida) {
   return { provedor: null, erros };
 }
 
-const PROMPT_REFINO = `Você é estrategista de apresentações e engenheiro de prompt. Transforme a ideia bruta do cliente (texto, áudio transcrito, anexos) em um BRIEFING EM BLOCOS, limpo e prático, em português do Brasil, pronto para o diretor de apresentações executar. Linguagem simples para telão, nada técnico. Não invente números, nomes ou fatos.
-Formato exato:
-PÚBLICO: ...
-OBJETIVO: ...
-TOM: ...
-MENSAGEM CENTRAL: (1 frase)
-BLOCO 1 — <nome curto>: mensagem do bloco; 2 a 4 ideias em poucas palavras; mídia do cliente que combina (índice) ou cena sugerida
-BLOCO 2 — ...
-(3 a 5 blocos)
-CHAMADA FINAL: ...
-DIREÇÃO DE ARTE: clima visual, cenas e ritmo que servem a este conteúdo (sem copiar outras apresentações).`;
+// Modelo base 1 (docs/MODELO-BASE-1-SLIDES-PRO.md): a ideia bruta (texto, áudio, vídeos, prints) vira um PROMPT BASE
+// no mesmo formato que deu origem à apresentação de referência. Só o FORMATO se repete; o conteúdo é sempre do cliente.
+export const PROMPT_REFINO = `Você é engenheiro de prompt e estrategista de apresentações. Transforme a ideia bruta do cliente (texto, áudio transcrito, vídeos, prints e anexos) em um PROMPT BASE pronto para o diretor de apresentações executar, em português do Brasil.
+Use exatamente esta estrutura (o modelo base 1 do SVP), trocando o que está entre <> pelo conteúdo do cliente:
+Atue como <especialista certo para este tema e público>. Com base <no material enviado pelo cliente: o que ele mostra, em poucas palavras>, desenvolva um roteiro executivo completo para uma apresentação de alto impacto.
+O objetivo é <o que a apresentação precisa provar ou provocar> para <público>.
+Estruture a apresentação em <3 a 5> blocos estratégicos, detalhando slide a slide:
+Bloco 1: <Nome do bloco>. <O que apresentar: a ideia central do bloco, 2 a 4 pontos concretos do cliente e qual mídia do cliente mostra isso (índice) ou que cena serve>.
+Bloco 2: <...>.
+(um parágrafo por bloco)
+Finalize com um call to action forte, convidando <público> a <ação concreta>.
+DIREÇÃO DE ARTE: <clima visual, cenas, ritmo e transições que servem a este conteúdo, sem copiar outras apresentações>.
+Regras: linguagem simples para telão; termos técnicos do cliente podem aparecer com a explicação; não invente números, nomes, datas ou fatos; nada fora do que o cliente trouxe.`;
+
+/** Valida o prompt base: precisa ter persona, blocos e chamada final. */
+export function validarPromptBase(t) {
+  const v = String(t || '').trim();
+  if (v.length < 120) throw new Error('prompt base vazio');
+  if (!/atue como/i.test(v) || !/bloco\s*1/i.test(v) || !/finalize/i.test(v)) throw new Error('prompt base fora do formato do modelo base 1');
+  return v;
+}
+
+/** Prompt base montado sem IA (mesmo formato), para o cliente sempre ver e poder reaproveitar. */
+export function promptBaseLocal(b, roteiro) {
+  const blocos = [];
+  let atual = null;
+  for (const s of roteiro.slides) {
+    if (s.tipo === 'capa' || s.tipo === 'cta') continue;
+    if (s.tipo === 'divisoria' || !atual) { atual = { nome: s.tipo === 'divisoria' ? s.titulo : (s.eyebrow || s.titulo || 'Visão'), pontos: [] }; blocos.push(atual); if (s.tipo === 'divisoria') continue; }
+    atual.pontos.push(s.titulo || s.frase || s.legenda || s.numero);
+  }
+  const cta = roteiro.slides.find((s) => s.tipo === 'cta');
+  return [
+    `Atue como especialista em comunicação e design de apresentações. Com base no material enviado pelo cliente, desenvolva um roteiro executivo completo para uma apresentação de alto impacto.`,
+    `O objetivo é apresentar "${b.tema}"${b.publico ? ` para ${b.publico}` : ''}.`,
+    `Estruture a apresentação em ${blocos.length} blocos estratégicos, detalhando slide a slide:`,
+    ...blocos.map((k, i) => `Bloco ${i + 1}: ${k.nome}. ${k.pontos.filter(Boolean).join('; ')}.`),
+    `Finalize com um call to action forte${cta ? `: "${cta.chamada || cta.titulo}"` : ''}.`,
+    b.direcao ? `DIREÇÃO DE ARTE: ${b.direcao}.` : '',
+  ].filter(Boolean).join('\n');
+}
 
 export async function planejar(briefing, anexos, { env = process.env, fetchImpl = globalThis.fetch, clientes, preset } = {}) {
   const regras = await carregarRegras();
@@ -136,7 +166,7 @@ export async function planejar(briefing, anexos, { env = process.env, fetchImpl 
   const r1 = await chamar(clientes, ordem(env, 'refino', disp), {
     etapa: 'refino', system: PROMPT_REFINO,
     user: dadosCliente(briefing, anexos) + '\n' + listaMidias(anexos),
-  }, (t) => { if (t.trim().length < 40) throw new Error('refino vazio'); return t.trim(); });
+  }, validarPromptBase);
   if (r1.provedor) { refinado = r1.valor; rastro.refino = r1.provedor; } else if (r1.erros?.length) rastro.avisos.push('Refino: ' + r1.erros.join(' | '));
 
   // IA 2 — diretor de apresentações: roteiro + direção de arte em JSON validado
@@ -144,7 +174,7 @@ export async function planejar(briefing, anexos, { env = process.env, fetchImpl 
   const r2 = await chamar(clientes, ordem(env, 'roteiro', disp), {
     etapa: 'roteiro', json: true,
     system: `Você é diretor de apresentações e diretor de arte. Siga rigorosamente as regras abaixo.\n\n${regras}\n\n${habilidadesTxt(presetId)}\n\n${ESQUEMA_TXT}`,
-    user: `${refinado ? `Briefing em blocos:\n${refinado}\n\n` : ''}${dadosCliente(briefing, anexos)}\n${listaMidias(anexos)}\nUse cada mídia no máximo uma vez como conteúdo.${briefing.boasVindas ? '' : ' Sem boas-vindas na capa se o cliente não pediu.'}`,
+    user: `${refinado ? `PROMPT BASE (modelo base 1, siga os blocos e a chamada final):\n${refinado}\n\n` : ''}${dadosCliente(briefing, anexos)}\n${listaMidias(anexos)}\nUse cada mídia no máximo uma vez como conteúdo.${briefing.boasVindas ? '' : ' Sem boas-vindas na capa se o cliente não pediu.'}`,
   }, (t) => {
     const r = RoteiroSchema.parse(JSON.parse(limpa(t)));
     const copias = copiasDaReferencia(r, texto);

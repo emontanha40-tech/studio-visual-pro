@@ -16,10 +16,16 @@ const sha = (d) => createHash('sha256').update(d).digest('hex');
 export async function buildKit(input = {}, { photoResolver = resolvePhoto, now = () => new Date(), rasterizer = renderSvgPngs, teaserRenderer = renderTeaser } = {}) {
   const pieces = resolvePieces(input);
   const identity = buildIdentity(input.identidade ?? input);
+  if (input.logoOficial?.uri) identity.logo_oficial = input.logoOficial; // logo enviada pelo cliente, nunca gerada
+  // Textos por peça (Slides PRO → Kit): cada peça pode ter título, subtítulo e chamada próprios.
+  const idPara = (p) => {
+    const t = input.textos?.[p.id];
+    return t ? { ...identity, headlines: { ...identity.headlines, ...Object.fromEntries(Object.entries(t).filter(([, v]) => v)) } } : identity;
+  };
   const photo = await photoResolver({ nicho: identity.nicho });
-  const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), identity);
+  const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), idPara);
   const svgs = new Map(pieces.filter((p) => p.format === 'svg').map((p) => [
-    p.id, renderPieceSVG(p, identity, p.id === 'slide-fundo' || p.id === 'screen' || p.transparent ? null : photo)]));
+    p.id, renderPieceSVG(p, idPara(p), p.id === 'slide-fundo' || p.id === 'screen' || p.transparent ? null : photo)]));
   const pngs = await rasterizer(pieces.filter((p) => svgs.has(p.id))
     .map((p) => ({ id: p.id, width: p.width, height: p.height, svg: svgs.get(p.id), transparent: Boolean(p.transparent) })));
   const entries = [];
@@ -104,6 +110,7 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
       'Impressos em RGB: PNG com sangria e PDF com sangria e marcas de corte. Confirme gabarito, perfil ICC e prova visual com a gráfica.',
     ],
   };
+  for (const e of input.extras || []) entries.push(e); // ex.: apresentação, especificações e guia de identidade
   entries.push({ name: 'manifesto.json', data: JSON.stringify(manifest, null, 2) });
   return { zip: createZip(entries), manifest, identity, publishedSite };
 }

@@ -21,7 +21,7 @@ export async function renderHtml(
   { width = 1280, height = 800, deviceScaleFactor = 1, screenshotScale = 'device', fullPage = false, outPath, type = 'png', inspectFn = null } = {},
 ) {
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {});
   try {
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
     const page = await ctx.newPage();

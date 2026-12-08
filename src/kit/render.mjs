@@ -82,7 +82,10 @@ ${titleSvg}
   const sub = subLines.map((l, i) => `<text x="${px(x0)}" y="${px(ty + blockH + subSize * 1.4 + i * subSize * 1.35)}" font-family="${escapeXML(font)}" font-size="${subSize}" fill="${c.muted}">${escapeXML(l)}</text>`).join('');
   const title = lines.map((l, i) => `<text x="${px(x0)}" y="${px(ty + size + i * lh)}" font-family="${escapeXML(font)}" font-weight="${identity.kit.typography.weightDisplay}" font-size="${size}" fill="${c.text}">${escapeXML(l)}</text>`).join('');
   const rule = `<rect x="${px(x0)}" y="${px(ty - size * 0.5)}" width="${px(size * 1.6)}" height="${Math.max(4, Math.round(size * 0.08))}" fill="${c.accent}"/>`;
-  const marca = `<text x="${px(x0)}" y="${px(y0 + size * 0.3)}" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(size * 0.32)}" letter-spacing="4" fill="${c.accent}">${escapeXML(identity.marca.toUpperCase().slice(0, 24))}</text>`;
+  const lg = identity.logo_oficial; // logo oficial do cliente (como enviada) no lugar do nome em texto
+  const marca = lg
+    ? (() => { const h = Math.round(size * 0.9), w = Math.round(h * (lg.w / lg.h)); return `<image href="${lg.uri}" x="${px(x0)}" y="${px(y0 - size * 0.45)}" width="${Math.min(w, Math.round(cw * 0.5))}" height="${h}" preserveAspectRatio="xMinYMid meet"/>`; })()
+    : `<text x="${px(x0)}" y="${px(y0 + size * 0.3)}" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(size * 0.32)}" letter-spacing="4" fill="${c.accent}">${escapeXML(identity.marca.toUpperCase().slice(0, 24))}</text>`;
   const ev = [identity.evento.data, identity.evento.local].filter(Boolean).join('  •  ');
   const evSize = Math.round(size * 0.34);
   const evento = ev ? `<text x="${px(x0)}" y="${px(y1 - evSize * 0.2)}" font-family="${escapeXML(font)}" font-weight="700" font-size="${evSize}" fill="${c.text}">${escapeXML(ev.slice(0, Math.floor(cw / (evSize * 0.55))))}</text>` : '';

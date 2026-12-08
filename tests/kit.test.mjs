@@ -117,12 +117,14 @@ test('Fatia 10: shell único em todas as rotas e preenchimento de identidade', a
   assert.equal((await req(server, '/shell.mjs')).status, 200);
   const shell = (await req(server, '/shell.mjs')).body.toString();
   for (const nome of ['Briefing', 'Direção criativa', 'Aprovações', 'Produção', 'Acervo', 'Criador de Sites', 'Kit em Lote']) assert.ok(shell.includes(nome), nome);
-  for (const rota of ['/', '/kit', '/website', '/showcase']) {
+  for (const rota of ['/', '/classico', '/kit', '/website', '/showcase', '/slides-pro']) {
     const html = (await req(server, rota)).body.toString();
     assert.match(html, /\/shell\.mjs/, rota);
     assert.doesNotMatch(html, /<aside/, rota);
   }
   assert.doesNotMatch((await req(server, '/')).body.toString(), /não gera artes finais/);
+  assert.match((await req(server, '/')).body.toString(), /id="sp-gerar"/, 'a entrada do SVP é o fluxo novo');
+  assert.match((await req(server, '/classico')).body.toString(), /id="brief"/, 'fluxo clássico preservado');
   const ok = JSON.parse((await req(server, '/api/kit/ai-fill', 'POST', { briefing: 'Plataforma SaaS de automação para equipes de vendas' })).body);
   assert.equal(ok.ok, true);
   assert.equal(ok.campos.modelo, 'tech-cinematografico');

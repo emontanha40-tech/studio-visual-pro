@@ -20,6 +20,8 @@ Mudou uma regra aqui → muda em todas as próximas gerações.
 4. **Fabricação (motor SVP)** — o motor monta o PPTX com o mesmo código e refinamento sempre. A IA decide *o quê*; o motor decide *como*.
 5. **Checagem** — validação de esquema, limites de texto, privacidade e honestidade antes de entregar.
 
+O formato do briefing da etapa 2 é o **modelo base 1** (`docs/MODELO-BASE-1-SLIDES-PRO.md`): persona, objetivo, blocos detalhados slide a slide e chamada final. O mesmo prompt base alimenta o **Kit de Comunicação** (`docs/KIT-SLIDES-PRO.md`).
+
 Qualquer IA pode fazer as etapas 2 e 3 (Claude, Gemini, ChatGPT) desde que devolva o JSON no esquema. Sem IA configurada, o motor usa o roteirizador local.
 
 ## 2. Estrutura da apresentação

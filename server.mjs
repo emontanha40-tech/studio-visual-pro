@@ -28,6 +28,8 @@ import { salvarAnexo, MAX_UPLOAD_BYTES } from './src/slides-pro/media.mjs';
 import { provedoresDisponiveis } from './src/slides-pro/planner.mjs';
 import { provedoresImagem, provedoresAudio, limiteImagens } from './src/slides-pro/ia.mjs';
 import { PRESETS as SLIDES_PRESETS } from './src/slides-pro/presets.mjs';
+import { PECAS_KIT as SLIDES_PECAS_KIT } from './src/slides-pro/schema.mjs';
+import { especificacao as especificacaoKit } from './src/slides-pro/kit.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -57,7 +59,8 @@ function normalizeAllowedHosts(hosts, serverPort) {
 }
 
 const routes = new Map([
-  ['/', ['public/index.html', 'text/html']],
+  ['/', ['public/slides-pro.html', 'text/html']],
+  ['/classico', ['public/index.html', 'text/html']],
   ['/website', ['public/website.html', 'text/html']],
   ['/showcase', ['public/showcase.html', 'text/html']],
   ['/estilo', ['public/estilo.html', 'text/html']],
@@ -564,6 +567,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         imagens: { provedores: provedoresImagem(env), limite: limiteImagens(env) },
         audio: { provedores: provedoresAudio(env) },
         presets: Object.entries(SLIDES_PRESETS).map(([id, v]) => ({ id, nome: v.nome, desc: v.desc })),
+        kit: SLIDES_PECAS_KIT.map((id) => especificacaoKit(id)),
       });
       return;
     }
@@ -591,7 +595,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const r = await gerar(body, { env });
         const { caminho, ...publico } = r; // caminhos internos nunca saem do servidor
         const { caminhoWeb, ...semCaminhos } = publico;
-        sendJson(res, 200, { ok: true, ...semCaminhos, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}`, ...(r.arquivoWeb ? { webUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoWeb}` } : {}) });
+        sendJson(res, 200, { ok: true, ...semCaminhos, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}`, ...(r.arquivoWeb ? { webUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoWeb}` } : {}), ...(r.arquivoKit ? { kitUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoKit}` } : {}) });
       } catch (e) {
         const msg = e?.issues ? e.issues.map((i) => i.message).join(' ') : String(e?.message || e);
         sendJson(res, 400, { erro: msg.slice(0, 400) });
@@ -601,7 +605,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       return;
     }
     {
-      const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.(pptx|html))$/);
+      const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.(pptx|html|zip))$/);
       if (m) {
         const file = caminhoLote(m[1], m[2]);
         if (!file || !existsSync(file)) { sendJson(res, 404, { erro: 'Apresentação não encontrada.' }); return; }
@@ -614,7 +618,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
           'X-Content-Type-Options': 'nosniff',
           'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; sandbox allow-scripts",
         } : {
-          'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'Content-Type': m[3] === 'zip' ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
           'Content-Disposition': `attachment; filename="${m[2]}"`,
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff',

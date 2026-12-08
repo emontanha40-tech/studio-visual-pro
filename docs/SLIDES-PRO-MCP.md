@@ -56,8 +56,9 @@ Se o hub usar outros nomes, basta ajustar `SVP_IA_MCP_TOOL_*`; outro formato de 
 |---|---|
 | `GET /api/slides-pro/status` | IAs ativas (sem expor chaves), áudio, imagens e presets |
 | `POST /api/slides-pro/anexos?nome=...&papel=logo` | Corpo = arquivo bruto (até 300 MB): vídeo, imagem, áudio, PDF ou texto |
-| `POST /api/slides-pro/gerar` | Briefing: `tema`, `conteudo`, `publico`, `marca`, `boasVindas`, `cor`, `duracaoMin`, `preset`, `direcao`, `anexos[]`, `logo`, `semente`. Resposta com `downloadUrl` (PPTX) e `webUrl` (web animada) |
+| `POST /api/slides-pro/gerar` | Briefing: `tema`, `conteudo`, `publico`, `marca`, `boasVindas`, `cor`, `duracaoMin`, `preset`, `direcao`, `anexos[]`, `logo`, `semente`, `kit` (`pecas[]`, `responsavel`, `prazo`, `data`, `local`, `whatsapp`, `grafica`, `refinamentos`). Resposta com `downloadUrl` (PPTX), `webUrl` (web animada), `kitUrl` (ZIP do kit, quando há peças) e `promptBase` |
 | `GET /api/slides-pro/arquivo/<id>/<nome>.pptx` | Download do PowerPoint |
+| `GET /api/slides-pro/arquivo/<id>/<nome>-kit.zip` | Kit completo (apresentação + peças + especificações + identidade) |
 | `GET /api/slides-pro/arquivo/<id>/<nome>.html[?baixar=1]` | Web animada (abre no navegador, isolada: CSP sem rede e `sandbox allow-scripts`) |
 
 ## MCP do SVP (qualquer IA usa o motor)

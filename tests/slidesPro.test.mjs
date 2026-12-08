@@ -44,6 +44,13 @@ const ROTEIRO = {
 const TELA = [{ nome: 'tela.png', tipo: 'imagem', w: 900, h: 1600 }];
 const telaPronta = () => ({ tipo: 'imagem', path: ASSETS_PADRAO.bloom, w: 516, h: 1164 });
 
+const PROMPT_BASE = `Atue como especialista em eventos para jovens. Com base no texto enviado, desenvolva um roteiro executivo completo para uma apresentação de alto impacto.
+O objetivo é encher o retiro para jovens da igreja.
+Estruture a apresentação em 2 blocos estratégicos, detalhando slide a slide:
+Bloco 1: Programação. Louvor, palavra e comunhão.
+Bloco 2: Inscrição. Como garantir a vaga.
+Finalize com um call to action forte, convidando os jovens a se inscrever.`;
+
 const NEUTRO = {
   titulo: 'Retiro de jovens', marca: 'RETIRO 27',
   slides: [
@@ -78,7 +85,7 @@ test('roteiro local: sem IA ainda gera estrutura válida com capa e CTA', () => 
 test('planejar: usa a IA configurada, corrige JSON inválido na 2ª tentativa e marca provedores', async () => {
   let chamadas = 0;
   const clientes = {
-    gemini: async () => 'Briefing refinado: público jovem, três blocos, chamada para inscrição.',
+    gemini: async () => PROMPT_BASE,
     anthropic: async () => (++chamadas === 1 ? 'não é json' : JSON.stringify(NEUTRO)),
   };
   const b = BriefingSchema.parse({ tema: 'Teste de IA' });
@@ -95,7 +102,7 @@ test('a casa, não os móveis: roteiro que copia frases da referência é recusa
   const proprias = copiasDaReferencia(RoteiroSchema.parse(ROTEIRO), 'Projeto Ayon: tudo em um só lugar, all in');
   for (const f of ['ayon', 'all in', 'tudo em um só lugar']) assert.ok(!proprias.includes(f), 'cliente escreveu: ' + f);
   let n = 0;
-  const clientes = { anthropic: async () => JSON.stringify(++n === 1 ? ROTEIRO : NEUTRO) };
+  const clientes = { anthropic: async ({ etapa }) => (etapa === 'refino' ? PROMPT_BASE : JSON.stringify(++n === 1 ? ROTEIRO : NEUTRO)) };
   const { roteiro, rastro } = await planejar(BriefingSchema.parse({ tema: 'Retiro de jovens' }), [], { clientes, env: {} });
   assert.equal(n, 2);
   assert.equal(rastro.roteiro, 'anthropic');
@@ -313,4 +320,14 @@ test('imagens por IA: desligadas sem orçamento; prompt sempre leva a guarda (se
   const im = await gerarImagem('pôr do sol sobre a cidade', { env: { GEMINI_API_KEY: 'g' }, fetchImpl: f });
   assert.equal(im.provedor, 'gemini');
   assert.match(JSON.stringify(f.chamadas[0].body), /rosto|face/i);
+});
+
+test('modelo base 1: refino fora do formato é recusado; sem IA o prompt base é montado no mesmo formato', async () => {
+  const { validarPromptBase, promptBaseLocal } = await import('../src/slides-pro/planner.mjs');
+  assert.throws(() => validarPromptBase('Briefing refinado curto e sem blocos, só um resumo qualquer do que o cliente pediu para a apresentação de domingo à noite.'), /modelo base 1/);
+  assert.equal(validarPromptBase(PROMPT_BASE), PROMPT_BASE.trim());
+  const b = BriefingSchema.parse({ tema: 'Retiro de jovens', publico: 'jovens' });
+  const p = promptBaseLocal(b, RoteiroSchema.parse(ROTEIRO));
+  assert.doesNotThrow(() => validarPromptBase(p));
+  assert.match(p, /Bloco 2: Governança/);
 });

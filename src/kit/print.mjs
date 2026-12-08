@@ -46,7 +46,8 @@ function layout(piece, identity, side, g) {
   const lines = form ? fields.map(label => `<div class="line">${escapeXML(label)}</div>`).join('') : '';
   const headingSize = Math.min(unit * (form ? .085 : .14), height * .17);
   const ink = form ? '#171717' : c.text;
-  const label = !back || form ? `<p class="brand">${escapeXML(identity.marca)}</p>` : '';
+  const logo = identity.logo_oficial;
+  const label = !back || form ? (logo ? `<img class="brand" src="${logo.uri}" alt="${escapeXML(identity.marca)}" style="height:${unit * .09}px;width:auto;align-self:flex-start">` : `<p class="brand">${escapeXML(identity.marca)}</p>`) : '';
   const body = `<style>
     * { box-sizing:border-box } html,body { margin:0; overflow:hidden }
     svg { display:block } .art { width:100%; height:100%; padding:${margin}px; display:flex;
@@ -89,7 +90,7 @@ function cropMarks(g, gutter) {
 export async function renderPrintPieces(pieces, identity) {
   if (!pieces.length) return new Map();
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ timeout: 15000 });
+  const browser = await chromium.launch({ timeout: 15000, ...(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {}) });
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(15000);
@@ -97,9 +98,10 @@ export async function renderPrintPieces(pieces, identity) {
     const output = new Map();
     for (const piece of pieces) {
       const g = printGeometry(piece);
+      const ident = typeof identity === 'function' ? identity(piece) : identity;
       const sides = [];
       for (const side of piece.print.sides) {
-        const { body, art } = layout(piece, identity, side, g);
+        const { body, art } = layout(piece, ident, side, g);
         const document = (svg) => `<!doctype html><meta charset="utf-8">${body}${svg}`;
         await page.setViewportSize({ width: g.pixelWidth, height: g.pixelHeight });
         await page.setContent(document(`<svg width="${g.pixelWidth}" height="${g.pixelHeight}"

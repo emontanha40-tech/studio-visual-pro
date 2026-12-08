@@ -1,17 +1,23 @@
 // Shell único do SVP: mesma sidebar em /, /website, /showcase e /kit.
+// O fluxo novo (apresentação + kit, modelo base 1) é a entrada do SVP. As ferramentas anteriores continuam
+// disponíveis e seguem trabalhando por trás (motor de peças, identidade, acervo), agrupadas como secundárias.
 const ITENS = [
-  ['01', 'Briefing', '/#brief', 'brief'],
-  ['02', 'Direção criativa', '/#directions', 'directions'],
-  ['03', 'Aprovações', '/#approval', 'approval'],
-  ['04', 'Produção', '/#delivery', 'delivery'],
-  ['05', 'Acervo', '/#acervo', 'acervo'],
-  ['06', 'Criador de Sites', '/website', 'website'],
-  ['07', 'Kit em Lote', '/kit', 'kit'],
-  ['08', 'Laboratório de Estilo', '/estilo', 'estilo'],
-  ['09', 'Gerador de Slides PRO', '/slides-pro', 'slides-pro'],
+  ['★', 'Criar apresentação e kit', '/', 'criar'],
+];
+const FERRAMENTAS = [
+  ['01', 'Criador de Sites', '/website', 'website'],
+  ['02', 'Kit em Lote', '/kit', 'kit'],
+  ['03', 'Laboratório de Estilo', '/estilo', 'estilo'],
+  ['04', 'Acervo', '/classico#acervo', 'acervo'],
+];
+const CLASSICO = [
+  ['A', 'Briefing', '/classico#brief', 'brief'],
+  ['B', 'Direção criativa', '/classico#directions', 'directions'],
+  ['C', 'Aprovações', '/classico#approval', 'approval'],
+  ['D', 'Produção', '/classico#delivery', 'delivery'],
 ];
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo', '/slides-pro': 'slides-pro' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -22,16 +28,23 @@ function el(tag, attrs = {}, ...kids) {
 
 document.querySelectorAll('body > aside').forEach((a) => a.remove());
 const nav = el('nav', { 'aria-label': 'Menu principal', id: 'svp-nav' });
-const links = ITENS.map(([n, label, href, key]) => {
+const link = (dest) => ([n, label, href, key]) => {
   const a = el('a', { href }, el('b', {}, n), label);
-  nav.append(a);
+  dest.append(a);
   return { a, key };
-});
+};
+const links = ITENS.map(link(nav));
+nav.append(el('p', { class: 'nav-grupo' }, 'FERRAMENTAS DO ESTÚDIO'));
+links.push(...FERRAMENTAS.map(link(nav)));
+const classico = el('details', { class: 'nav-classico' }, el('summary', {}, 'Fluxo clássico'));
+links.push(...CLASSICO.map(link(classico)));
+nav.append(classico);
+if (rota === 'home') classico.open = true;
 const brand = el('a', { class: 'brand', href: '/' }, 'SV', el('span', {}, 'P'), el('small', {}, 'STUDIO VISUAL PRO'));
 const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' }, '☰');
 const aside = el('aside', { class: 'svp-shell' }, brand, toggle,
   el('p', { class: 'aside-label' }, 'SEU ESTÚDIO, ORGANIZADO'), nav,
-  el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Motor de produção ativo'));
+  el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Uma ideia, todos os formatos'));
 document.body.prepend(aside);
 document.body.classList.add('has-shell');
 

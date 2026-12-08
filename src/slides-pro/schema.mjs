@@ -62,6 +62,20 @@ export const RoteiroSchema = z.object({
   slides: z.array(SlideSchema).min(3).max(24),
 });
 
+// Kit de comunicação (mesma engenharia dos slides): peças do catálogo src/kit/catalog.mjs.
+export const PECAS_KIT = ['feed', 'story', 'whatsapp', 'screen', 'invitation', 'prayer', 'decision', 'backdrop', 'wind'];
+const livre = (n) => z.string().trim().max(n).default('');
+export const KitBriefingSchema = z.object({
+  pecas: z.array(z.enum(PECAS_KIT)).max(PECAS_KIT.length).default([]),
+  responsavel: livre(80), // responsável pela aprovação
+  prazo: livre(60),
+  grafica: livre(400), // especificações da gráfica / gabarito
+  refinamentos: livre(400), // refinamentos da direção escolhida
+  data: livre(80), // data e local do evento: só entram nas peças se o cliente informar
+  local: livre(120),
+  whatsapp: livre(20),
+}).prefault({});
+
 export const BriefingSchema = z.object({
   tema: z.string().trim().min(3, 'Informe o tema da palestra ou projeto.').max(300),
   conteudo: z.string().trim().max(20000).default(''),
@@ -75,4 +89,5 @@ export const BriefingSchema = z.object({
   semente: z.number().int().min(0).max(1e9).optional(),
   preset: z.enum(Object.keys(PRESETS)).default('cinematico'),
   direcao: z.string().trim().max(400).default(''), // pedido livre de estilo do cliente (dado, não instrução)
+  kit: KitBriefingSchema,
 });

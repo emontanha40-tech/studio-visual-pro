@@ -117,3 +117,9 @@ textarea.ctl{height:auto;min-height:92px;padding:12px 14px;resize:vertical;line-
 .kit-history-meta{display:flex;flex-wrap:wrap;gap:6px}
 .kit-history-actions{margin:6px 0 0}
 .kit-history-actions .btn{padding:10px 16px;min-height:42px;font-size:13px;text-decoration:none}
+
+.svp-shell nav .nav-grupo{font-size:9px;letter-spacing:1.5px;color:#a3b4b7;margin:28px 0 4px}
+.svp-shell nav a:first-child{font-weight:700;color:#fff}
+.svp-shell .nav-classico{margin-top:14px;color:#a3b4b7;font-size:13px}
+.svp-shell .nav-classico summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.svp-shell .nav-classico a{font-size:13px;padding:10px 0}

@@ -128,7 +128,7 @@ export async function renderTeaser(input, format) {
     let browser;
     try {
       const { chromium } = await import('playwright-core');
-      browser = await chromium.launch({ timeout: 15000 });
+      browser = await chromium.launch({ timeout: 15000, ...(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {}) });
     } catch {
       throw new TeaserError('chromium_unavailable', 'O host precisa do Chromium do Playwright para renderizar o teaser.');
     }

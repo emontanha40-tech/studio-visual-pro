@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Studio Visual Pro · Gerador de Slides PRO</title>
+  <title>Studio Visual Pro · Criar</title>
   <link rel="stylesheet" href="/style.css">
   <style>
-    .sp-drop{border:2px dashed #c2cecb;border-radius:14px;padding:26px;text-align:center;background:#fafcfb;transition:border-color .2s cubic-bezier(.16,1,.3,1),background .2s}
+    [hidden]{display:none!important}
+    .sp-drop{display:block;cursor:pointer;border:2px dashed #c2cecb;border-radius:14px;padding:26px;text-align:center;background:#fafcfb;transition:border-color .2s cubic-bezier(.16,1,.3,1),background .2s}
     .sp-drop.over{border-color:#0f766e;background:#eef7f5}
     .sp-list{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
     .sp-list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;font-size:14px}
@@ -30,105 +31,149 @@
     .sp-preset strong{display:block;font-size:15px}
     .sp-preset span{display:block;font-size:13px;color:#4b5563;margin-top:4px}
     .sp-preset[aria-checked=true]{border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.15)}
+    .sp-kit{border:0;padding:0;margin:0 0 12px}.sp-kit-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+    .sp-kit-grupos div{border:1px solid #e4e4e7;border-radius:12px;padding:12px 14px;background:#fff}.sp-kit-grupos b{display:block;margin-bottom:6px}
+    .sp-kit-grupos label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px;cursor:pointer}
+    .sp-prompt pre{white-space:pre-wrap;background:#f6f8fb;border-radius:10px;padding:14px;font-size:13px;max-height:320px;overflow:auto}
+    .sp-prompt summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+    .sp-passos{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:14px 0 0;list-style:none;counter-reset:p;font-size:13px;color:#4b5563}
+    .sp-passos li{counter-increment:p}.sp-passos li::before{content:counter(p);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#0f766e;color:#fff;font-weight:700;font-size:12px;margin-right:6px}
+    .sp-n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0f766e;color:#fff;font-size:15px;margin-right:8px;vertical-align:2px}
+    .sp-fixo{margin:0 0 12px;color:#1f2937}
+    .sp-pacotes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.sp-pacotes .btn{min-height:44px}
+    .sp-chips{display:flex;flex-wrap:wrap;gap:8px}
+    .sp-chips label{cursor:pointer}.sp-chips input{position:absolute;opacity:0;width:1px;height:1px}
+    .sp-chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid #d6dedc;border-radius:999px;background:#fff;font-size:14px;transition:all .2s cubic-bezier(.16,1,.3,1)}
+    .sp-chips input:checked+span{background:#0f766e;border-color:#0f766e;color:#fff}
+    .sp-chips input:checked+span::before{content:"✓ "}
+    .sp-chips input:focus-visible+span{outline:3px solid #0f766e;outline-offset:2px}
+    .sp-linha{display:grid;grid-template-columns:auto 1fr;gap:14px}
+    .sp-mais{margin-top:8px}.sp-mais summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;font-size:14px}
+    .sp-gerar{min-height:52px;padding:0 34px;font-size:17px}
+    .sp-downloads{display:flex;flex-wrap:wrap;gap:8px}.sp-downloads .btn{min-height:44px}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    #sp-kit-campos{margin-top:14px}
     .sp-preset:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
   </style>
 </head>
 <body>
-  <main class="kit">
+  <main class="kit sp-novo">
     <header>
       <div>
-        <p class="eyebrow">09 · GERADOR DE SLIDES PRO</p>
-        <h1>Da ideia ao PowerPoint animado, em um clique</h1>
-        <p class="lead">Mande o tema e o conteúdo (escrito, em arquivo ou falado) e os arquivos que ajudam a mostrar a ideia. Nossas IAs refinam tudo com as regras do SVP e o motor entrega o PowerPoint animado e a mesma apresentação na web, com cenas cinematográficas, vídeos em movimento e notas do apresentador.</p>
+        <p class="eyebrow">CRIAR · APRESENTAÇÃO + KIT DE COMUNICAÇÃO</p>
+        <h1>Conte a ideia. O SVP entrega tudo pronto.</h1>
+        <p class="lead">Só o tema já basta. Escreva, fale ou anexe mais se quiser, e marque as peças: tudo sai com a mesma identidade.</p>
       </div>
     </header>
 
     <section class="card">
-      <h2>1. Tema e conteúdo</h2>
+      <h2><span class="sp-n">1</span> Sua ideia</h2>
       <div class="form-grid">
         <div class="field full">
-          <label class="lbl" for="sp-tema">Tema da palestra ou projeto *</label>
-          <input class="ctl" id="sp-tema" maxlength="300" placeholder="Ex.: Lançamento do app da igreja para a liderança" required>
+          <label class="lbl" for="sp-tema">Sobre o que é? *</label>
+          <input class="ctl" id="sp-tema" maxlength="300" placeholder="Ex.: Retiro de jovens 2027" required>
         </div>
         <div class="field full">
-          <label class="lbl" for="sp-conteudo">Conteúdo</label>
-          <textarea class="ctl" id="sp-conteudo" rows="9" maxlength="20000" placeholder="Cole aqui tudo o que quer falar (roteiro, anotações, resposta do ChatGPT). Não precisa estar organizado."></textarea>
+          <label class="lbl" for="sp-conteudo">Conte com suas palavras</label>
+          <textarea class="ctl" id="sp-conteudo" rows="6" maxlength="20000" placeholder="Pode ser bagunçado: anotações, roteiro, uma mensagem de WhatsApp. A IA organiza para você."></textarea>
           <div class="sp-acoes">
-            <button type="button" class="btn btn-secondary" id="sp-gravar" aria-pressed="false">🎙️ Gravar áudio</button>
-            <label class="btn btn-secondary" for="sp-files-conteudo">📎 Anexar arquivo, foto ou áudio</label>
+            <button type="button" class="btn btn-secondary" id="sp-gravar" aria-pressed="false">🎙️ Falar em vez de escrever</button>
             <input id="sp-files-conteudo" type="file" multiple hidden accept="audio/*,video/*,image/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
             <span id="sp-rec-status" class="muted" role="status" aria-live="polite"></span>
           </div>
-          <p class="muted sp-nota">Pode falar em vez de escrever: o áudio é transcrito e a nossa engenharia de prompt organiza tudo em um briefing por blocos (público, objetivo, mensagem central, blocos e chamada final) antes de montar os slides.</p>
         </div>
-        <div class="field">
-          <label class="lbl" for="sp-publico">Para quem é</label>
-          <input class="ctl" id="sp-publico" maxlength="200" placeholder="Ex.: pastores e líderes de ministério">
+        <div class="field full">
+          <label class="sp-drop" id="sp-drop" for="sp-files">
+            <strong>📎 Anexar áudio, vídeo, print, foto ou PDF</strong> (opcional)
+            <span class="muted sp-nota">Áudios são transcritos; vídeos de tela entram no iPhone animado. Confira se não há dados pessoais.</span>
+            <input id="sp-files" type="file" multiple hidden accept="video/*,image/*,audio/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
+          </label>
+          <ul class="sp-list" id="sp-list" aria-live="polite"></ul>
         </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="sp-n">2</span> O que você quer receber</h2>
+      <p class="sp-fixo">✓ Apresentação (PowerPoint + web) sempre vem. Some mais com um toque:</p>
+      <div class="sp-pacotes" role="group" aria-label="Atalhos">
+        <button type="button" class="btn btn-secondary" data-pacote="feed,story,whatsapp">Redes sociais</button>
+        <button type="button" class="btn btn-secondary" data-pacote="feed,story,whatsapp,screen,invitation,prayer,decision,backdrop,wind">Evento completo</button>
+        <button type="button" class="btn btn-secondary" data-pacote="">Limpar</button>
+      </div>
+      <fieldset class="sp-kit" id="sp-kit">
+        <legend class="sr-only">Peças do kit</legend>
+        <div class="sp-chips">
+          <label><input type="checkbox" value="feed"><span>Feed</span></label>
+          <label><input type="checkbox" value="story"><span>Story</span></label>
+          <label><input type="checkbox" value="whatsapp"><span>WhatsApp</span></label>
+          <label><input type="checkbox" value="screen"><span>Telão</span></label>
+          <label><input type="checkbox" value="invitation"><span>Convite</span></label>
+          <label><input type="checkbox" value="prayer"><span>Bloco de oração</span></label>
+          <label><input type="checkbox" value="decision"><span>Cartão de decisão</span></label>
+          <label><input type="checkbox" value="backdrop"><span>Backdrop</span></label>
+          <label><input type="checkbox" value="wind"><span>Wind banner</span></label>
+        </div>
+      </fieldset>
+      <div class="form-grid" id="sp-kit-campos" hidden>
+        <div class="field"><label class="lbl" for="sp-k-data">Data e horário</label><input class="ctl" id="sp-k-data" maxlength="80" placeholder="Ex.: Sábado, 13/12 às 19h"></div>
+        <div class="field"><label class="lbl" for="sp-k-local">Local</label><input class="ctl" id="sp-k-local" maxlength="120" placeholder="Ex.: Templo central"></div>
+        <div class="field"><label class="lbl" for="sp-k-whats">WhatsApp (opcional)</label><input class="ctl" id="sp-k-whats" maxlength="20" inputmode="tel" placeholder="Ex.: 11999998888"></div>
+        <p class="muted full sp-nota">Data, local e contato só entram nas peças se você escrever aqui. A IA nunca inventa.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="sp-n">3</span> Identidade <small class="muted">(opcional)</small></h2>
+      <div class="form-grid">
         <div class="field">
-          <label class="lbl" for="sp-marca">Nome da marca, projeto ou igreja</label>
+          <label class="lbl" for="sp-marca">Nome da igreja, marca ou projeto</label>
           <input class="ctl" id="sp-marca" maxlength="40" placeholder="Ex.: Igreja Vida Nova">
         </div>
-        <div class="field">
-          <label class="lbl" for="sp-boas">Boas-vindas na capa (opcional)</label>
-          <input class="ctl" id="sp-boas" maxlength="120" placeholder="Ex.: Bem-vindos, líderes da região Sul">
-        </div>
-        <div class="field">
-          <label class="lbl" for="sp-cor">Cor da marca</label>
-          <input class="ctl" id="sp-cor" type="color" value="#2f6fe4">
-        </div>
-        <div class="field">
-          <label class="lbl" for="sp-duracao">Duração da fala (minutos)</label>
-          <input class="ctl" id="sp-duracao" type="number" min="5" max="90" value="20">
-        </div>
-        <div class="field">
-          <label class="lbl" for="sp-logo">Logo institucional (igreja, associação ou projeto)</label>
-          <input class="ctl" id="sp-logo" type="file" accept="image/*">
-          <span class="muted sp-nota">A logo oficial de vocês, de preferência PNG com fundo transparente. Ela entra exatamente como foi enviada: a IA nunca cria nem altera logos.</span>
-          <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span>
+        <div class="field sp-linha">
+          <div><label class="lbl" for="sp-cor">Cor</label><input class="ctl" id="sp-cor" type="color" value="#2f6fe4"></div>
+          <div><label class="lbl" for="sp-logo">Logo oficial</label><input class="ctl" id="sp-logo" type="file" accept="image/*">
+          <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span></div>
         </div>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>2. Estilo</h2>
-      <p class="muted">O preset é um ponto de partida. As regras do SVP ficam por trás de todos eles e cada geração cria uma direção de arte nova: nada é copiado de outra palestra.</p>
-      <div class="sp-presets" id="sp-presets" role="radiogroup" aria-label="Preset de estilo"></div>
-      <div class="field full">
-        <label class="lbl" for="sp-direcao">Algum pedido de estilo? (opcional)</label>
-        <input class="ctl" id="sp-direcao" maxlength="400" placeholder="Ex.: clima de culto à noite, luzes quentes, bem minimalista">
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>3. Arquivos que complementam a ideia</h2>
-      <p class="muted">Gravações de tela do celular, vídeos, prints e fotos ajudam a mostrar o que você vai falar. O motor escolhe onde cada um entra: dentro do iPhone animado, como fundo em câmera lenta, em painéis ou mosaicos. Vídeos entram sem áudio. PDF e texto viram conteúdo; áudios são transcritos. Até 12 arquivos, 300 MB cada.</p>
-      <label class="sp-drop" id="sp-drop" for="sp-files">
-        <strong>Arraste os arquivos aqui</strong> ou toque para escolher
-        <input id="sp-files" type="file" multiple hidden accept="video/*,image/*,audio/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
-      </label>
-      <ul class="sp-list" id="sp-list" aria-live="polite"></ul>
-      <p class="muted">Confira antes se não aparecem e-mails, telefones ou conversas pessoais nos vídeos e prints.</p>
+      <p class="lbl">Estilo</p>
+      <div class="sp-presets" id="sp-presets" role="radiogroup" aria-label="Estilo"></div>
+      <details class="sp-mais">
+        <summary>Mais ajustes (público, duração, gráfica, aprovação)</summary>
+        <div class="form-grid">
+          <div class="field"><label class="lbl" for="sp-publico">Para quem é</label><input class="ctl" id="sp-publico" maxlength="200" placeholder="Ex.: jovens de 15 a 25 anos"></div>
+          <div class="field"><label class="lbl" for="sp-duracao">Duração da fala (min)</label><input class="ctl" id="sp-duracao" type="number" min="5" max="90" value="20"></div>
+          <div class="field"><label class="lbl" for="sp-boas">Boas-vindas na capa</label><input class="ctl" id="sp-boas" maxlength="120" placeholder="Ex.: Bem-vindos, líderes"></div>
+          <div class="field"><label class="lbl" for="sp-direcao">Pedido de estilo</label><input class="ctl" id="sp-direcao" maxlength="400" placeholder="Ex.: culto à noite, luzes quentes"></div>
+          <div class="field"><label class="lbl" for="sp-k-resp">Quem aprova</label><input class="ctl" id="sp-k-resp" maxlength="80" placeholder="Ex.: Pr. Eduardo"></div>
+          <div class="field"><label class="lbl" for="sp-k-prazo">Prazo</label><input class="ctl" id="sp-k-prazo" maxlength="60" placeholder="Ex.: sexta, 12/12"></div>
+          <div class="field full"><label class="lbl" for="sp-k-grafica">Especificações da gráfica</label><input class="ctl" id="sp-k-grafica" maxlength="400" placeholder="Ex.: convite 10×15 cm, sangria 3 mm, CMYK"></div>
+          <div class="field full"><label class="lbl" for="sp-k-ref">Ajustes de direção para o kit</label><input class="ctl" id="sp-k-ref" maxlength="400" placeholder="Ex.: limpo, sem poluição visual"></div>
+        </div>
+      </details>
     </section>
 
     <section class="card ai-card">
-      <h2>4. Gerar</h2>
-      <p class="muted" id="sp-modo">Verificando IAs disponíveis…</p>
+      <h2><span class="sp-n">4</span> Gerar</h2>
       <div class="row">
-        <button type="button" id="sp-gerar" class="btn btn-primary">Gerar apresentação</button>
+        <button type="button" id="sp-gerar" class="btn btn-primary sp-gerar">Gerar</button>
         <span id="sp-status" class="muted" role="status" aria-live="polite"></span>
       </div>
+      <p class="muted sp-nota" id="sp-modo"></p>
       <div class="sp-prog" id="sp-prog" hidden><i></i></div>
       <div class="sp-result" id="sp-result" hidden>
-        <div class="row">
-          <a id="sp-baixar" class="btn btn-primary" href="#" download>Baixar PowerPoint (.pptx)</a>
-          <a id="sp-web" class="btn btn-primary" href="#" target="_blank" rel="noopener">▶ Web animada</a>
-          <a id="sp-web-baixar" class="btn btn-secondary" href="#" download>Baixar web animada (.html)</a>
-          <button type="button" id="sp-outra" class="btn btn-secondary">Gerar outra versão</button>
+        <div class="sp-downloads">
+          <a id="sp-kit-zip" class="btn btn-primary" href="#" download hidden>⬇ Baixar tudo (.zip)</a>
+          <a id="sp-baixar" class="btn btn-primary" href="#" download>⬇ PowerPoint</a>
+          <a id="sp-web" class="btn btn-secondary" href="#" target="_blank" rel="noopener">▶ Ver web animada</a>
+          <a id="sp-web-baixar" class="btn btn-secondary" href="#" download>⬇ Web (.html)</a>
+          <button type="button" id="sp-outra" class="btn btn-secondary">↻ Outra versão</button>
         </div>
         <p class="muted" id="sp-info"></p>
         <ul class="sp-slides" id="sp-slides"></ul>
-        <p class="muted">As duas versões saem das mesmas cenas. PowerPoint: abra e aperte F5 (as animações e vídeos rodam no modo Apresentação; em versões antigas a transição Morph vira um esmaecimento). Web animada: abre em qualquer navegador; avance com clique, setas ou espaço, F para tela cheia e N para as notas.</p>
+        <details class="sp-prompt"><summary>Ver o prompt base (o pedido organizado pela IA)</summary>
+          <pre id="sp-prompt"></pre><button type="button" class="btn btn-secondary" id="sp-copiar">Copiar prompt base</button></details>
+        <p class="muted sp-nota">PowerPoint: abra e aperte F5. Web: avance com clique ou setas, F para tela cheia, N para notas. Impressos saem em RGB: confirme CMYK e gabarito com a gráfica antes de imprimir.</p>
       </div>
     </section>
   </main>

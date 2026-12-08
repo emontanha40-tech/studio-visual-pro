@@ -98,7 +98,7 @@ export const CSS = `
 .svpw .k-sway.go{animation-name:svsw}.svpw .k-run.go{animation-name:svru;animation-direction:normal;animation-timing-function:linear}
 .svpw .k-kb.go{animation-name:svkb;animation-iteration-count:1;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes svf{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:none}}
-@keyframes svr{from{opacity:0;transform:translateY(54px);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes svr{from{opacity:0;transform:translateY(30px);filter:blur(14px)}to{opacity:1;transform:none;filter:none}}
 @keyframes svlt{from{opacity:0;transform:translateX(-115px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 @keyframes svrt{from{opacity:0;transform:translateX(115px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 @keyframes svz{from{opacity:0;transform:scale(1.14);filter:blur(14px)}to{opacity:1;transform:none;filter:none}}

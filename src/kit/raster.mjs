@@ -15,7 +15,7 @@ async function fontCss() {
 export async function renderSvgPngs(items, { scale = RETINA } = {}) {
   if (!items.length) return new Map();
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ timeout: 15000 });
+  const browser = await chromium.launch({ timeout: 15000, ...(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {}) });
   try {
     const css = await fontCss();
     const context = await browser.newContext({ deviceScaleFactor: scale });
