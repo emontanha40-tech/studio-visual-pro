@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrirClientes, MAX_ANEXO_BYTES } from './src/clientes/store.mjs';
+import { varrer } from './src/clientes/varredura.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const ESTATICOS = { '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
@@ -70,8 +71,14 @@ export function criarPortal({ store, env = process.env } = {}) {
         enviosAtivos++;
         try {
           const nome = decodeURIComponent(String(req.headers['x-nome-arquivo'] || 'arquivo')).slice(0, 200);
-          const a = st.adicionarAnexo(token, { nome, dados: await corpoBinario(req, MAX_ANEXO_BYTES) });
-          return json(res, 200, { ok: true, anexo: a });
+          const dados = await corpoBinario(req, MAX_ANEXO_BYTES);
+          if (env.SVP_ANTIVIRUS_OBRIGATORIO === '1' && !env.SVP_ANTIVIRUS && !env.SVP_ANTIVIRUS_CMD) return json(res, 503, { erro: 'Envio de arquivos indisponível no momento. Fale com a equipe.' });
+          const a = st.adicionarAnexo(token, { nome, dados });
+          const v = await varrer(a.caminho, env);
+          st.marcarVarredura(a.id, v);
+          if (v.status === 'infectado') return json(res, 422, { erro: 'Este arquivo foi recusado pela verificação de segurança e não foi enviado.' });
+          if (v.status === 'nao_verificado' && env.SVP_ANTIVIRUS_OBRIGATORIO === '1') { st.removerAnexoDoCliente(token, a.id); return json(res, 503, { erro: 'Não foi possível verificar o arquivo agora. Tente de novo em instantes.' }); }
+          return json(res, 200, { ok: true, anexo: { id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho } });
         } finally { enviosAtivos--; }
       }
       if ((m = pathname.match(/^\/api\/b\/([A-Za-z0-9_-]{1,80})$/))) {

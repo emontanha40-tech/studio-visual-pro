@@ -38,3 +38,12 @@ O token é guardado só como hash; a tela interna mostra o link uma vez e permit
 5. Exposição pública controlada + auditoria + backup testado.
 
 Pendências de decisão: domínio/endereço público do portal; campos exatos do cadastro e do briefing padrão; política de retenção de dados.
+
+## Estado (08/12/2026) e antivírus
+Fatias 1 a 4 implementadas (cadastro interno, link e página do cliente em serviço separado, preenchimento da geração, anexos). Falta a fatia 5 (exposição pública, backup testado, auditoria).
+
+**Varredura de anexos (decisão do proprietário: usar os agentes de segurança do MCP se ajudarem; senão, antivírus ou um agente próprio).**
+- Implementado: motor ClamAV por processo filho (`SVP_ANTIVIRUS=clamav`, ou qualquer comando compatível em `SVP_ANTIVIRUS_CMD`; saída 0 = limpo, 1 = achou algo). Cada arquivo recebe `limpo`, `infectado` ou `nao_verificado`.
+- Infectado: o arquivo é apagado, o cliente é avisado, o registro fica como prova e nada é entregue. Não verificado: a equipe vê o aviso na lista. Com `SVP_ANTIVIRUS_OBRIGATORIO=1` (recomendado na exposição pública) o portal recusa o envio se não houver antivírus ou se ele falhar.
+- Agentes de segurança do MCP: **ainda não integrados**. Dependem do levantamento read-only do Assessor-Studio (aguardando confirmação do proprietário na sessão do servidor). Se existirem, entram como segunda opinião sobre o mesmo arquivo; não substituem o ClamAV, que roda local e sem enviar o arquivo do cliente a terceiros.
+- Falta no servidor: instalar o ClamAV e manter as assinaturas atualizadas (`freshclam`). Nada disso foi feito nesta sessão.

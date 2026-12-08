@@ -228,3 +228,49 @@ test('exclusão apaga linhas E arquivos; 413 chega ao cliente; leitura com erro 
   assert.match((await grande.json()).erro, /grande/);
   s2.close();
 });
+
+test('varredura de anexos: limpo, infectado (apagado e bloqueado), indisponível e modo obrigatório', async (t) => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { criarPortal } = await import('../portal.mjs');
+  const { varrer } = await import('../src/clientes/varredura.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-av-'));
+  const mk = (nome, corpo) => { const f = path.join(dir, nome); fs.writeFileSync(f, `#!/bin/sh\n${corpo}\n`, { mode: 0o755 }); return f; };
+  const limpo = mk('limpo.sh', 'echo "OK"; exit 0'), vir = mk('vir.sh', 'echo "Eicar-Test FOUND"; exit 1'), quebra = mk('quebra.sh', 'exit 2');
+  assert.equal((await varrer('/x', {})).status, 'nao_verificado');
+  assert.equal((await varrer('/x', { SVP_ANTIVIRUS_CMD: limpo })).status, 'limpo');
+  assert.equal((await varrer('/x', { SVP_ANTIVIRUS_CMD: vir })).status, 'infectado');
+  assert.equal((await varrer('/x', { SVP_ANTIVIRUS_CMD: quebra })).status, 'nao_verificado');
+  assert.equal((await varrer('/x', { SVP_ANTIVIRUS_CMD: '/nao/existe' })).status, 'nao_verificado');
+
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  const montar = async (env) => {
+    const store = abrirClientes(':memory:');
+    const c = store.criarCliente({ nome: 'Cliente AV' }); const p = store.criarProjeto(c.id, 'Projeto AV');
+    const { token } = store.gerarLink(p.id);
+    const portal = criarPortal({ store, env });
+    await new Promise((r) => portal.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => portal.close(r)));
+    const base = `http://127.0.0.1:${portal.address().port}`;
+    return { store, p, up: () => fetch(`${base}/api/b/${token}/anexos`, { method: 'POST', headers: { 'x-nome-arquivo': 'a.png' }, body: png }), base, token };
+  };
+  let m = await montar({ SVP_ANTIVIRUS_CMD: limpo });
+  assert.equal((await m.up()).status, 200);
+  assert.equal(m.store.listarAnexos(m.p.id)[0].varredura, 'limpo');
+
+  m = await montar({ SVP_ANTIVIRUS_CMD: vir });
+  assert.equal((await m.up()).status, 422);
+  const reg = m.store.listarAnexos(m.p.id)[0];
+  assert.equal(reg.varredura, 'infectado');
+  assert.equal(m.store.lerAnexo(m.p.id, reg.id), null, 'infectado nunca é entregue');
+  assert.equal((await (await fetch(`${m.base}/api/b/${m.token}`)).json()).anexos.length, 0, 'cliente não vê o infectado');
+
+  m = await montar({});
+  assert.equal((await m.up()).status, 200);
+  assert.equal(m.store.listarAnexos(m.p.id)[0].varredura, 'nao_verificado');
+
+  m = await montar({ SVP_ANTIVIRUS_OBRIGATORIO: '1' });
+  assert.equal((await m.up()).status, 503, 'obrigatório sem antivírus: recusa');
+  assert.equal(m.store.listarAnexos(m.p.id).length, 0);
+  m = await montar({ SVP_ANTIVIRUS_OBRIGATORIO: '1', SVP_ANTIVIRUS_CMD: quebra });
+  assert.equal((await m.up()).status, 503, 'obrigatório com falha do motor: remove e recusa');
+  assert.equal(m.store.listarAnexos(m.p.id).length, 0);
+});

@@ -268,3 +268,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificação: `npm run check` ok; suíte 189/189; fumaça no Chromium em 390 px: logo aceita, falso PNG (executável) recusado, sem estouro, download com tipo correto.
 - Limitações: SEM antivírus (a validação por magic bytes não detecta PDF malicioso); a equipe deve baixar e conferir antes de usar e nunca abrir PDF do cliente dentro do SVP. Varredura (ClamAV) fica para a fatia 5. Anexos ainda não alimentam a geração (a equipe os baixa e anexa no formulário).
 - Ajustes da revisão da fatia 4: exclusão de projeto/cliente pela equipe (apaga linhas E arquivos do disco; botões com confirmação em `/clientes`), `pipeline` no download (erro de leitura não derruba o SVP), 413 entregue ao cliente antes de fechar a conexão, no máximo 3 uploads simultâneos em memória, `requestTimeout` de 15 min no portal. 190/190 testes.
+
+## Portal de briefing — varredura de anexos (2026-12-08)
+- Feito: `src/clientes/varredura.mjs` (ClamAV ou comando compatível; resultados limpo/infectado/nao_verificado), colunas de varredura em `anexos` (com migração), infectado apagado e bloqueado, modo `SVP_ANTIVIRUS_OBRIGATORIO=1`, aviso na lista da equipe. Doc em `docs/PORTAL-BRIEFING-CLIENTE.md`.
+- Verificação: `npm run check` ok; suíte 191/191 (motores simulados por scripts; ClamAV real NÃO instalado neste container).
+- Pendente: instalar ClamAV + freshclam no Lightsail (com autorização), conferir os agentes de segurança do MCP no levantamento do Assessor-Studio, fatia 5.

@@ -83,10 +83,12 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
     versao INTEGER NOT NULL, dados_json TEXT NOT NULL, enviado_em INTEGER NOT NULL, UNIQUE (projeto_id, versao));
   CREATE TABLE IF NOT EXISTS anexos (
     id INTEGER PRIMARY KEY AUTOINCREMENT, projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
-    nome TEXT NOT NULL, tipo TEXT NOT NULL, tamanho INTEGER NOT NULL, arquivo TEXT NOT NULL, sha256 TEXT NOT NULL, enviado_em INTEGER NOT NULL);
+    nome TEXT NOT NULL, tipo TEXT NOT NULL, tamanho INTEGER NOT NULL, arquivo TEXT NOT NULL, sha256 TEXT NOT NULL, enviado_em INTEGER NOT NULL,
+    varredura TEXT NOT NULL DEFAULT 'pendente', varredura_detalhe TEXT, varredura_em INTEGER);
   CREATE INDEX IF NOT EXISTS projetos_token ON projetos(token_hash);
   CREATE INDEX IF NOT EXISTS projetos_cliente ON projetos(cliente_id);
   CREATE INDEX IF NOT EXISTS clientes_nome ON clientes(nome COLLATE NOCASE);`);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('anexos') WHERE name = 'varredura'").get()) db.exec("ALTER TABLE anexos ADD COLUMN varredura TEXT NOT NULL DEFAULT 'pendente'; ALTER TABLE anexos ADD COLUMN varredura_detalhe TEXT; ALTER TABLE anexos ADD COLUMN varredura_em INTEGER;");
   const pub = (r) => r && ({ id: r.id, nome: r.nome, tipo: r.tipo, responsavel: r.responsavel, whatsapp: r.whatsapp, email: r.email, documento: r.documento,
     cidade: r.cidade, observacoes: r.observacoes, criadoEm: r.criado_em, atualizadoEm: r.atualizado_em, ...(r.projetos != null ? { projetos: r.projetos } : {}) });
   const proj = (r) => r && ({ linkAtivo: Boolean(r.token_hash && r.token_expira_em > Date.now()), linkExpiraEm: r.token_hash ? r.token_expira_em : null, id: r.id, clienteId: r.cliente_id, titulo: r.titulo, status: r.status, criadoEm: r.criado_em, atualizadoEm: r.atualizado_em });
@@ -148,7 +150,7 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       return {
         projetoId: p.id, titulo: p.titulo, status: p.status, editavel: ['novo', 'em_analise'].includes(p.status),
         cadastro: { nome: c.nome, responsavel: c.responsavel || '', whatsapp: c.whatsapp || '', email: c.email || '', documentoPreenchido: Boolean(c.documento), cidade: c.cidade || '', aceito: Boolean(c.aceite_lgpd_em) },
-        anexos: db.prepare('SELECT id, nome, tipo, tamanho FROM anexos WHERE projeto_id = ? ORDER BY id').all(p.id),
+        anexos: db.prepare("SELECT id, nome, tipo, tamanho FROM anexos WHERE projeto_id = ? AND varredura != 'infectado' ORDER BY id").all(p.id),
         briefing: b ? { versao: b.versao, enviadoEm: b.enviado_em, dados: JSON.parse(b.dados_json) } : null,
       };
     },
@@ -178,8 +180,8 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
     },
     // ---- Anexos do cliente (fatia 4): PNG/JPEG/WebP/PDF por magic bytes; arquivo guardado FORA de public/ com nome aleatório. ----
     listarAnexos(projetoId) {
-      return db.prepare('SELECT id, nome, tipo, tamanho, enviado_em FROM anexos WHERE projeto_id = ? ORDER BY id').all(Number(projetoId))
-        .map((a) => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, enviadoEm: a.enviado_em }));
+      return db.prepare('SELECT id, nome, tipo, tamanho, enviado_em, varredura, varredura_detalhe FROM anexos WHERE projeto_id = ? ORDER BY id').all(Number(projetoId))
+        .map((a) => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, enviadoEm: a.enviado_em, varredura: a.varredura, varreduraDetalhe: a.varredura_detalhe }));
     },
     adicionarAnexo(token, { nome, dados }, agora = Date.now()) {
       const v = this.porToken(token, agora);
@@ -199,7 +201,16 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       const base = nomeSeguro(nome).replace(/\.[A-Za-z0-9]{1,5}$/, '');
       const r = db.prepare('INSERT INTO anexos (projeto_id,nome,tipo,tamanho,arquivo,sha256,enviado_em) VALUES (?,?,?,?,?,?,?)')
         .run(v.projetoId, `${base}.${t.ext}`, t.mime, dados.length, arquivo, createHash('sha256').update(dados).digest('hex'), agora);
-      return { id: Number(r.lastInsertRowid), nome: `${base}.${t.ext}`, tipo: t.mime, tamanho: dados.length };
+      return { id: Number(r.lastInsertRowid), nome: `${base}.${t.ext}`, tipo: t.mime, tamanho: dados.length, caminho: path.join(dir, arquivo) };
+    },
+    /** Grava o resultado da varredura. Infectado: o arquivo some do disco e o registro fica como prova ("infectado", sem arquivo). */
+    marcarVarredura(anexoId, { status, detalhe = '' }, agora = Date.now()) {
+      if (!['limpo', 'infectado', 'nao_verificado'].includes(status)) throw erro('Resultado de varredura inválido.', 400);
+      const a = db.prepare('SELECT * FROM anexos WHERE id = ?').get(Number(anexoId));
+      if (!a) throw erro('Arquivo não encontrado.', 404);
+      db.prepare('UPDATE anexos SET varredura = ?, varredura_detalhe = ?, varredura_em = ? WHERE id = ?').run(status, String(detalhe).slice(0, 200), agora, a.id);
+      if (status === 'infectado') fs.rmSync(path.join(raizAnexos, String(a.projeto_id), a.arquivo), { force: true });
+      return true;
     },
     removerAnexoDoCliente(token, id) {
       const v = this.porToken(token);
@@ -213,9 +224,9 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
     },
     lerAnexo(projetoId, id) {
       const a = db.prepare('SELECT * FROM anexos WHERE id = ? AND projeto_id = ?').get(Number(id), Number(projetoId));
-      if (!a) return null;
+      if (!a || a.varredura === 'infectado') return null; // infectado nunca é entregue
       const caminho = path.join(raizAnexos, String(a.projeto_id), a.arquivo);
-      return fs.existsSync(caminho) ? { nome: a.nome, tipo: a.tipo, caminho } : null;
+      return fs.existsSync(caminho) ? { nome: a.nome, tipo: a.tipo, caminho, varredura: a.varredura } : null;
     },
     excluirProjeto(projetoId) {
       const id = Number(projetoId);

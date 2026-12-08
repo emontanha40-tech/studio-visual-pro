@@ -66,7 +66,7 @@ async function briefings(p) {
     const b = bs[0];
     const { anexos } = await api(`/api/projetos/${p.id}/anexos`);
     x.replaceChildren(el('p', { class: 'muted' }, `Versão ${b.versao} · enviado em ${new Date(b.enviadoEm).toLocaleString('pt-BR')} (${bs.length} envio(s))`),
-      anexos.length ? el('div', {}, el('b', {}, 'Arquivos do cliente (baixe e confira antes de usar)'), el('ul', {}, anexos.map((a) => el('li', {}, el('a', { href: `/api/projetos/${p.id}/anexos/${a.id}`, download: a.nome }, `${a.nome} · ${(a.tamanho / 1048576).toFixed(1)} MB`))))) : null,
+      anexos.length ? el('div', {}, el('b', {}, 'Arquivos do cliente (baixe e confira antes de usar)'), el('ul', {}, anexos.map((a) => el('li', {}, el('a', { href: `/api/projetos/${p.id}/anexos/${a.id}`, download: a.nome }, `${a.nome} · ${(a.tamanho / 1048576).toFixed(1)} MB`), el('span', { class: 'muted' }, a.varredura === 'limpo' ? ' · verificado' : a.varredura === 'infectado' ? ' · BLOQUEADO (vírus)' : ' · NÃO verificado por antivírus: tenha cuidado')))))  : null,
       el('dl', {}, Object.entries(b.dados).filter(([, v]) => v).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])));
   } catch (e) { aviso(e.message); }
 }
