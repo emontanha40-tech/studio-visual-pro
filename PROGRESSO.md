@@ -358,3 +358,7 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - IA pela mesma `/etc/svp-ia.env` e mesmo razão `~/.config/svp/orcamento-ia.jsonl` do teste (drop-in `studio-visual-pro.service.d/ia.conf`). Hub com 40 agentes.
 - Backup e retorno: `~/workspaces/backups-svp-producao-2026-12-08/`; retorno = `git switch --detach bbe4b74`, `npm ci`, remover o drop-in, reiniciar.
 - Verificado: 223/223 no ensaio com conteúdo idêntico, rotas 200, banco íntegro. Sem geração paga na 4173 e sem revisão independente.
+
+## Chave Google (2026-12-08)
+- Chave inserida pelo dono na página de uso único. Modelos padrão atualizados (2.5 não é oferecido a contas novas): texto/áudio `gemini-3.5-flash`, imagem `gemini-3.1-flash-image` via generateContent.
+- Real: transcrição OK; imagem HTTP 429 (cota gratuita de imagem = 0). `SLIDES_PRO_IMAGENS_MAX=0` até haver faturamento na Google.
