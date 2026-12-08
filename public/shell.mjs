@@ -1,28 +1,25 @@
-// Shell único do SVP: mesma sidebar em /, /website, /showcase e /kit.
-// Menu em blocos: SVP (criar o kit visual, com os sub-blocos de trabalho) e SUPORTE (agentes, time de IAs e
-// chat do CEO). As ferramentas anteriores continuam disponíveis e trabalham por trás, agrupadas como secundárias.
-const ITENS = [
-  ['★', 'Criar kit visual PRO', '/', 'criar'],
+// Shell único do SVP: um link só e tudo a um toque. Menu em blocos visíveis: Criar (ação principal), Meu trabalho,
+// Equipe de IA e Ferramentas. O fluxo clássico continua disponível, recolhido.
+// Cada item: [ícone, nome, endereço, chave, descrição curta].
+const BLOCOS = [
+  ['Meu trabalho', [
+    ['✅', 'Revisar e aprovar', '/revisao', 'revisao', 'Conferir as peças geradas'],
+    ['👥', 'Clientes e projetos', '/clientes', 'clientes', 'Cadastros e briefings'],
+  ]],
+  ['Equipe de IA', [
+    ['💬', 'Chat do CEO', '/time#chat', 'chat', 'Pedir conversando'],
+    ['🤖', 'Agentes e CEO', '/time#agentes', 'agentes', 'Quem está trabalhando'],
+    ['✨', 'Time de IAs', '/time#ias', 'ias', 'Qual IA faz o quê'],
+  ]],
+  ['Ferramentas', [
+    ['🗂️', 'Kit em Lote', '/kit', 'kit', 'Várias peças de uma vez'],
+    ['🌐', 'Criador de Sites', '/website', 'website', 'Páginas e hotsites'],
+    ['🎨', 'Laboratório de Estilo', '/estilo', 'estilo', 'Testar visuais'],
+    ['📚', 'Acervo', '/classico#acervo', 'acervo', 'Referências internas'],
+    ['⚙️', 'Painel do servidor', `${location.protocol}//${location.hostname}:4197/`, 'painel', 'Situação dos serviços'],
+  ]],
 ];
-const SUB_SVP = [
-  ['1', 'Sua ideia', '/#passo-ideia', 'passo-ideia'],
-  ['2', 'Peças (modelos crus)', '/#passo-pecas', 'passo-pecas'],
-  ['3', 'Identidade', '/#passo-identidade', 'passo-identidade'],
-  ['4', 'Gerar e baixar', '/#passo-gerar', 'passo-gerar'],
-  ['5', 'Revisão e aprovação', '/revisao', 'revisao'],
-];
-const SUPORTE = [
-  ['▣', 'Clientes e projetos', '/clientes', 'clientes'],
-  ['◎', 'Agentes e CEO', '/time#agentes', 'agentes'],
-  ['◇', 'Time de IAs', '/time#ias', 'ias'],
-  ['💬', 'Chat do CEO', '/time#chat', 'chat'],
-];
-const FERRAMENTAS = [
-  ['01', 'Criador de Sites', '/website', 'website'],
-  ['02', 'Kit em Lote', '/kit', 'kit'],
-  ['03', 'Laboratório de Estilo', '/estilo', 'estilo'],
-  ['04', 'Acervo', '/classico#acervo', 'acervo'],
-];
+const CRIAR = ['＋', 'Criar arte e kit', '/', 'criar', 'Escreva a ideia e gere tudo'];
 const CLASSICO = [
   ['A', 'Briefing', '/classico#brief', 'brief'],
   ['B', 'Direção criativa', '/classico#directions', 'directions'],
@@ -41,30 +38,40 @@ function el(tag, attrs = {}, ...kids) {
 
 document.querySelectorAll('body > aside').forEach((a) => a.remove());
 const nav = el('nav', { 'aria-label': 'Menu principal', id: 'svp-nav' });
-const link = (dest) => ([n, label, href, key]) => {
-  const a = el('a', { href }, el('b', {}, n), label);
+const link = (dest, classe = '') => ([icone, nome, href, key, desc]) => {
+  const texto = el('span', { class: 'nav-texto' }, el('strong', {}, nome));
+  if (desc) texto.append(el('small', {}, desc));
+  const a = el('a', { href, ...(classe ? { class: classe } : {}) }, el('b', { 'aria-hidden': 'true' }, icone), texto);
   dest.append(a);
   return { a, key };
 };
-nav.append(el('p', { class: 'nav-grupo' }, 'SVP · KIT VISUAL'));
-const links = ITENS.map(link(nav));
-const sub = el('div', { class: 'nav-sub' });
-links.push(...SUB_SVP.map(link(sub)));
-nav.append(sub);
-nav.append(el('p', { class: 'nav-grupo' }, 'SUPORTE'));
-links.push(...SUPORTE.map(link(nav)));
-nav.append(el('p', { class: 'nav-grupo' }, 'FERRAMENTAS DO ESTÚDIO'));
-links.push(...FERRAMENTAS.map(link(nav)));
+const links = [link(nav, 'nav-criar')(CRIAR)];
+for (const [titulo, itens] of BLOCOS) {
+  const bloco = el('section', { class: 'nav-bloco' }, el('p', { class: 'nav-grupo' }, titulo));
+  links.push(...itens.map(link(bloco)));
+  nav.append(bloco);
+}
 const classico = el('details', { class: 'nav-classico' }, el('summary', {}, 'Fluxo clássico'));
 links.push(...CLASSICO.map(link(classico)));
 nav.append(classico);
 if (rota === 'home') classico.open = true;
 const brand = el('a', { class: 'brand', href: '/' }, 'SV', el('span', {}, 'P'), el('small', {}, 'STUDIO VISUAL PRO'));
 const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' }, '☰');
-const aside = el('aside', { class: 'svp-shell' }, brand, toggle,
-  el('p', { class: 'aside-label' }, 'SEU ESTÚDIO, ORGANIZADO'), nav,
+const aside = el('aside', { class: 'svp-shell' }, brand, toggle, nav,
   el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Uma ideia, todos os formatos'));
+// Celular: barra inferior ao alcance do polegar (o mesmo endereço se adapta; não há outro link).
+const barra = el('nav', { class: 'svp-barra', 'aria-label': 'Atalhos' });
+const BARRA = [['✅', 'Revisar', '/revisao', 'revisao'], ['👥', 'Clientes', '/clientes', 'clientes'], ['＋', 'Criar', '/', 'criar'], ['💬', 'Chat', '/time#chat', 'chat']];
+for (const [icone, nome, href, key] of BARRA) {
+  const a = el('a', { href, ...(key === 'criar' ? { class: 'barra-criar' } : {}) }, el('b', { 'aria-hidden': 'true' }, icone), el('span', {}, nome));
+  barra.append(a);
+  links.push({ a, key });
+}
+const mais = el('button', { type: 'button', 'aria-controls': 'svp-nav' }, el('b', { 'aria-hidden': 'true' }, '☰'), el('span', {}, 'Menu'));
+mais.addEventListener('click', (e) => { e.stopPropagation(); toggle.click(); });
+barra.append(mais);
 document.body.prepend(aside);
+document.body.append(barra);
 document.body.classList.add('has-shell');
 
 function ativar(key) {
@@ -85,7 +92,7 @@ if (rota === 'home') {
   }, { rootMargin: '-10% 0px -70% 0px' });
   ids.forEach((id) => { const s = document.getElementById(id); if (s) obs.observe(s); });
 } else if (rota === 'criar' || rota === 'time') {
-  const ids = rota === 'criar' ? ['criar', ...SUB_SVP.map((x) => x[3])] : SUPORTE.map((x) => x[3]);
+  const ids = rota === 'criar' ? ['criar'] : ['agentes', 'ias', 'chat'];
   const doHash = () => ativar(ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0]);
   doHash();
   addEventListener('hashchange', doHash);
