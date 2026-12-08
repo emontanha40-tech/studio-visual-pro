@@ -171,6 +171,17 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const logoOficial = logo && logoUri ? { uri: logoUri, w: logo.w, h: logo.h } : null;
       let fotoCliente = foto ? { bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
       let fotoPath = foto?.imagem || null;
+      const querFoto = b.kit.pecas.some((id) => !['slide-fundo', 'screen'].includes(id));
+      if (!fotoCliente && querFoto && limiteImagens(env) > 0) { // sem foto do cliente: imagem por IA, vertical para as artes
+        try {
+          const im = await gerarImagem(capa.imagemIa || `cenário que represente o tema: ${b.tema}`, { env, fetchImpl: deps.fetchImpl, proporcao: '4:5' });
+          fotoCliente = { bytes: im.bytes, mime: im.mime, source: 'ia', credit: 'Imagem criada por IA' };
+          fotoPath = path.join(dir, im.mime === 'image/png' ? 'foto-ia.png' : 'foto-ia.jpg');
+          await writeFile(fotoPath, im.bytes);
+          rastro.imagens = (rastro.imagens || 0) + 1;
+          rastro.avisos.push('Sem foto anexada: a imagem das artes foi criada por IA. Confira antes de publicar.');
+        } catch (e) { rastro.avisos.push('Imagem das artes por IA não criada: ' + String(e.message || e).slice(0, 160)); }
+      }
       if (!fotoCliente) { // sem foto do cliente: busca automática em banco gratuito (só com PEXELS_API_KEY)
         const banco = await buscarFotoBanco(capa.imagemIa || b.tema, { env, fetchImpl: deps.fetchImpl, semente });
         if (banco) {

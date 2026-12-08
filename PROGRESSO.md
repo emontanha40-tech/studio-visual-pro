@@ -365,3 +365,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Foto automática sem custo (2026-12-08)
 - Pedido do proprietário ("tudo automatizado"). Sem foto anexada, o kit busca uma no Pexels (`PEXELS_API_KEY`, gratuito), avisa o crédito e pede conferência. Sem a chave, nada muda. 222/222 testes; ainda sem teste com chave real.
+
+## Gemini como primeira IA de texto (2026-12-08)
+- Pedido do dono. `/etc/svp-ia.env`: refino/roteiro/kit/chat = gemini, depois anthropic; preço 0 (conta gratuita; atualizar se houver faturamento). Geração real só Gemini: 63 s, US$ 0, 10 slides + 3 peças. Imagem segue 429 (exige faturamento).
+
+## Imagens por IA ligadas (2026-12-08)
+- O dono ativou o pré-pagamento na Google. Sem foto anexada, as artes recebem imagem 4:5 por IA (`gemini-3.1-flash-image`, ~US$ 0,067, FORA do medidor; slides podem gerar mais 1). Texto/áudio em `gemini-3.8-flash`, preço cadastrado 1,5/7,5 (conservador). Tetos inalterados (0,50 por geração, 1,00 total). Real no teste: 93 s, 11 slides + 3 peças; acumulado US$ 0,5871. Retorno: `~/.config/svp/ia.env.antes-imagens`.
