@@ -244,3 +244,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Defeitos achados: (1) textos do kit caíram no texto LOCAL porque o schema rejeitava cronograma acima do limite; (2) QA por visão truncava o JSON em max_tokens 2000; (3) peças sem avaliação por IA apareciam "aprovada nota 10".
 - Correções: cronograma truncado em vez de rejeitado; visão com max_tokens 4000 (reserva do orçamento igual); QA sem IA vira `aprovada_geometria` sem nota e a tela de revisão diz "SEM avaliação por IA". 179/179 testes, `npm run check` ok.
 - Pendente: nova rodada direcionada (textos do kit + QA) só com ordem expressa do proprietário (saldo total ≈ US$ 1,04); atualizar o worktree do servidor; conferir saldo/uso no console da Anthropic; revogar a chave `SVP-Homologacao` ao fim.
+
+## Portal de briefing — fatia 1: clientes e projetos (2026-12-08)
+- Decisão do proprietário: SVP interno da Connect, sem acesso de cliente/terceirizada, sem login. Proposta em `docs/PORTAL-BRIEFING-CLIENTE.md`.
+- Feito: `src/clientes/store.mjs` (SQLite: clientes, projetos, status; token_hash reservado para a fatia 2), rotas internas `/api/clientes*` e `/api/projetos/:id/status`, tela `/clientes` (item "Clientes e projetos" no Suporte), `tests/clientes.test.mjs`. Também: limites de quantidade do kit passam a cortar em vez de rejeitar; /revisao deduz "avaliada por IA" em versões antigas pelos critérios.
+- Verificação: `npm run check` ok; suíte completa 183/183; fumaça no Chromium em 390 px sem estouro e sem erros (HTML do cadastro exibido como texto).
+- Limitações: sem link para o cliente, sem anexos, sem exposição pública (fatias 2 a 5); servidor não atualizado.

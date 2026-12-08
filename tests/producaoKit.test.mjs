@@ -192,3 +192,12 @@ test('textos do kit: cronograma acima do limite é truncado, não derruba o kit 
   assert.equal(r.cronograma[0].etapa.length, 80);
   assert.equal(r.cronograma[0].quando.length, 60);
 });
+
+test('textos do kit: excesso de itens é cortado, não rejeitado', async () => {
+  const { KitTextosSchema } = await import('../src/slides-pro/kit.mjs');
+  const r = KitTextosSchema.parse({ pecas: { feed: { titulo: 't', apoio: Array(9).fill('a') } },
+    cronograma: Array(12).fill({ etapa: 'e', quando: 'q' }), checklist: Array(15).fill('c') });
+  assert.equal(r.pecas.feed.apoio.length, 5);
+  assert.equal(r.cronograma.length, 8);
+  assert.equal(r.checklist.length, 10);
+});

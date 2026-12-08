@@ -12,6 +12,7 @@ const SUB_SVP = [
   ['5', 'Revisão e aprovação', '/revisao', 'revisao'],
 ];
 const SUPORTE = [
+  ['▣', 'Clientes e projetos', '/clientes', 'clientes'],
   ['◎', 'Agentes e CEO', '/time#agentes', 'agentes'],
   ['◇', 'Time de IAs', '/time#ias', 'ias'],
   ['💬', 'Chat do CEO', '/time#chat', 'chat'],
@@ -29,7 +30,7 @@ const CLASSICO = [
   ['D', 'Produção', '/classico#delivery', 'delivery'],
 ];
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);

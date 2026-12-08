@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Studio Visual Pro · Clientes e projetos</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    [hidden]{display:none!important}
+    .cl-grid{display:grid;grid-template-columns:minmax(280px,1fr) 2fr;gap:16px;align-items:start}
+    @media (max-width:820px){.cl-grid{grid-template-columns:1fr}}
+    .cl-lista{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+    .cl-lista button{width:100%;text-align:left;padding:10px 12px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;cursor:pointer;font:inherit;transition:box-shadow .3s cubic-bezier(0.16,1,0.3,1)}
+    .cl-lista button:hover,.cl-lista button[aria-current=true]{box-shadow:0 6px 20px rgba(15,27,51,.1);border-color:#94a3b8}
+    .cl-form{display:grid;gap:8px}.cl-form label{display:grid;gap:2px;font-size:13px;color:#334155}
+    .cl-form input,.cl-form select,.cl-form textarea{font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px}
+    .cl-proj{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #e4e4e7;border-radius:10px;padding:8px 12px;margin:6px 0}
+    .cl-aviso{font-size:13px;padding:10px 14px;border-radius:10px;background:#fff7ed;color:#7c2d12}
+    @media (prefers-reduced-motion:reduce){.cl-lista button{transition:none}}
+  </style>
+</head>
+<body>
+  <main class="kit">
+    <header>
+      <p class="eyebrow">SVP · CLIENTES E PROJETOS (USO INTERNO DA CONNECT)</p>
+      <h1>Clientes e projetos</h1>
+      <p class="lead">Cadastro feito pela equipe. O link de briefing para o cliente responder sozinho é a próxima fatia; hoje nada é enviado ao cliente e ele não acessa o SVP.</p>
+    </header>
+    <p id="cl-msg" class="cl-aviso" role="alert" hidden></p>
+    <div class="cl-grid">
+      <section class="card">
+        <label for="cl-busca"><b>Buscar</b></label>
+        <input id="cl-busca" type="search" placeholder="Nome, responsável ou e-mail">
+        <ul id="cl-lista" class="cl-lista" style="margin-top:10px"></ul>
+        <details style="margin-top:12px"><summary><b>Novo cliente</b></summary>
+          <form id="cl-form" class="cl-form" style="margin-top:8px">
+            <label>Nome (igreja, empresa ou pessoa)<input name="nome" required maxlength="120"></label>
+            <label>Tipo<select name="tipo"><option value="igreja">Igreja</option><option value="empresa">Empresa</option><option value="pessoa">Pessoa</option><option value="outro">Outro</option></select></label>
+            <label>Responsável<input name="responsavel" maxlength="120"></label>
+            <label>WhatsApp (com DDD)<input name="whatsapp" inputmode="tel" maxlength="30"></label>
+            <label>E-mail<input name="email" type="email" maxlength="160"></label>
+            <label>CNPJ/CPF (opcional)<input name="documento" maxlength="30"></label>
+            <label>Cidade<input name="cidade" maxlength="80"></label>
+            <label>Observações<textarea name="observacoes" rows="2" maxlength="1000"></textarea></label>
+            <button class="btn btn-primary" type="submit">Salvar cliente</button>
+          </form>
+        </details>
+      </section>
+      <section class="card" id="cl-det"><p class="muted">Selecione um cliente.</p></section>
+    </div>
+  </main>
+  <script type="module" src="/shell.mjs"></script>
+  <script type="module" src="/clientes.mjs"></script>
+</body>
+</html>

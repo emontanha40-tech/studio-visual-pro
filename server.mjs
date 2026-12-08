@@ -14,6 +14,7 @@ import { openKitHistoryStore, isBatchId, createBatchSlug, publishKitSite } from 
 import { fillQuickBrief } from './src/brand/quickBrief.mjs';
 import { generateKit } from './src/brand/kitService.mjs';
 import { openProjectStore, isKitId } from './src/brand/projectStore.mjs';
+import { abrirClientes } from './src/clientes/store.mjs';
 import { openStyleStore, isPresetId } from './src/style-lab/store.mjs';
 import { extractStyleFromUrl } from './src/style-lab/urlExtractor.mjs';
 import { extractStyleFromImage } from './src/style-lab/imageExtractor.mjs';
@@ -80,6 +81,8 @@ const routes = new Map([
   ['/slides-pro.mjs', ['public/slides-pro.mjs', 'text/javascript']],
   ['/time', ['public/time.html', 'text/html']],
   ['/revisao', ['public/revisao.html', 'text/html']],
+  ['/clientes', ['public/clientes.html', 'text/html']],
+  ['/clientes.mjs', ['public/clientes.mjs', 'text/javascript']],
   ['/revisao.mjs', ['public/revisao.mjs', 'text/javascript']],
   ['/time.mjs', ['public/time.mjs', 'text/javascript']],
   ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
@@ -179,6 +182,8 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
   let activeStore = projectStore ?? null;
   let activeStyleStore = styleStore ?? null;
   let activeKitHistoryStore = kitHistoryStore ?? null;
+  let clientesStore = null;
+  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.STUDIO_DB_PATH || undefined));
   const getStore = () => activeStore ?? (activeStore = openProjectStore());
   const getStyleStore = () => activeStyleStore ?? (activeStyleStore = openStyleStore());
   const getKitHistoryStore = () => activeKitHistoryStore ?? (activeKitHistoryStore = openKitHistoryStore());
@@ -594,6 +599,30 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         sendJson(res, 200, { ok: true, anexo: meta });
       } catch (e) {
         sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    // Clientes e projetos (INTERNO da Connect; o cliente não acessa o SVP).
+    if (pathname === '/api/clientes' || pathname.startsWith('/api/clientes/') || pathname.startsWith('/api/projetos/')) {
+      try {
+        const cl = getClientes();
+        let m;
+        if (pathname === '/api/clientes' && req.method === 'GET') { sendJson(res, 200, { ok: true, clientes: cl.listarClientes(urlObj.searchParams.get('q') || '') }); return; }
+        if (pathname === '/api/clientes' && req.method === 'POST') { sendJson(res, 201, { ok: true, cliente: cl.criarCliente(await readJsonBody(req, 32 * 1024)) }); return; }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})$/)) && req.method === 'GET') {
+          const c = cl.obterCliente(m[1]);
+          if (!c) { sendJson(res, 404, { erro: 'Cliente não encontrado.' }); return; }
+          sendJson(res, 200, { ok: true, cliente: c }); return;
+        }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})\/projetos$/)) && req.method === 'POST') {
+          sendJson(res, 201, { ok: true, projeto: cl.criarProjeto(m[1], (await readJsonBody(req, 8 * 1024)).titulo) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/status$/)) && req.method === 'POST') {
+          sendJson(res, 200, { ok: true, projeto: cl.mudarStatus(m[1], (await readJsonBody(req, 4 * 1024)).status) }); return;
+        }
+        sendJson(res, 404, { erro: 'Rota não encontrada.' });
+      } catch (e) {
+        sendJson(res, e?.status || 400, { erro: String(e?.message || e).slice(0, 300) });
       }
       return;
     }
