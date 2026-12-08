@@ -341,3 +341,14 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - WhatsApp (quadrado) agora tem o mesmo tratamento do feed e do story: foto nítida no alto, texto embaixo (`src/kit/render.mjs`).
 - Verificação: ver resultado da suíte abaixo; inspeção visual do WhatsApp local. Falta revisão humana com conteúdo real e tipografia/grade do modelo no render.
 - Hub do Assessor Studio ligado ao teste 4198 por ordem do dono (relato do servidor): token só leitura, ferramenta `listar_agentes` (40 agentes); `SVP_REGRA_*` mantêm as gerações direto na IA. Incorporado aqui (sem sobrescrever o servidor): `ia.mjs` só anuncia 'ceo' para imagem/áudio se `SVP_REGRA_IMAGEM/AUDIO` não existir ou citar ceo (teste novo); `public/time.mjs` não diz mais que o Studio atende no chat. CEO do Studio conversando/executando pelo SVP: NÃO ligado.
+
+## MCP do Assessor Studio ligado ao teste (2026-12-08)
+- Ordem do proprietário. Teste (4198) conectado em 127.0.0.1:8787/api/mcp/rpc com token só de leitura (id 5b7c2d68aacc, 90 dias) em /etc/svp-ia.env; 40 agentes listados; regras SVP_REGRA_* mantêm as gerações direto na IA.
+- Local, sem commit: foto em pé no kit (index.mjs); hub não anuncia áudio/imagem que não faz (ia.mjs); texto do cartão do CEO (public/time.mjs). 216/216 testes.
+- Pendente: CEO do Studio conversando/executando pelo SVP não foi ligado (risco: texto de cliente comandar o servidor).
+
+## Artes mais ricas e religamento do teste (2026-12-08)
+- Ordem do proprietário (itens 2, 4, 5, 6; domínio/LGPD/auditoria pausados por ele).
+- `src/kit/estilos.mjs`: disposições Foto cheia, Faixa, Editorial e Moldura em feed/story/WhatsApp; letra e caixa seguem o modelo de referência; seletor "Disposição das artes". Slides PPTX não mudaram.
+- Teste religa no boot: serviço `svp-teste` (usar `sudo systemctl restart svp-teste`).
+- Verificação: check ok, 221/221, amostras visuais 4 disposições x 3 formatos, com e sem foto e texto longo.

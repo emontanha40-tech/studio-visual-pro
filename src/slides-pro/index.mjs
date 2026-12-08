@@ -13,6 +13,7 @@ import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
+import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
@@ -73,6 +74,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
   const modelos = brutos.filter((a) => a.uso === 'referencia');
   let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit
+  let perfilRef = null; // engenharia visual do modelo: orienta a disposição e a letra das artes
   if (modelos.length) {
     const visao = deps.visao || criarClientesVisao({ env, medidor });
     const perfis = [];
@@ -84,6 +86,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
       b.perfilVisual = blocoReferencia(perfil);
       paletaRef = paletaRefDe(perfil);
+      perfilRef = perfil;
       // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
       const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
       if (paletaRef && corCliente && corCliente !== '2f6fe4') delete paletaRef.destaque;
@@ -169,7 +172,11 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const base = {
         marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema, cores,
         data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp, textos: textosParaMotor(textos), logoOficial,
+        estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia: b.kit.estilo }),
       };
+      if (b.kit.pecas.some((id) => ['feed', 'story', 'whatsapp'].includes(id))) {
+        rastro.avisos.push(`Artes na disposição "${NOMES_LAYOUT[base.estiloArte.layout]}" (${base.estiloArte.origem}). Para outra, escolha em "Disposição das artes".`);
+      }
       // Peças em movimento: cada uma isolada (falha vira aviso, o resto do kit sai).
       const movimento = [];
       const mov = deps.motion || { renderTelaoAnimado, renderTemporizador, renderTeaser };

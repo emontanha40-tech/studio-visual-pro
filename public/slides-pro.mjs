@@ -225,7 +225,7 @@ async function gerar(novaVersao = false) {
   const pecas = kitMarcadas();
   if (pecas.length) {
     corpo.kit = { pecas, responsavel: $('sp-k-resp').value, prazo: $('sp-k-prazo').value, data: $('sp-k-data').value, local: $('sp-k-local').value,
-      whatsapp: $('sp-k-whats').value, grafica: $('sp-k-grafica').value, refinamentos: $('sp-k-ref').value };
+      whatsapp: $('sp-k-whats').value, grafica: $('sp-k-grafica').value, refinamentos: $('sp-k-ref').value, estilo: $('sp-k-estilo').value };
   }
   if (novaVersao && ultimaSemente != null) corpo.semente = (ultimaSemente + 7919) % 1e9;
   $('sp-gerar').disabled = true; $('sp-outra').disabled = true;

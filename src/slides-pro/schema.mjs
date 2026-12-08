@@ -73,6 +73,7 @@ export const KitBriefingSchema = z.object({
   prazo: livre(60),
   grafica: livre(400), // especificações da gráfica / gabarito
   refinamentos: livre(400), // refinamentos da direção escolhida
+  estilo: z.enum(['auto', 'classico', 'faixa', 'editorial', 'moldura']).catch('auto').default('auto'), // disposição das artes
   data: livre(80), // data e local do evento: só entram nas peças se o cliente informar
   local: livre(120),
   whatsapp: livre(20),

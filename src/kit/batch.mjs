@@ -1,3 +1,4 @@
+import { FONTES } from './estilos.mjs';
 import { createHash } from 'node:crypto';
 import { resolvePieces } from './catalog.mjs';
 import { buildIdentity } from './identity.mjs';
@@ -23,6 +24,7 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
   const pieces = resolvePieces(input);
   const identity = buildIdentity(input.identidade ?? input);
   if (input.logoOficial?.uri) identity.logo_oficial = input.logoOficial; // logo enviada pelo cliente, nunca gerada
+  if (input.estiloArte && FONTES[input.estiloArte.fonte]) identity.estilo_arte = input.estiloArte; // disposição e letra das artes
   // Textos por peça (Slides PRO → Kit): cada peça pode ter título, subtítulo e chamada próprios.
   const idPara = (p) => {
     const t = input.textos?.[p.id];
