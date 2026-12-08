@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gerador de Slides PRO</title>
+<meta name="claude:search" content="Gerador de apresentações animadas. A pessoa escreve ou dita o tema e o conteúdo, escolhe um estilo, envia vídeos, prints, fotos e PDF, e recebe um PowerPoint animado e a mesma apresentação em web animada, com cenas cinematográficas, vídeos em câmera lenta, iPhone animado e notas do apresentador. Tela clara em formulário de uma coluna, com cor da marca escolhida. Também chamado de criador de slides, fábrica de PowerPoint ou gerador de deck.">
+<style>
+/* VOICE: calmo, prático, para pastores sem habilidade técnica: um passo de cada vez.
+   IDEA: uma bancada de fabricação: entra a ideia bruta, sai o PowerPoint pronto.
+   PICTURE: a prévia viva da capa (cor da marca, luz, título) que muda enquanto se digita.
+   COLOUR and TYPE: papel branco, tinta azul-marinho escura, destaque na cor da marca escolhida; Hanken Grotesk.
+   LAYOUT: cabeçalho de vidro fixo, prévia grande no topo, formulário em uma coluna, botão Gerar fixo no rodapé do formulário. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f9,#0d1620);--card:light-dark(#fff,#132230);--ink:light-dark(#0e1b26,#e9f0f4);--mute:light-dark(#526271,#9fb0bd);--line:light-dark(#dfe6ea,#24384a);--ac:#2f6fe4;--acInk:#fff;--ease:cubic-bezier(.16,1,.3,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+header.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px max(5vw,16px);background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border-bottom:1px solid var(--line)}
+header.top b{font-size:15px}header.top span{color:var(--mute);font-size:14px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--ac);box-shadow:0 0 14px var(--ac)}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px) 64px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;letter-spacing:-.5px}
+.lead{color:var(--mute);margin:0 0 24px;max-width:62ch;text-wrap:pretty}
+.stage{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#0b1520;box-shadow:0 18px 50px -20px rgba(10,30,50,.45);margin-bottom:28px}
+.stage .glow{position:absolute;width:62%;aspect-ratio:1;left:19%;top:-6%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 75%,#fff) 0,color-mix(in srgb,var(--ac) 40%,transparent) 35%,transparent 68%);animation:br 4s var(--ease) infinite alternate}
+.stage .txt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:6%;color:#fff}
+.stage small{font-size:clamp(11px,1.6vw,15px);opacity:.75;letter-spacing:.5px}
+.stage strong{font-size:clamp(28px,7vw,64px);line-height:1;margin:.15em 0;text-wrap:balance;animation:em 2.6s var(--ease) both}
+.stage em{font-style:normal;font-size:clamp(12px,1.9vw,18px);opacity:.82}
+.stage .mk{position:absolute;left:4%;bottom:5%;font-size:clamp(9px,1.2vw,12px);letter-spacing:4px;font-weight:700;opacity:.6;color:#fff}
+@keyframes br{to{transform:scale(1.12);opacity:.85}}@keyframes em{from{opacity:0;transform:scale(1.14);filter:blur(14px)}to{opacity:1;transform:none;filter:blur(0)}}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);margin-bottom:18px}
+h2{font-size:20px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.full{grid-column:1/-1}
+label.l{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:44px;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+textarea{resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,.drop:focus-within{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 30%,transparent)}
+input[type=color]{padding:4px;width:96px}
+.drop{display:block;border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;cursor:pointer;transition:border-color .2s var(--ease),background .2s}
+.drop.over{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,transparent)}
+.note{color:var(--mute);font-size:14px;margin:10px 0 0}
+ul.files{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+ul.files li{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+ul.files li span.n{flex:1;overflow-wrap:anywhere}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ac) 14%,transparent);white-space:nowrap}
+.tag.err{background:#fde3e3;color:#8a1717}
+.x{border:0;background:none;color:var(--mute);font-size:20px;min-width:44px;min-height:44px;cursor:pointer;border-radius:8px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{font:inherit;font-weight:700;font-size:16px;min-height:48px;padding:0 22px;border-radius:12px;border:1px solid transparent;cursor:pointer;transition:transform .25s var(--ease),box-shadow .25s var(--ease),opacity .2s}
+.btn.p{background:var(--ac);color:var(--acInk)}.btn.p:hover{transform:translateY(-2px);box-shadow:0 10px 26px -8px var(--ac)}.btn:active{transform:translateY(1px)}
+.btn.s{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn[disabled]{opacity:.5;cursor:wait;transform:none;box-shadow:none}
+.prog{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:14px}.prog i{display:block;height:100%;width:0;background:var(--ac);transition:width .6s var(--ease)}
+ol.steps{margin:14px 0 0;padding-left:20px;color:var(--mute);font-size:14px}ol.steps li.on{color:var(--ink);font-weight:600}ol.steps li.ok{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:12px 0 0}.chips li{font-size:13px;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.msg{margin:12px 0 0;font-size:15px}.msg.err{color:#c62828}
+[hidden]{display:none!important}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn.m{min-height:44px;font-size:15px;padding:0 16px}
+#ditar[aria-pressed=true]{background:#b42318;color:#fff;border-color:#b42318}
+.sub{color:var(--mute);font-size:13px;margin:6px 0 0}
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px}
+.preset{font:inherit;text-align:left;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.preset b{display:block;font-size:15px}.preset span{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+.preset[aria-checked=true]{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 25%,transparent)}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.btn{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><i class="dot"></i><b>Studio Visual Pro</b><span>Gerador de Slides PRO</span></header>
+<main class="wrap">
+  <h1>Da ideia à apresentação animada</h1>
+  <p class="lead">Escreva ou dite o tema e o conteúdo, escolha um estilo e envie o que ajuda a mostrar a ideia. A IA refina tudo com as regras do SVP e você recebe o PowerPoint animado e a mesma apresentação em versão web.</p>
+
+  <div class="stage" id="stage" aria-label="Prévia da capa"><div class="glow"></div><div class="txt"><small id="pvBoas">Sejam bem-vindos</small><strong id="pvTit">Seu tema aqui</strong><em id="pvSub">A capa nasce do seu conteúdo</em></div><div class="mk" id="pvMk">SUA MARCA</div></div>
+
+  <section>
+    <h2>1. Tema e conteúdo</h2>
+    <div class="grid">
+      <div class="full"><label class="l" for="tema">Tema da palestra ou projeto *</label><input id="tema" maxlength="300" placeholder="Ex.: Visão 2027 para a liderança da igreja"></div>
+      <div class="full">
+        <label class="l" for="conteudo">Conteúdo</label>
+        <textarea id="conteudo" rows="8" maxlength="20000" placeholder="Cole aqui tudo o que quer falar (roteiro, anotações, resposta do ChatGPT). Não precisa estar organizado."></textarea>
+        <div class="acoes">
+          <button class="btn s m" id="ditar" type="button" aria-pressed="false" hidden>🎙️ Ditar</button>
+          <label class="btn s m" for="files2" style="display:inline-flex;align-items:center">📎 Anexar arquivo ou foto</label>
+          <input id="files2" type="file" multiple hidden accept="video/*,image/*,application/pdf,text/plain,.md,.mov,.mp4,.m4v">
+          <span class="sub" id="ditStatus" role="status" aria-live="polite" style="margin:0"></span>
+        </div>
+        <p class="sub">Pode falar em vez de escrever. A IA organiza tudo em um briefing por blocos (público, objetivo, mensagem central, blocos e chamada final) antes de montar os slides.</p>
+      </div>
+      <div><label class="l" for="publico">Para quem é</label><input id="publico" maxlength="200" placeholder="Ex.: pastores e líderes"></div>
+      <div><label class="l" for="marca">Nome da marca, projeto ou igreja</label><input id="marca" maxlength="40" placeholder="Ex.: Igreja Viva"></div>
+      <div><label class="l" for="boas">Boas-vindas na capa (opcional)</label><input id="boas" maxlength="120" placeholder="Ex.: Ministério de Louvor à liderança"></div>
+      <div class="row" style="gap:14px;align-items:flex-end">
+        <div><label class="l" for="cor">Cor da marca</label><input id="cor" type="color" value="#2f6fe4"></div>
+        <div style="flex:1"><label class="l" for="dur">Minutos de fala</label><input id="dur" type="number" min="5" max="90" value="20" inputmode="numeric"></div>
+      </div>
+      <div class="full"><label class="l" for="logo">Logo institucional (igreja, associação ou projeto)</label><input id="logo" type="file" accept="image/*">
+        <p class="sub">A logo oficial de vocês, de preferência PNG com fundo transparente. Ela entra exatamente como foi enviada: a IA nunca cria nem altera logos.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Estilo</h2>
+    <p class="note" style="margin:0 0 14px">O estilo é um ponto de partida. As regras do SVP valem para todos e cada geração cria uma direção de arte nova: nada é copiado de outra palestra.</p>
+    <div class="presets" id="presets" role="radiogroup" aria-label="Estilo"></div>
+    <label class="l" for="direcao">Algum pedido de estilo? (opcional)</label><input id="direcao" maxlength="400" placeholder="Ex.: clima de culto à noite, luzes quentes, bem minimalista">
+  </section>
+
+  <section>
+    <h2>3. Arquivos que complementam a ideia</h2>
+    <label class="drop" id="drop" for="files"><strong>Arraste aqui</strong> ou toque para escolher<input id="files" type="file" multiple hidden accept="video/*,image/*,application/pdf,text/plain,.md,.mov,.mp4,.m4v"></label>
+    <ul class="files" id="lista" aria-live="polite"></ul>
+    <p class="note">Gravações de tela do celular, vídeos, prints e fotos ajudam a mostrar o que você vai falar. O motor escolhe onde cada um entra: dentro do iPhone animado, como fundo em câmera lenta, em painéis ou mosaicos. Vídeos entram sem áudio. PDF e texto viram conteúdo. Até 12 arquivos. Confira se não aparecem e-mails, telefones ou conversas pessoais.</p>
+  </section>
+
+  <section>
+    <h2>4. Gerar</h2>
+    <p class="note" id="modo" style="margin:0 0 14px">Conectando à IA…</p>
+    <div class="row"><button class="btn p" id="gerar" type="button">Gerar apresentação</button><button class="btn s" id="outra" type="button" hidden>Gerar outra versão</button></div>
+    <div id="andamento" hidden><div class="prog"><i id="barra"></i></div><ol class="steps" id="passos"><li>Lendo arquivos</li><li>IA refinando a ideia em blocos</li><li>IA dirigindo a arte e o roteiro</li><li>Preparando vídeos e imagens</li><li>Fabricando PowerPoint e web animada</li></ol></div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <div id="res" hidden>
+      <div class="row"><button class="btn p" id="web" type="button">▶ Web animada</button><button class="btn p" id="baixar" type="button">Baixar PowerPoint (.pptx)</button><button class="btn s" id="baixarWeb" type="button">Baixar web animada (.html)</button></div>
+      <ul class="chips" id="slides"></ul>
+      <p class="note">As duas versões saem das mesmas cenas. PowerPoint: abra e aperte F5 (animações e vídeos rodam no modo Apresentação; em versões antigas a transição Morph vira um esmaecimento). Web animada: avance com clique, setas ou espaço; F para tela cheia, N para as notas.</p>
+    </div>
+  </section>
+  <p class="note">Versão no navegador do motor do SVP. Os arquivos são preparados neste aparelho; só o texto vai para a IA. Ícones: Feather (MIT).</p>
+</main>
+<div id="palco"></div>
+<script src="pdf.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

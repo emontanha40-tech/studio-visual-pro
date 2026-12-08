@@ -162,3 +162,193 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Limite. Só o servidor isolado foi reiniciado. O serviço principal respondeu HTTP 200 via Tailscale e segue o fluxo de revisão e aplicação do worktree. O teste em Safari no iPhone continua sendo uma verificação humana.
 - Resultado final. `npm run homologar` aprovado em 84/84, com ZIP completo, teaser H.264, duplicação e fluxo em 1440 px e 390 px. Relatório local em `exports/bloco-3-auditoria/final/RELATORIO_HOMOLOGACAO.md`.
 - Próximo passo. Abrir `/kit` no Safari via Tailscale e conferir a apresentação com o histórico existente.
+
+## Fatia 13 — Gerador de Slides PRO (2026-12-08)
+- Objetivo: transformar o método usado na apresentação "Ayon · All in" em uma aba do SVP que gera PPTX animado a partir de tema, conteúdo e arquivos, com qualquer IA.
+- Mudanças: `docs/REGRAS-SLIDES-PRO.md`, `docs/SLIDES-PRO-MCP.md`, `src/slides-pro/*`, `public/slides-pro.{html,mjs}`, item 09 no `public/shell.mjs`, rotas `/api/slides-pro/*` em `server.mjs`, `scripts/mcp-slides-pro.mjs`, `assets/slides-pro/`, `tests/slidesPro.test.mjs`, `pptxgenjs` no `package.json`, `output/slides-pro/` no `.gitignore`.
+- Verificações: `npm run check` OK; 9/9 testes novos; suíte 129 ok + 7 falhas pré-existentes (Chromium ausente no container). PPTX validado e inspecionado visualmente (LibreOffice, sem animação).
+- Limitações: animações não testadas em PowerPoint real; sem desfoque automático de dados pessoais; versão web animada pendente; serviço não reiniciado; nada enviado ao GitHub.
+- Próximo passo: homologar o PPTX gerado no PowerPoint (Windows/Mac) e decidir a fatia seguinte (web animada ou fotos por IA).
+- Ajuste posterior: princípio "a casa, não os móveis" (regras §0, trava anticópia, composição sorteada). Branch `claude/gerador-slides-pro` enviada ao GitHub em 2026-12-08 (sem Pull Request, sem reinício do serviço).
+
+## Fatia 13b — Gerador de Slides PRO no navegador (2026-12-08)
+- Objetivo: dar link de teste (web e iPhone) sem depender de deploy no servidor.
+- Mudanças: `tools/slides-pro-artifact/` (página, entrada e build que empacota `src/slides-pro` para o navegador), `docs/SLIDES-PRO-ARTEFATO.md`, `.gitignore` (`output/slides-pro-artifact/`). Artefato publicado (privado) em https://claude.ai/artifact/5D9LxFVhZoLAdgJXsABwsb.
+- Verificações: build a partir do repositório; geração de ponta a ponta em Chromium automático (vídeo, print, foto, PDF, logo) com PPTX aprovado no validador.
+- Limitações: IA real, PowerPoint real e iPhone ainda não testados; vídeos só MP4/MOV H.264 no navegador.
+- Próximo passo: homologação humana pelo link.
+
+## Fatia 13c — Slides PRO v0.2: habilidades, presets, web animada e porta de IA (2026-12-08)
+- Objetivo: o motor deixa de clonar o layout da referência e passa a combinar habilidades (cenas cinematográficas, vídeo em câmera lenta, painéis, mosaicos, linha do tempo, transições novas) com presets; PowerPoint e web animada com a mesma interface; IA pelo hub MCP do Assessor Studio; formulário com áudio, preset e logo institucional.
+- Mudanças: novos `src/slides-pro/{layout,web,texto,presets,ia}.mjs`; `pptx.mjs` vira escritor das cenas; `timing.mjs` com transições (zoom, empurrar, cortina, dissolver, Morph), balanço e bordas suaves; `planner.mjs` com briefing em blocos e diretor de arte; `media.mjs` com áudio e variantes de mídia (fundo em câmera lenta); `index.mjs` gera `.pptx` + `.html`; `server.mjs` (status com presets/áudio/imagens, web animada com CSP isolada, `webUrl`); `public/slides-pro.*` (gravar/anexar áudio, presets, pedido de estilo, logo institucional, botão Web animada); `scripts/mcp-slides-pro.mjs` v0.2; artefato do navegador v2 (`tools/slides-pro-artifact/app.js`, ditado); docs `REGRAS-SLIDES-PRO.md`, `HABILIDADES-SLIDES-PRO.md`, `SLIDES-PRO-MCP.md`, `SLIDES-PRO-ARTEFATO.md`.
+- Verificações: `npm run check` OK; `tests/slidesPro.test.mjs` 18/18 (inclui encaixe de texto, presets, paridade PPTX×web, honestidade de números, cliente MCP, transcrição e imagens simulados); suíte geral 138 ok + 7 falhas antigas de Chromium em outras telas. Ponta a ponta pelo servidor (vídeo, print, foto, PDF, áudio, logo) com PPTX aprovado no validador e web animada sem erros no Chromium. Artefato republicado e testado em Chromium.
+- Limitações: contrato do hub MCP é proposta (repositório do Assessor Studio inacessível); sem IA real nem PowerPoint real nesta sessão; serviço não reiniciado.
+- Próximo passo: confirmar nomes/argumentos das ferramentas do hub, configurar `SVP_IA_MCP_URL`/`SVP_IA_MCP_TOKEN` no servidor e homologar PPTX (F5) e web animada no PowerPoint e no iPhone.
+
+## Fatia 13d — Modelo base 1, Kit multiformato e SVP com entrada única (2026-12-08)
+- Objetivo: (1) guardar como regra e código o processo que criou a apresentação de referência (ideia bruta → prompt base → roteiro → motor); (2) gerar, do mesmo briefing, o Kit de Comunicação (feed, story, WhatsApp, telão, convite, oração, decisão, backdrop, wind banner) com especificações, textos hierarquizados e composição; (3) tornar esse fluxo a entrada do SVP, limpo e com poucos cliques.
+- Mudanças: `docs/MODELO-BASE-1-SLIDES-PRO.md`; `planner.mjs` (`PROMPT_REFINO` no formato do modelo base 1, `validarPromptBase`, `promptBaseLocal`); `prompt-base.txt` entregue e mostrado na tela; novo `src/slides-pro/kit.mjs`; `schema.mjs` (`kit` no briefing); `index.mjs` gera `<nome>-kit.zip` via `src/kit/batch.mjs` (textos por peça, logo oficial, extras no ZIP); `print.mjs`/`render.mjs` usam a logo oficial; `server.mjs` com `kitUrl` e zip; `/` passa a ser o fluxo novo e o antigo vai para `/classico`; menu com "Criar apresentação e kit" + ferramentas do estúdio + fluxo clássico recolhido; tela em 3 passos com atalhos ("Redes sociais", "Evento completo"), Enter gera; `SVP_CHROMIUM_PATH` nos lançadores do Chromium. Docs: `KIT-SLIDES-PRO.md`, `REGRAS-SLIDES-PRO.md`, `SLIDES-PRO-MCP.md`.
+- Verificações: `npm run check` OK; suíte completa 156/156 com `SVP_CHROMIUM_PATH=/opt/pw-browsers/chromium` (inclui `tests/slidesProKit.test.mjs` 6/6). Ponta a ponta pelo servidor: 9 peças + apresentação em um ZIP (PNG/SVG/PDF, ESPECIFICACOES.md, identidade.html); pela tela, tema + atalho + Enter gerou apresentação e kit sem erros no console; desktop e 390 px sem estouro lateral.
+- Limitações: sem IA real nesta sessão (textos do kit pelo roteiro local); impressos em RGB (CMYK/ICC/gabarito com a gráfica); backdrop e wind com gabarito provisório; artefato do navegador ainda sem o kit (só no servidor); serviço não reiniciado.
+- Próximo passo: homologar no iPhone e com a gráfica; configurar IA no servidor; levar o kit ao artefato.
+
+## Fatia 13e — Kit visual PRO: peças em movimento, modelos crus e área de Suporte (2026-12-08)
+- Objetivo: kit completo a partir de uma identidade (incluindo teaser 60 s, temporizador 2 min e telão animado), modelos crus de cada peça com geração em um clique, e área de Suporte com agentes/CEO, time de IAs com regra de uso e chat do CEO.
+- Mudanças: `src/kit/motion.mjs` (cena animada em loop de 8 s; telão animado HTML + MP4; temporizador MP4 + HTML; fundo em meia resolução + frente nítida); `teaser.mjs` aceita textos, logo oficial e foto do cliente; `schema.mjs` com 12 peças (`PECAS_MOVIMENTO`); `kit.mjs` com diretrizes e especificações das peças em movimento; `index.mjs` gera cada vídeo isolado (falha vira aviso) e monta o ZIP mesmo sem peça estática; `src/time/time.mjs` (IAs, REGRAS por atividade, agentes do SVP, hub do Assessor Studio por MCP, chat do CEO com IA ou modo local); `planner.mjs` segue a regra; `server.mjs` com `/time`, `/api/time`, `/api/ceo/chat`; tela Criar com modelos crus (cartões-esqueleto na proporção real), atalhos "Redes sociais", "Culto / série", "Kit completo" e gaveta "Falar com o CEO"; página `/time`; menu em blocos (SVP com sub-blocos, Suporte, Ferramentas, Fluxo clássico). Docs: `docs/TIME-SVP.md`, `docs/KIT-SLIDES-PRO.md`.
+- Verificações: `npm run check` OK; suíte 165/165 (inclui `tests/timeSvp.test.mjs` 9/9, com render real pequeno de telão e temporizador). Ponta a ponta pela tela: tema + marca + "Kit completo" + data/local + Enter → 12 peças + apresentação em 136 s, ZIP de 27 MB (teaser 60,0 s; temporizador 2:01; telão 24 s; PDFs; ESPECIFICACOES.md), sem erros no console; chat do CEO (modo local) aplicou peças e data; desktop e 390 px sem estouro.
+- Limitações: Assessor Studio inacessível (o `meu-assessor` é o assessor pastoral, sem CEO/hub; não usado). Contrato `listar_agentes`/chat é proposta. Sem IA real nesta sessão. Vídeos exigem Chromium + FFmpeg no servidor. Impressos em RGB. Homologação humana pendente.
+- Próximo passo: configurar `SVP_IA_MCP_URL` e as ferramentas do hub; homologar vídeos no telão real e impressos com a gráfica.
+
+
+## Homologação prática — preparação (2026-12-08)
+- Feito: PR #4 aberto (sem merge); `scripts/homologacao.sh` sobe a branch ao lado da produção (cópia separada, porta 4180, só IP do Tailscale), testado no container com Tailscale simulado; diagnóstico completo e teste real (série de evangelismo, 12 peças em 2 min 16 s, sem IA) em `docs/HOMOLOGACAO-SVP.md`.
+- Defeitos encontrados (não corrigidos, aguardando avaliação): conteúdo fraco sem IA, headline = tema bruto, data repetida no convite, quebra de palavra sem hífen, rodapé cortado em feed/WhatsApp.
+- Próximo passo: rodar o script no servidor, homologar com IA ligada e decidir as correções.
+
+## Homologação — rodada 2: motor corrigido, QA visual, aprovação humana, IA com orçamento (2026-12-08)
+- Objetivo: corrigir os defeitos como regras permanentes; integrar o QA visual ao kit com ciclo de refinamento; aprovação humana por peça; IA real com controle de custo; mapear o Assessor Studio.
+- Mudanças:
+  - novos `src/kit/qa.mjs`, `src/slides-pro/producao.mjs`, `public/revisao.{html,mjs}`, `docs/ASSESSOR-STUDIO-INTEGRACAO.md` e `tests/producaoKit.test.mjs`;
+  - regras de texto em `texto.mjs`, aplicadas em `render.mjs`/`print.mjs`;
+  - `batch.mjs` com opção `qa` e `entries`;
+  - `ia.mjs` com medidor de tokens e clientes de visão;
+  - `kit.mjs` com título criativo e refino por peça;
+  - rotas de revisão em `server.mjs`; item 5 no menu;
+  - `homologacao.sh` isola os dados e copia só as chaves de IA.
+- Verificações: `npm run check` ok; 171/171 testes. Demo "Esperança Viva" refeita: 128 s, 12/12 peças sem bloqueio no QA. Revisão testada no Chromium, desktop e 390 px.
+- Limitações:
+  - sem IA real nesta sessão (sem chaves no container);
+  - aprovação sem login;
+  - um layout por formato;
+  - impressos em RGB;
+  - link de homologação depende do servidor (Tailscale).
+- Próximo passo: rodar `COM_IA=1 bash scripts/homologacao.sh` no servidor, gerar a série com IA e aprovar as peças em `/revisao`.
+
+## Transferência de conta (2026-12-08)
+- Objetivo: preservar o trabalho antes da troca de conta do Claude.
+- Feito: auditoria do repositório (árvore limpa, branch `claude/slides-pro-habilidades` sincronizada com o remoto, PR #4 aberto e sem merge); criado `docs/HANDOFF-SVP.md` com histórico, arquitetura, regras, integrações, testes, bloqueios e roteiro de retomada; corrigido o procedimento de homologação (o script roda dentro do `git worktree`, nunca na pasta da produção).
+- Achado: o GitHub mostra o repositório como público; avaliar voltar a privado.
+- Homologação real com IA: não realizada (sem acesso ao servidor e sem chave de IA na sessão).
+- Próximo passo: na conta nova, seguir a §9 de `docs/HANDOFF-SVP.md`.
+
+## Retomada na conta original: AWS, Remote Control e orçamento acumulado (2026-12-08)
+- Objetivo: retomar a homologação real do Esperança Viva sem depender de passos manuais no terminal.
+- Achados: o servidor é o Lightsail Linux `connect-projetos` (não o Mac); a produção em `/home/ubuntu/workspaces/Projetos/maquina-edicao-ia/studio-visual-pro` (porta 4173, `main`, 1 commit automático do Assessor Studio ainda não enviado ao GitHub); 4180 e 4181 pertencem ao Agiliza-AI; `ANTHROPIC_API_KEY` da produção devolve HTTP 401 (chave nova necessária); Assessor Studio roda em `127.0.0.1:8787`. Claude Code instalado no Lightsail com Remote Control ativo.
+- Mudanças: `src/slides-pro/ia.mjs` (razão acumulado com reserva prévia, liberação em 4xx, cobrança conservadora em falha ambígua), `scripts/svp-chave.sh`, `scripts/svp-hom.sh`, `scripts/gerar-esperanca-viva.mjs`, `scripts/homologacao.sh`, `server.mjs` (status com orçamento), `docs/HOMOLOGACAO-AWS-NUVEM.md`, testes em `tests/producaoKit.test.mjs`.
+- Verificações: ver o fechamento desta etapa abaixo.
+- Limitações: homologação real com IA ainda não executada (falta a chave nova); repositório público no GitHub; acervo comprado sem backup confirmado; imagem e áudio fora do medidor.
+- Próximo passo: o proprietário roda `bash scripts/svp-chave.sh` no Lightsail; depois `iniciar` e `gerar`.
+
+## Resultado da geração real e correções (2026-12-08)
+- Geração real Esperança Viva (Anthropic claude-sonnet-5-5, único provedor): concluída em ~20 min; custo US$ 0,9592 pelo razão (76.576 tokens de entrada / 80.603 de saída; confirmar no console Usage). QA por IA ≈ 70% do gasto.
+- Defeitos achados: (1) textos do kit caíram no texto LOCAL porque o schema rejeitava cronograma acima do limite; (2) QA por visão truncava o JSON em max_tokens 2000; (3) peças sem avaliação por IA apareciam "aprovada nota 10".
+- Correções: cronograma truncado em vez de rejeitado; visão com max_tokens 4000 (reserva do orçamento igual); QA sem IA vira `aprovada_geometria` sem nota e a tela de revisão diz "SEM avaliação por IA". 179/179 testes, `npm run check` ok.
+- Pendente: nova rodada direcionada (textos do kit + QA) só com ordem expressa do proprietário (saldo total ≈ US$ 1,04); atualizar o worktree do servidor; conferir saldo/uso no console da Anthropic; revogar a chave `SVP-Homologacao` ao fim.
+
+## Portal de briefing — fatia 1: clientes e projetos (2026-12-08)
+- Decisão do proprietário: SVP interno da Connect, sem acesso de cliente/terceirizada, sem login. Proposta em `docs/PORTAL-BRIEFING-CLIENTE.md`.
+- Feito: `src/clientes/store.mjs` (SQLite: clientes, projetos, status; token_hash reservado para a fatia 2), rotas internas `/api/clientes*` e `/api/projetos/:id/status`, tela `/clientes` (item "Clientes e projetos" no Suporte), `tests/clientes.test.mjs`. Também: limites de quantidade do kit passam a cortar em vez de rejeitar; /revisao deduz "avaliada por IA" em versões antigas pelos critérios.
+- Verificação: `npm run check` ok; suíte completa 183/183; fumaça no Chromium em 390 px sem estouro e sem erros (HTML do cadastro exibido como texto).
+- Limitações: sem link para o cliente, sem anexos, sem exposição pública (fatias 2 a 5); servidor não atualizado.
+
+## Portal de briefing — fatia 2: link do cliente e página de briefing (2026-12-08)
+- Feito: `portal.mjs` (serviço SEPARADO, porta `SVP_PORTAL_PORT` 4195, host `SVP_PORTAL_HOST` 127.0.0.1; serve só `/b/<token>` e `/api/b/<token>`; CSP restrita, limite de requisições por IP e de tentativas inválidas, gravações por token, 404 uniforme), `portal/b.{html,css,mjs}`, store com token de 256 bits guardado só como hash, validade (padrão 30 dias, máx. 90), revogação, novo link invalida o anterior, briefings versionados, cadastro atualizado pelo cliente com aceite LGPD obrigatório, edição travada quando o projeto entra em produção. Interno: `POST /api/projetos/:id/link` (link aparece uma vez; mensagem pronta e botão WhatsApp), revogar, ver briefing; escritas só de mesma origem.
+- Verificação: `npm run check` ok; suíte 186/186; fumaça em 390 px sem estouro/erros, HTML do cadastro exibido como texto.
+- Limitações: anexos (fatia 4) e "gerar a partir do briefing" (fatia 3) pendentes; o portal NÃO está exposto: falta endereço público/proxy (`SVP_PORTAL_URL`), backup testado, auditoria de segurança. Rotas internas /api/clientes sem login (decisão do proprietário: rede privada); qualquer aparelho no tailnet as lê.
+- Ajuste (revisão da sessão do servidor): porta padrão do portal 4195 (4185 ocupada); o link dá acesso ao briefing e ao cadastro do cliente (compartilhado entre os projetos dele), por isso o documento (CNPJ/CPF) nunca é devolvido pelo portal e não é apagado por envio em branco; limite de taxa usa o último salto do X-Forwarded-For só com `SVP_PORTAL_TRUST_PROXY=1`. 187/187 testes.
+
+## Portal de briefing — fatia 3: gerar a partir do briefing (2026-12-08)
+- Feito: `mapearParaGeracao`/`prefillDoProjeto` (store), `GET /api/projetos/:id/prefill`, botão "Gerar a partir do briefing" em `/clientes` que abre `/?projeto=<id>`; a tela Criar PREENCHE tema, conteúdo (textos, referências e observações do cliente), público, marca (nome do cliente, máx. 40), cor (se houver hex), tom/direção, data, local e WhatsApp, com aviso para revisar. Não gera nem cobra nada: a equipe revisa e clica em Gerar. Respostas do cliente são dados não confiáveis: só entram em campos visíveis.
+- Verificação: `npm run check` ok; suíte 188/188; fumaça no Chromium em 390 px (campos preenchidos, aviso, sem estouro/erros).
+- Limitações: não muda o status do projeto nem liga a geração ao projeto (decisão: manual); anexos do cliente (fatia 4) e exposição pública (fatia 5) pendentes.
+
+## Portal de briefing — fatia 4: anexos do cliente (2026-12-08)
+- Decisão do proprietário: tipos PNG, JPEG, WebP e PDF validados por magic bytes; tamanho por arquivo folgado; 5 a 10 arquivos por briefing.
+- Feito: `detectarTipo` (magic bytes; extensão e Content-Type do cliente ignorados; SVG e executáveis recusados), até 40 MB por arquivo, 10 arquivos e 300 MB por projeto, arquivo em disco FORA de `public/` com nome aleatório (`data/anexos-clientes/<projeto>/`), nome exibido higienizado e com a extensão real, hash SHA-256 no banco, upload e remoção pelo cliente só enquanto o projeto é editável; portal `POST /api/b/<token>/anexos` (limite de 30 envios/min por link, 404 igual para link inválido); interno `GET /api/projetos/:id/anexos[/<id>]` com download sempre como anexo (`nosniff`, CSP sandbox); lista no "Ver briefing" de `/clientes`.
+- Verificação: `npm run check` ok; suíte 189/189; fumaça no Chromium em 390 px: logo aceita, falso PNG (executável) recusado, sem estouro, download com tipo correto.
+- Limitações: SEM antivírus (a validação por magic bytes não detecta PDF malicioso); a equipe deve baixar e conferir antes de usar e nunca abrir PDF do cliente dentro do SVP. Varredura (ClamAV) fica para a fatia 5. Anexos ainda não alimentam a geração (a equipe os baixa e anexa no formulário).
+- Ajustes da revisão da fatia 4: exclusão de projeto/cliente pela equipe (apaga linhas E arquivos do disco; botões com confirmação em `/clientes`), `pipeline` no download (erro de leitura não derruba o SVP), 413 entregue ao cliente antes de fechar a conexão, no máximo 3 uploads simultâneos em memória, `requestTimeout` de 15 min no portal. 190/190 testes.
+
+## Portal de briefing — varredura de anexos (2026-12-08)
+- Feito: `src/clientes/varredura.mjs` (ClamAV ou comando compatível; resultados limpo/infectado/nao_verificado), colunas de varredura em `anexos` (com migração), infectado apagado e bloqueado, modo `SVP_ANTIVIRUS_OBRIGATORIO=1`, aviso na lista da equipe. Doc em `docs/PORTAL-BRIEFING-CLIENTE.md`.
+- Verificação: `npm run check` ok; suíte 191/191 (motores simulados por scripts; ClamAV real NÃO instalado neste container).
+- Pendente: instalar ClamAV + freshclam no Lightsail (com autorização), conferir os agentes de segurança do MCP no levantamento do Assessor-Studio, fatia 5.
+
+## Portal de briefing — fatia 5: preparo da exposição pública (2026-12-08)
+- Feito (só código e documentação; NADA exposto): `src/clientes/backup.mjs` + `scripts/svp-backup.mjs` (backup consistente do banco e dos anexos, manifesto com SHA-256, restauração em pasta temporária com integrity_check, contagens e conferência de cada anexo; detecta corrupção), `/saude` e HSTS (quando `SVP_PORTAL_URL` é https) no portal, `docs/PORTAL-EXPOSICAO.md` (variáveis, Cloudflare Tunnel ou Caddy, systemd, smoke test, reversão), `docs/AUDITORIA-PORTAL.md` (escopo para a auditoria independente).
+- Verificação: `npm run check` ok; testes do cliente 12/12 (inclui backup+restauração e corrupção detectada).
+- Pendente (bloqueia abrir ao público): domínio; ClamAV instalado/atualizado e ligado; rotina de backup agendada em destino cifrado e primeiro teste no servidor; auditoria independente; política de retenção/LGPD; autorização do proprietário para o túnel/proxy.
+
+## Missão de automatização da publicação do portal (2026-12-08)
+- Feito no código (nada executado no servidor): banco próprio de clientes (`SVP_CLIENTES_DB`), portal isolado que roda só com `portal.mjs`, `portal/` e `src/clientes/`; backup cifrado (AES-256-GCM) com prova de restauração a partir do arquivo cifrado e retenção; expurgo por retenção (simulação por padrão); fila de varredura de antivírus (uma por vez, 120 s); versão do termo aceito registrada; `/privacidade` e link no aceite; instalador `scripts/svp-portal-instalar.sh` + serviço, monitor de saúde e timers em `deploy/`; autoauditoria `scripts/auditoria-portal.mjs` (30/30); minutas LGPD em `docs/lgpd/`.
+- Defeito encontrado pela autoauditoria e corrigido: JSON grande derrubava a conexão sem 413.
+- Verificação: `npm run check` ok; suíte 195/195.
+- Bloqueios reais: sem acesso à Cloudflare nesta sessão (nenhum conector/credencial) e domínio não identificado em lugar nenhum do projeto; ClamAV NÃO instalado (a sessão do servidor aguarda confirmação do proprietário lá); nada do instalador foi executado; revisão jurídica e auditoria independente pendentes.
+
+## Missão de automação integral: orquestração, diagnóstico e chave de backup (2026-12-08)
+- Feito no código: quadro de operações `ops/quadro.json` + `ops/PROTOCOLO.md` (repositório como quadro compartilhado, evidências em `ops/evidencias/`, retomada idempotente, antes/depois das portas) + painel `scripts/ops-painel.mjs` (publicado como artefato privado); `scripts/svp-backup-chave.mjs` (gera a chave sem exibir, cópia de recuperação cifrada com senha digitada pelo dono); `scripts/svp-portal-diagnostico.sh` + timer semanal (serviço, 4195 só em loopback, permissões, backup < 36 h, assinaturas do ClamAV, disco); instalador gera a chave se faltar e instala o diagnóstico. Correção da revisão do servidor: `MemoryMax=2500M` (o clamscan roda no mesmo cgroup).
+- Verificação: `npm run check` ok; suíte 197/197; instalador em DRY_RUN (19 ações, nenhuma fora do escopo).
+- Não executado no servidor: ClamAV, serviço do portal, cloudflared (não instalado), chave de backup, túnel. A sessão do servidor aguarda confirmação digitada do proprietário na conversa dela.
+
+## Missão 3 — Painel operacional dinâmico, fila persistente e central de aprovações (2026-12-08)
+- Feito no código: `packages/ops-core/` (módulo reutilizável sem dependências: fila persistente com dependências, lease, retomada e evidência; central de aprovações; autenticação do painel com link de configuração de senha de uso único; verificações reais de serviços/recursos/backups; painel web dinâmico), `scripts/ops.mjs` (CLI; `executar` registra comando, saída e código de saída como evidência), `scripts/ops-painel-servidor.mjs`, `ops/{config,custos,quadro}.json`, `deploy/svp-ops-painel.service`, instalador com painel (`/var/lib/svp-ops`, `/etc/svp-ops.env`), `ops/PROTOCOLO.md` (evidência fica no servidor, não no repositório público), `.gitignore`, correção do `MemoryMax` (comentário em linha própria).
+- Verificação: `npm run check` ok; suíte 205/205 (197 anteriores + 8 novos em `tests/ops.test.mjs`); instalador em DRY_RUN sem ações fora do escopo.
+- NÃO executado: nada rodou no servidor nem na Cloudflare (ClamAV, EICAR, serviço do portal, painel, chave de backup, túnel, levantamento do Assessor-Studio). A sessão do servidor aguarda confirmação digitada do dono.
+- Decisões só humanas: domínio e conta Cloudflare (CF-1/CF-3), senha de recuperação do backup pelo painel (BKP-2), destino externo e custo do backup (BKP-3), revisão jurídica LGPD (LGPD-1), auditoria independente (SEG-5), tornar o repositório privado (SEG-6), aprovação final para publicar (FIN-0).
+- Endurecimento do painel (revisão da sessão do servidor): usuário próprio `svp-ops` (o portal não lê tarefas nem o hash da senha); chave de backup em grupo `svp-chave` (0640) para o painel gerar a cópia de recuperação, risco residual documentado (o job de backup roda como `svp-portal`); `GET /api/estado` sem login devolve só `restrito` e se há senha; Host validado (421) contra DNS rebinding, extras em `OPS_HOSTS`. 205/205 testes, `npm run check` ok.
+- SEG-6 (2026-12-08): o proprietário tornou o repositório privado nas configurações do GitHub (o proxy da sessão de nuvem bloqueia essa escrita). Conferido pela API: `private=true`. Cópias feitas enquanto era público não são desfeitas; o servidor que usa `git pull` precisa de credencial com acesso a repositório privado.
+
+## Execução no servidor — relato da sessão do servidor (2026-12-08, commit 83481f2)
+- Executado no Lightsail com confirmação digitada do proprietário (relato da outra sessão; evidências ficam no servidor, não conferidas por esta sessão): ClamAV 1.5.4 com EICAR detectado (~21 s, ~1 GB); portal em 127.0.0.1:4195 com antivírus obrigatório e upload real "limpo"; painel `svp-ops-painel` na 4197 (tailnet, `OPS_HOSTS` com MagicDNS); backup cifrado com restauração testada; autoauditoria 30/30; diagnóstico OK; recuperação após `kill -9`; `cloudflared` 2026.12.0 instalado SEM túnel; fila local 11/21 (SEG-6 concluída). Portas e serviços anteriores inalterados.
+- Defeitos achados e corrigidos no código: (1) o painel (`svp-ops`) não lia o cofre de backup nem os relatórios → relatórios do diagnóstico agora em `/var/lib/svp-ops/relatorios` e cofre com grupo `svp-ops` 0750 (só lista arquivos já cifrados); (2) `ops.mjs concluir` agora aceita `--humano`.
+- Domínios no servidor: nenhum usa DNS da Cloudflare; CF-1 depende do dono.
+- Pendente de aplicar no servidor: reexecutar o instalador (idempotente) para o painel passar a mostrar backup e diagnóstico.
+- Correção da tela do painel (relato da sessão do servidor, 2026-12-08): após o login a tela voltava a pedir senha porque `atualizar()` chamava `/api/estado` sem o token e, desde 899a6e6, o estado sem login é restrito (defeito introduzido por mim; os testes não cobriam a tela). Corrigido em `web/painel.mjs`, com mensagem de recuperação mostrada após o refresh e CSS contra estouro em 390 px (proposta do servidor). O novo teste de navegador (definir senha, entrar, ver tarefas, gerar e baixar a cópia, 390 px, sem erros no console) achou outros defeitos: estilos inline bloqueados pela CSP (agora classes e CSSOM) e 404 de favicon. 206/206 testes, `npm run check` ok.
+
+## Modo teste interno (2026-12-08, relato da sessão do servidor)
+- Decisão do proprietário: começar a testar o fluxo interno sem a burocracia (domínio, Cloudflare, LGPD, jurídico e auditoria continuam pendentes, mas não bloqueiam o teste; nada é aberto à internet).
+- Ativo no servidor (relato): instância isolada SVP na 4198 e portal na 4199, só no tailnet, banco e anexos próprios em `data/teste-interno`, sem IA, sem tocar 4173/4195. Equipe: `http://100.82.176.70:4198/clientes`; cliente: `http://100.82.176.70:4199/b/<código>`. Testado de ponta a ponta: cliente+projeto+link, 2 anexos com ClamAV, envio em 390 px, equipe vê e baixa, prefill e geração local (pptx+html).
+- Ajustes feitos aqui: o prefill não repete Tema/Público/Data/Local no conteúdo (o roteirizador criava o slide "Tema: …"; teste novo); texto do topo de `/clientes` atualizado; `/favicon.ico` responde 204 no SVP e no portal. 206/206 testes, `npm run check` ok.
+- Pendente: o script de subida do teste está só no servidor (`data/teste-interno/teste.sh`), não versionado.
+- Teste interno, 2ª rodada (relato do servidor): o slide "Tema: …" sumiu, mas o roteirizador ainda criava slides com os rótulos "Textos que devem aparecer", "Referências do cliente" e "Observações do cliente". Corrigido em `mapearParaGeracao`: só os textos do cliente viram conteúdo (sem rótulo); referências e observações vão para a direção de arte (limite do schema: 400). `scripts/teste-interno.sh` versionado (iniciar|parar|status; ambiente limpo sem IA paga; recusa `.env` com chave de IA). 206/206 testes, `npm run check` ok.
+- `scripts/teste-interno.sh` corrigido (achado da sessão do servidor): a linha do SVP terminava sem `node server.mjs` e não subia. Agora há a chamada, uma espera e a checagem real (processos vivos + portal em `/saude` + SVP em `/clientes`), com falha explícita. Testado aqui com `tailscale` simulado (iniciar, status, parar). Prefill sem slides com rótulo confirmado pelo servidor em 7feb015.
+
+## Foco no motor de artes (2026-12-08)
+- Decisão do proprietário: o portal/automação do cliente ficam em segundo plano (pedidos seguem pelo WhatsApp); prioridade é o motor gerar bem artes e kits, com IAs conectadas, MCP, regras de diferencial e refino automatizado. Auditoria em `docs/AUDITORIA-MOTOR.md`.
+- Teste interno (sem IA) no ar em http://100.82.176.70:4198/ (commit 2bd1bef). `scripts/teste-interno.sh` com `COM_IA=1` lê `/etc/svp-ia.env` (600, dono ubuntu), repassa só variáveis permitidas incluindo `SVP_PRECO_*`, preço padrão Anthropic 2/10, tetos US$ 1,00 total e por geração, aviso de provedor sem preço (achado do servidor, corrigido).
+- Levantamento do Assessor-Studio: MCP só operacional, sem ferramentas de IA; ligar `SVP_IA_MCP_URL` não traz IA hoje. IAs devem vir por chaves diretas (Claude/Gemini/GPT).
+
+## Modelos de referência — fatia 1 (2026-12-08)
+- Autorização do proprietário: homologação de IA só com Anthropic (US$ 0,50 por geração, US$ 1,00 acumulado, só 4198/4199, rollback 2243d3c, sem alterar produção) e suporte progressivo a modelos PNG/JPG/WebP, PDF e PPTX com interpretação da engenharia visual. A execução da IA no servidor aguarda a confirmação digitada do proprietário na sessão do servidor (gasto real).
+- Feito: `src/slides-pro/referencia.mjs` (perfil validado; leitura de PPTX sem IA; visão por IA; união medido+IA; bloco com trava anticópia; cache), `media.mjs` (papel `referencia`; PDF via pdftoppm; PPTX via LibreOffice opcional), rota `POST /api/slides-pro/referencia/<id>/analisar` (uma por vez, medida), integração no `index.mjs` e `planner.mjs`, tela Criar com envio e "Interpretar", `docs/MODELOS-REFERENCIA.md`, `tests/referencia.test.mjs` (6). 212/212 testes, `npm run check` ok; fumaça no Chromium em 390 px.
+- Limite: o perfil guia roteiro e direção de arte; o render ainda não aplica a grade/tipografia do modelo (próxima fatia). Leitura por IA nunca testada com IA real.
+- Modelos de referência, ajuste (servidor sem `soffice`/`pdftoppm`): PDF sem poppler vai inteiro à IA como documento (até 3 MB; Claude e Gemini leem PDF), com custo estimado maior e aviso; acima disso a mensagem orienta exportar PNG/JPG. PPTX no servidor: só leitura direta do arquivo (sem prévia). 213/213 testes.
+
+## Homologação da IA: primeiro teste real (2026-12-08, relato da sessão do servidor, commit 443b1ec)
+- Autorizado pelo proprietário e executado no servidor (4198; só Anthropic; US$ 0,50/geração; US$ 1,00 total; QA por IA desligado; rollback 2243d3c testado). O servidor instalou `poppler-utils` e `libreoffice-impress-nogui` a pedido direto do dono.
+- Geração real (tema + 1 foto + redes): 135 s, US$ 0,2182, ~38 mil tokens, 16 slides + 3 peças. Razão total US$ 0,3164. Modelo PNG: HTTP 200, US$ 0,0204. Modelo PPTX com visão: HTTP 200, US$ 0,0265.
+- Defeito achado e corrigido: a IA ultrapassava os limites do perfil e o zod rejeitava a leitura paga → `referencia.mjs` agora normaliza e corta (teste novo).
+- Passo seguinte feito aqui: a paleta do modelo (fundo escuro → tinta; destaque com contraste ≥ 3:1) chega aos slides e ao kit via `buildPalette(cor, ref)`; a cor da marca escolhida pelo cliente prevalece no destaque. Teste de ponta a ponta confere no XML do PPTX.
+- Pendente: grade/tipografia/composição do modelo no render; as 3 peças saem com o mesmo layout, com muito espaço vazio e a foto vira fundo escurecido (a corrigir).
+
+## Kit: tratamento da foto em feed e story (2026-12-08)
+- Defeito do teste real do servidor: foto virava fundo escurecido e o texto ficava solto. Correção em `src/kit/render.mjs`: feed e story com foto nítida no alto, degradê denso só atrás do texto (ancorado embaixo) e contorno suave no nome da marca (sem escurecer o topo, preferência do proprietário); WhatsApp e demais mantêm o véu uniforme.
+- Verificação: `npm run check` ok; 216/216 testes; inspeção visual local dos PNGs (feed e story). Falta homologação humana e aplicar tipografia/grade do modelo no render.
+
+## Teste real 2 do servidor e correções (2026-12-08, relato do servidor, commit d046ac8)
+- Servidor (relato, não conferido aqui): `d046ac8` testado (check ok, 216/216), 4173 intacta; geração real com tema + foto + redes + modelo PNG em cache: 127 s, US$ 0,2282, razão acumulado US$ 0,5446; paleta do modelo aplicada (fundo #112E48, destaque #F2B94A).
+- Bug grave achado pelo servidor: o kit só aceitava foto com largura > altura; foto em pé era descartada sem aviso. Corrigido em `src/slides-pro/index.mjs` (usa a horizontal, senão a primeira) com aviso quando há mais de uma foto; teste novo em `tests/slidesProKit.test.mjs`.
+- WhatsApp (quadrado) agora tem o mesmo tratamento do feed e do story: foto nítida no alto, texto embaixo (`src/kit/render.mjs`).
+- Verificação: ver resultado da suíte abaixo; inspeção visual do WhatsApp local. Falta revisão humana com conteúdo real e tipografia/grade do modelo no render.
+- Hub do Assessor Studio ligado ao teste 4198 por ordem do dono (relato do servidor): token só leitura, ferramenta `listar_agentes` (40 agentes); `SVP_REGRA_*` mantêm as gerações direto na IA. Incorporado aqui (sem sobrescrever o servidor): `ia.mjs` só anuncia 'ceo' para imagem/áudio se `SVP_REGRA_IMAGEM/AUDIO` não existir ou citar ceo (teste novo); `public/time.mjs` não diz mais que o Studio atende no chat. CEO do Studio conversando/executando pelo SVP: NÃO ligado.
+
+## MCP do Assessor Studio ligado ao teste (2026-12-08)
+- Ordem do proprietário. Teste (4198) conectado em 127.0.0.1:8787/api/mcp/rpc com token só de leitura (id 5b7c2d68aacc, 90 dias) em /etc/svp-ia.env; 40 agentes listados; regras SVP_REGRA_* mantêm as gerações direto na IA.
+- Local, sem commit: foto em pé no kit (index.mjs); hub não anuncia áudio/imagem que não faz (ia.mjs); texto do cartão do CEO (public/time.mjs). 216/216 testes.
+- Pendente: CEO do Studio conversando/executando pelo SVP não foi ligado (risco: texto de cliente comandar o servidor).
+
+## Artes mais ricas e religamento do teste (2026-12-08)
+- Ordem do proprietário (itens 2, 4, 5, 6; domínio/LGPD/auditoria pausados por ele).
+- `src/kit/estilos.mjs`: disposições Foto cheia, Faixa, Editorial e Moldura em feed/story/WhatsApp; letra e caixa seguem o modelo de referência; seletor "Disposição das artes". Slides PPTX não mudaram.
+- Teste religa no boot: serviço `svp-teste` (usar `sudo systemctl restart svp-teste`).
+- Verificação: check ok, 221/221, amostras visuais 4 disposições x 3 formatos, com e sem foto e texto longo.

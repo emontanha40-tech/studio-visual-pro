@@ -1,0 +1,5 @@
+[Unit]
+Description=Diagnóstico de segurança e saúde do portal (somente leitura)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/svp-portal-diagnostico

@@ -95,7 +95,7 @@ test('Story 9:16 (1080x1920) respeita zonas seguras de 250px no topo e 320px na 
 
   // Medição real no Chromium dos elementos críticos dentro das safe zones.
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {});
   try {
     const page = await browser.newPage({ viewport: VIEWPORTS.story_9x16 });
     await page.setContent(html, { waitUntil: 'load' });

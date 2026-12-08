@@ -11,3 +11,22 @@ exports/
 /acervo-local/infograficompanies/
 public/published/
 .git-svp-fatia6-backup/
+
+# Gerador de Slides PRO: anexos e apresentações de clientes (dados privados)
+output/slides-pro/
+output/slides-pro-artifact/
+output/homologacao/
+homologacao.log
+
+# Homologação: PID, logs e relatórios locais (nunca versionar)
+homologacao.pid
+homologacao.log
+homologacao-start.log
+chave-web.log
+output/homologacao-relatorio/
+
+# Operação (estado e evidências do servidor): descrevem portas/serviços; nunca no repositório (que hoje é público)
+ops/estado/
+ops/evidencias/
+ops/aprovacoes/
+ops/custos-ledger.jsonl

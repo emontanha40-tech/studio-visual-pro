@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Studio Visual Pro · Revisão e aprovação</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    [hidden]{display:none!important}
+    .rv-topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+    .rv-resp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rv-resp input{min-width:220px}
+    .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+    .rv-card{border:1px solid #e4e4e7;border-radius:16px;background:#fff;padding:14px;display:grid;gap:10px;align-content:start;transition:box-shadow .3s cubic-bezier(0.16,1,0.3,1)}
+    .rv-card:hover{box-shadow:0 10px 30px rgba(15,27,51,.08)}
+    .rv-card h3{margin:0;font-size:16px}
+    .rv-prev{background:#0b0b0f;border-radius:10px;display:flex;align-items:center;justify-content:center;min-height:200px;overflow:hidden}
+    .rv-prev img,.rv-prev video{max-width:100%;max-height:340px;display:block}
+    .rv-cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rv-cmp figure{margin:0}.rv-cmp figcaption{font-size:12px;color:#64748b;text-align:center}
+    .rv-sel{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;width:max-content}
+    .rv-sel.aprovada{background:#dcfce7;color:#14532d}.rv-sel.reprovada{background:#fee2e2;color:#7f1d1d}
+    .rv-sel.bloqueada_qa{background:#fff7ed;color:#7c2d12}.rv-sel.aguardando{background:#f1f5f9;color:#334155}
+    .rv-qa{font-size:13px;margin:0;padding-left:18px}.rv-qa li{margin:2px 0}
+    .rv-qa .BLOCKER{color:#991b1b}.rv-qa .WARNING{color:#9a3412}.rv-qa .SUGGESTION{color:#475569}
+    .rv-acoes{display:flex;flex-wrap:wrap;gap:6px}.rv-acoes button{font-size:13px;padding:8px 12px}
+    .rv-ref{display:grid;gap:6px;border-top:1px dashed #e4e4e7;padding-top:8px}.rv-ref label{font-size:12px;color:#475569;display:grid;gap:2px}
+    .rv-ref input,.rv-ref textarea{font:inherit;font-size:13px;padding:6px 8px;border:1px solid #d4d4d8;border-radius:8px}
+    .rv-hist{font-size:12px;color:#475569;margin:0;padding-left:16px}
+    .rv-entrega{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .rv-aviso{font-size:13px;padding:10px 14px;border-radius:10px;background:#fff7ed;color:#7c2d12}
+    .rv-ok{background:#ecfdf5;color:#065f46}
+    .rv-crit{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 10px;font-size:12px;color:#334155}
+    @media (prefers-reduced-motion:reduce){.rv-card{transition:none}}
+  </style>
+</head>
+<body>
+  <main class="kit">
+    <header>
+      <div>
+        <p class="eyebrow">SVP · REVISÃO E APROVAÇÃO</p>
+        <h1 id="rv-titulo">Revisão do kit</h1>
+        <p class="lead">Cada peça passa pelo QA visual automático e depois pela sua aprovação. Aprove, reprove, peça um ajuste específico ou gere outra versão. A entrega comercial só libera com todas as peças aprovadas.</p>
+      </div>
+    </header>
+    <section class="card">
+      <div class="rv-topo">
+        <div class="rv-resp"><label for="rv-quem"><b>Responsável pela decisão</b></label><input id="rv-quem" autocomplete="name" placeholder="Seu nome"></div>
+        <div class="rv-entrega"><span id="rv-pend" class="muted" role="status"></span><a id="rv-baixar" class="btn btn-primary" hidden>Baixar kit aprovado</a></div>
+      </div>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">Sem login nesta versão: o nome informado fica registrado em cada decisão com a versão, a data e o código (hash) dos arquivos aprovados.</p>
+      <p id="rv-consumo" class="muted" style="font-size:12px;margin:4px 0 0"></p>
+    </section>
+    <p id="rv-msg" class="rv-aviso" hidden role="alert"></p>
+    <section class="rv-grid" id="rv-pecas"><p class="muted">Carregando…</p></section>
+  </main>
+  <script type="module" src="/shell.mjs"></script>
+  <script type="module" src="/revisao.mjs"></script>
+</body>
+</html>

@@ -108,7 +108,7 @@ async function main() {
   await listen(fixture);
   const fixtureUrl = `http://127.0.0.1:${fixture.address().port}/`;
 
-  const browser = await chromium.launch({ timeout: 20000 });
+  const browser = await chromium.launch({ timeout: 20000, ...(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {}) });
   const zipPath = path.join(OUT, 'kit.zip');
 
   const extractOnEstilo = async (page, type) => {

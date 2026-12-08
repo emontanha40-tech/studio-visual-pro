@@ -1,0 +1,7 @@
+{
+  "name": "@connect/ops-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fila persistente de tarefas entre agentes, central de aprovações, painel operacional e autenticação do operador. Sem dependências e sem nada específico de um produto: a configuração (serviços, caminhos) vem de ops/config.json de cada projeto."
+}

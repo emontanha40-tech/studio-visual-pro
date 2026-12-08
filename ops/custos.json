@@ -1,0 +1,19 @@
+{
+  "itens": [
+    {"item": "Cloudflare Tunnel", "tipo": "recorrente", "valor": "R$ 0 (plano gratuito; confirmar na conta)", "situacao": "estimado"},
+    {"item": "ClamAV (software)", "tipo": "inicial", "valor": "R$ 0", "situacao": "confirmado"},
+    {"item": "Portal, painel e backup local no Lightsail atual", "tipo": "recorrente", "valor": "R$ 0 adicional (RAM livre 5,2 GB; swap alto: monitorar)", "situacao": "estimado"},
+    {"item": "Domínio novo (se necessário)", "tipo": "recorrente", "valor": null, "situacao": "a definir (decisão do operador)"},
+    {"item": "Armazenamento externo de backup", "tipo": "recorrente", "valor": null, "situacao": "a definir (ver opções)"},
+    {"item": "Auditoria independente de segurança", "tipo": "inicial", "valor": null, "situacao": "sem orçamento"},
+    {"item": "Revisão jurídica (LGPD)", "tipo": "inicial", "valor": null, "situacao": "sem orçamento"},
+    {"item": "IA (homologação do SVP)", "tipo": "uso", "valor": "ver gasto real abaixo; teto US$ 2,00", "situacao": "medido"}
+  ],
+  "opcoesBackup": [
+    {"nome": "Snapshot do Lightsail (já na AWS)", "custo": "centavos de dólar por GB-mês (confirmar na AWS)", "obs": "mesmo provedor do servidor: não protege contra perda da conta; não é cópia fora da AWS"},
+    {"nome": "Amazon S3 (Standard-IA/Glacier)", "custo": "≈ US$ 0,0125/GB-mês em Standard-IA (estimativa; confirmar)", "obs": "cifrado no cliente (já é); exige credenciais AWS dedicadas com permissão só de gravação"},
+    {"nome": "Cloudflare R2", "custo": "≈ US$ 0,015/GB-mês, sem taxa de saída (estimativa; confirmar)", "obs": "mesma conta da Cloudflare do túnel; boa opção para poucos GB"},
+    {"nome": "Backblaze B2", "custo": "≈ US$ 6/TB-mês (estimativa; confirmar)", "obs": "barato e independente da AWS"},
+    {"nome": "Google Drive da Connect", "custo": "R$ 0 dentro da cota existente", "obs": "conta já existente; usar pasta própria e credencial restrita; arquivos já saem cifrados"}
+  ]
+}

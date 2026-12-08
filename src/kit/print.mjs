@@ -1,5 +1,6 @@
 import { crc32 } from 'node:zlib';
 import { escapeXML } from '../engine.mjs';
+import { semRepeticao, tirarRepetido } from '../slides-pro/texto.mjs';
 
 export function printGeometry(piece) {
   const { scale, dpi, bleedMm } = piece.print;
@@ -39,19 +40,24 @@ function layout(piece, identity, side, g) {
   const margin = Math.min(width, height) * 0.09;
   const unit = Math.min(width, height);
   const { colors: c, typography: t } = identity.kit;
-  const title = form ? piece.name : back ? identity.marca : identity.headlines.hero;
-  const detail = !form && (back || !piece.print.provisional) ? identity.headlines.subtitulo : '';
-  const event = piece.id === 'invitation' ? [identity.evento.data, identity.evento.local].filter(Boolean).join(' · ') : '';
+  const title0 = form ? piece.name : back ? identity.marca : identity.headlines.hero;
+  const detail0 = !form && (back || !piece.print.provisional) ? identity.headlines.subtitulo : '';
+  // O local não repete a marca que já aparece na peça ("Igreja X — Rua Y" → "Rua Y").
+  const event0 = piece.id === 'invitation' ? [identity.evento.data, tirarRepetido(identity.evento.local, [identity.marca])].filter(Boolean).join(' · ') : '';
+  // Regra permanente: a mesma informação (data, local, subtítulo) nunca aparece duas vezes na peça.
+  const [title, detail, event] = semRepeticao([title0, detail0, event0]);
   const fields = piece.id === 'decision' ? ['Nome', 'Contato', 'Minha decisão'] : ['Nome (opcional)', 'Pedido de oração', '', '', ''];
   const lines = form ? fields.map(label => `<div class="line">${escapeXML(label)}</div>`).join('') : '';
   const headingSize = Math.min(unit * (form ? .085 : .14), height * .17);
   const ink = form ? '#171717' : c.text;
-  const label = !back || form ? `<p class="brand">${escapeXML(identity.marca)}</p>` : '';
+  const logo = identity.logo_oficial;
+  const label = !back || form ? (logo ? `<img class="brand" src="${logo.uri}" alt="${escapeXML(identity.marca)}" style="height:${unit * .09}px;width:auto;align-self:flex-start">` : `<p class="brand">${escapeXML(identity.marca)}</p>`) : '';
   const body = `<style>
     * { box-sizing:border-box } html,body { margin:0; overflow:hidden }
     svg { display:block } .art { width:100%; height:100%; padding:${margin}px; display:flex;
     flex-direction:column; justify-content:${form ? 'flex-start' : 'center'}; gap:${unit * .035}px;
-    color:${ink}; font-family:${t.display}; overflow-wrap:anywhere; }
+    color:${ink}; font-family:${t.display}; overflow-wrap:normal; word-break:normal; hyphens:manual; }
+    h1,p { max-width:100% }
     p,h1 { margin:0 } h1 { font-size:${headingSize}px; line-height:1.08; font-weight:${t.weightDisplay} }
     .brand { font-weight:700 } p,.line { font-size:${unit * .04}px; line-height:1.25 }
     .line { border-bottom:0.22px solid #555; min-height:${unit * .105}px; padding-top:${unit * .025}px }
@@ -89,7 +95,7 @@ function cropMarks(g, gutter) {
 export async function renderPrintPieces(pieces, identity) {
   if (!pieces.length) return new Map();
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ timeout: 15000 });
+  const browser = await chromium.launch({ timeout: 15000, ...(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {}) });
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(15000);
@@ -97,20 +103,33 @@ export async function renderPrintPieces(pieces, identity) {
     const output = new Map();
     for (const piece of pieces) {
       const g = printGeometry(piece);
+      const ident = typeof identity === 'function' ? identity(piece) : identity;
       const sides = [];
       for (const side of piece.print.sides) {
-        const { body, art } = layout(piece, identity, side, g);
+        const { body, art } = layout(piece, ident, side, g);
         const document = (svg) => `<!doctype html><meta charset="utf-8">${body}${svg}`;
         await page.setViewportSize({ width: g.pixelWidth, height: g.pixelHeight });
         await page.setContent(document(`<svg width="${g.pixelWidth}" height="${g.pixelHeight}"
           viewBox="0 0 ${g.artWidth} ${g.artHeight}" preserveAspectRatio="none">${art}</svg>`));
-        await page.evaluate(() => {
+        // Regra permanente: reduz o corpo até caber na altura E até nenhuma palavra estourar a largura (sem partir palavra).
+        const metricas = await page.evaluate(() => {
           const box = document.querySelector('.art');
-          for (let attempt = 0; box.scrollHeight > box.clientHeight + 1 && attempt < 20; attempt++) {
+          const largo = () => [...box.children].some((el) => el.scrollWidth > box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) * 2 + 1);
+          const estoura = () => box.scrollHeight > box.clientHeight + 1 || largo();
+          let tentativas = 0;
+          for (; estoura() && tentativas < 24; tentativas++) {
             for (const element of box.children) {
-              element.style.fontSize = `${parseFloat(getComputedStyle(element).fontSize) * 0.9}px`;
+              element.style.fontSize = `${parseFloat(getComputedStyle(element).fontSize) * 0.92}px`;
             }
           }
+          const h1 = box.querySelector('h1');
+          const textos = [...box.querySelectorAll('h1,p')].map((el) => el.textContent.trim()).filter(Boolean);
+          return {
+            estouroVertical: box.scrollHeight > box.clientHeight + 1, estouroLateral: largo(), reducoes: tentativas,
+            corpoTitulo: h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0,
+            corpoMinimo: Math.min(...[...box.children].map((el) => parseFloat(getComputedStyle(el).fontSize))),
+            textos,
+          };
         });
         const artwork = await page.locator('svg').innerHTML();
         const png = withPngDensity(await page.screenshot({ type: 'png' }), piece.print.dpi);
@@ -122,7 +141,7 @@ export async function renderPrintPieces(pieces, identity) {
             <g transform="translate(${gutter} ${gutter})">${artwork}</g>${cropMarks(g, gutter)}
           </svg>`));
         const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
-        sides.push({ side, png, pdf, geometry: g });
+        sides.push({ side, png, pdf, geometry: g, metricas });
       }
       output.set(piece.id, sides);
     }

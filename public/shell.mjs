@@ -1,16 +1,36 @@
 // Shell único do SVP: mesma sidebar em /, /website, /showcase e /kit.
+// Menu em blocos: SVP (criar o kit visual, com os sub-blocos de trabalho) e SUPORTE (agentes, time de IAs e
+// chat do CEO). As ferramentas anteriores continuam disponíveis e trabalham por trás, agrupadas como secundárias.
 const ITENS = [
-  ['01', 'Briefing', '/#brief', 'brief'],
-  ['02', 'Direção criativa', '/#directions', 'directions'],
-  ['03', 'Aprovações', '/#approval', 'approval'],
-  ['04', 'Produção', '/#delivery', 'delivery'],
-  ['05', 'Acervo', '/#acervo', 'acervo'],
-  ['06', 'Criador de Sites', '/website', 'website'],
-  ['07', 'Kit em Lote', '/kit', 'kit'],
-  ['08', 'Laboratório de Estilo', '/estilo', 'estilo'],
+  ['★', 'Criar kit visual PRO', '/', 'criar'],
+];
+const SUB_SVP = [
+  ['1', 'Sua ideia', '/#passo-ideia', 'passo-ideia'],
+  ['2', 'Peças (modelos crus)', '/#passo-pecas', 'passo-pecas'],
+  ['3', 'Identidade', '/#passo-identidade', 'passo-identidade'],
+  ['4', 'Gerar e baixar', '/#passo-gerar', 'passo-gerar'],
+  ['5', 'Revisão e aprovação', '/revisao', 'revisao'],
+];
+const SUPORTE = [
+  ['▣', 'Clientes e projetos', '/clientes', 'clientes'],
+  ['◎', 'Agentes e CEO', '/time#agentes', 'agentes'],
+  ['◇', 'Time de IAs', '/time#ias', 'ias'],
+  ['💬', 'Chat do CEO', '/time#chat', 'chat'],
+];
+const FERRAMENTAS = [
+  ['01', 'Criador de Sites', '/website', 'website'],
+  ['02', 'Kit em Lote', '/kit', 'kit'],
+  ['03', 'Laboratório de Estilo', '/estilo', 'estilo'],
+  ['04', 'Acervo', '/classico#acervo', 'acervo'],
+];
+const CLASSICO = [
+  ['A', 'Briefing', '/classico#brief', 'brief'],
+  ['B', 'Direção criativa', '/classico#directions', 'directions'],
+  ['C', 'Aprovações', '/classico#approval', 'approval'],
+  ['D', 'Produção', '/classico#delivery', 'delivery'],
 ];
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -21,16 +41,29 @@ function el(tag, attrs = {}, ...kids) {
 
 document.querySelectorAll('body > aside').forEach((a) => a.remove());
 const nav = el('nav', { 'aria-label': 'Menu principal', id: 'svp-nav' });
-const links = ITENS.map(([n, label, href, key]) => {
+const link = (dest) => ([n, label, href, key]) => {
   const a = el('a', { href }, el('b', {}, n), label);
-  nav.append(a);
+  dest.append(a);
   return { a, key };
-});
+};
+nav.append(el('p', { class: 'nav-grupo' }, 'SVP · KIT VISUAL'));
+const links = ITENS.map(link(nav));
+const sub = el('div', { class: 'nav-sub' });
+links.push(...SUB_SVP.map(link(sub)));
+nav.append(sub);
+nav.append(el('p', { class: 'nav-grupo' }, 'SUPORTE'));
+links.push(...SUPORTE.map(link(nav)));
+nav.append(el('p', { class: 'nav-grupo' }, 'FERRAMENTAS DO ESTÚDIO'));
+links.push(...FERRAMENTAS.map(link(nav)));
+const classico = el('details', { class: 'nav-classico' }, el('summary', {}, 'Fluxo clássico'));
+links.push(...CLASSICO.map(link(classico)));
+nav.append(classico);
+if (rota === 'home') classico.open = true;
 const brand = el('a', { class: 'brand', href: '/' }, 'SV', el('span', {}, 'P'), el('small', {}, 'STUDIO VISUAL PRO'));
 const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' }, '☰');
 const aside = el('aside', { class: 'svp-shell' }, brand, toggle,
   el('p', { class: 'aside-label' }, 'SEU ESTÚDIO, ORGANIZADO'), nav,
-  el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Motor de produção ativo'));
+  el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Uma ideia, todos os formatos'));
 document.body.prepend(aside);
 document.body.classList.add('has-shell');
 
@@ -51,6 +84,11 @@ if (rota === 'home') {
     if (v) ativar(v.target.id);
   }, { rootMargin: '-10% 0px -70% 0px' });
   ids.forEach((id) => { const s = document.getElementById(id); if (s) obs.observe(s); });
+} else if (rota === 'criar' || rota === 'time') {
+  const ids = rota === 'criar' ? ['criar', ...SUB_SVP.map((x) => x[3])] : SUPORTE.map((x) => x[3]);
+  const doHash = () => ativar(ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0]);
+  doHash();
+  addEventListener('hashchange', doHash);
 } else {
   ativar(rota);
 }

@@ -1,0 +1,215 @@
+{
+  "atualizadoEm": "2026-12-08",
+  "regra": "Fonte única do que foi feito e do que falta. Quem executa grava a evidência em ops/evidencias/<id>.md (sem segredos) e muda o estado aqui. O painel executivo é gerado por scripts/ops-painel.mjs.",
+  "tarefas": [
+    {
+      "id": "COD-1",
+      "etapa": "Código e testes",
+      "titulo": "Portal isolado, anexos, varredura em fila, backup cifrado, expurgo, instalador, monitor, autoauditoria",
+      "dono": "cloud",
+      "estado": "concluido",
+      "evidencia": "commit 4dbb6d4 e posteriores; npm run check ok; suíte 195/195; autoauditoria 30/30"
+    },
+    {
+      "id": "LGPD-0",
+      "etapa": "LGPD",
+      "titulo": "Minutas de privacidade, retenção/exclusão e consentimento + /privacidade + versão do aceite",
+      "dono": "cloud",
+      "estado": "concluido",
+      "evidencia": "docs/lgpd/*; MINUTA, sem validade jurídica"
+    },
+    {
+      "id": "INF-1",
+      "etapa": "Infraestrutura",
+      "titulo": "Atualizar o worktree no servidor, rodar check e testes",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": []
+    },
+    {
+      "id": "SEG-1",
+      "etapa": "Segurança",
+      "titulo": "Instalar ClamAV (sem daemon) e atualizar assinaturas",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "INF-1"
+      ]
+    },
+    {
+      "id": "SEG-2",
+      "etapa": "Segurança",
+      "titulo": "Teste EICAR (detecta) e arquivo limpo (passa); medir tempo e memória",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "SEG-1"
+      ]
+    },
+    {
+      "id": "INF-2",
+      "etapa": "Infraestrutura",
+      "titulo": "Instalador em DRY_RUN e depois real (serviço isolado 127.0.0.1:4195, monitor, timers)",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "INF-1"
+      ]
+    },
+    {
+      "id": "INF-3",
+      "etapa": "Infraestrutura",
+      "titulo": "Smoke local: /saude, /privacidade, auditoria 30/30; validar que 4173/4180/4181/4183/8787 seguem iguais",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "INF-2"
+      ]
+    },
+    {
+      "id": "SEG-3",
+      "etapa": "Segurança",
+      "titulo": "Levantar agentes de segurança do Assessor-Studio (leitura, por nome)",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": []
+    },
+    {
+      "id": "SEG-4",
+      "etapa": "Segurança",
+      "titulo": "Diagnóstico periódico (serviço, ClamAV, backup, permissões, portas)",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "INF-2"
+      ]
+    },
+    {
+      "id": "BKP-1",
+      "etapa": "Backup",
+      "titulo": "Gerar a chave de backup no servidor (arquivo 600, sem exibir)",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "INF-2"
+      ]
+    },
+    {
+      "id": "BKP-2",
+      "etapa": "Backup",
+      "titulo": "Exportar a chave de recuperação cifrada com senha digitada por você (guardar fora do servidor)",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [
+        "BKP-1"
+      ],
+      "tipo": "credencial",
+      "detalhe": "Use o painel: seção \"Senha de recuperação do backup\". A senha não é gravada."
+    },
+    {
+      "id": "BKP-3",
+      "etapa": "Backup",
+      "titulo": "Aprovar destino externo do backup e eventual custo",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [],
+      "tipo": "financeira",
+      "custo": "ver opções no painel (≈ centavos a poucos dólares/mês para poucos GB)"
+    },
+    {
+      "id": "CF-1",
+      "etapa": "Cloudflare",
+      "titulo": "Escolher o domínio/subdomínio do portal (já na Cloudflare)",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [],
+      "tipo": "dominio"
+    },
+    {
+      "id": "CF-2",
+      "etapa": "Cloudflare",
+      "titulo": "Instalar cloudflared e gerar o link de autenticação (cloudflared tunnel login)",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "CF-1"
+      ]
+    },
+    {
+      "id": "CF-3",
+      "etapa": "Cloudflare",
+      "titulo": "Autorizar o login do cloudflared na sua conta (só você)",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [
+        "CF-2"
+      ],
+      "tipo": "autenticacao",
+      "detalhe": "O link de autenticação é gerado pelo servidor depois da escolha do domínio e aparecerá aqui."
+    },
+    {
+      "id": "CF-4",
+      "etapa": "Cloudflare",
+      "titulo": "Criar o túnel e o DNS do subdomínio (não publicar antes da aprovação final)",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "CF-3",
+        "FIN-0"
+      ]
+    },
+    {
+      "id": "LGPD-1",
+      "etapa": "LGPD",
+      "titulo": "Preencher controlador/encarregado e revisão jurídica das minutas",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [],
+      "tipo": "juridica"
+    },
+    {
+      "id": "SEG-5",
+      "etapa": "Segurança",
+      "titulo": "Contratar auditoria independente de segurança",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [],
+      "tipo": "financeira"
+    },
+    {
+      "id": "FIN-0",
+      "etapa": "Aprovação",
+      "titulo": "Aprovação final de segurança e privacidade para publicar",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [
+        "SEG-5",
+        "LGPD-1",
+        "BKP-2",
+        "SEG-2",
+        "INF-3",
+        "SEG-6"
+      ],
+      "tipo": "seguranca"
+    },
+    {
+      "id": "SEG-6",
+      "etapa": "Segurança",
+      "titulo": "Tornar o repositório do GitHub privado (hoje público; descreve portas e a arquitetura)",
+      "dono": "humano",
+      "estado": "pendente",
+      "depende": [],
+      "tipo": "seguranca"
+    },
+    {
+      "id": "OPS-1",
+      "etapa": "Infraestrutura",
+      "titulo": "Subir o painel operacional (serviço) e definir a senha do operador",
+      "dono": "servidor",
+      "estado": "pendente",
+      "depende": [
+        "INF-1"
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { FONTES } from './estilos.mjs';
 import { createHash } from 'node:crypto';
 import { resolvePieces } from './catalog.mjs';
 import { buildIdentity } from './identity.mjs';
@@ -8,18 +9,53 @@ import { renderPrintPieces } from './print.mjs';
 import { renderSvgPngs, RETINA } from './raster.mjs';
 import { TEASER_FORMATS, renderTeaser } from './teaser.mjs';
 import { createZip } from './zip.mjs';
+import { sessaoGeometria, avaliarGeometria, avaliarImpresso, parecer, NAO_FEITO_SEM_IA } from './qa.mjs';
 
 const FOLDER = { web: 'site', social: 'social', projecao: 'projecao', impressos: 'impressos' };
 const sha = (d) => createHash('sha256').update(d).digest('hex');
 
 /** Etapa 2: gera o lote selecionado e empacota em ZIP organizado por pastas. */
-export async function buildKit(input = {}, { photoResolver = resolvePhoto, now = () => new Date(), rasterizer = renderSvgPngs, teaserRenderer = renderTeaser } = {}) {
+/**
+ * `qa` (opcional): liga o ciclo gerar → avaliar → corrigir → reavaliar nas peças (geometria real no Chromium).
+ * { tentativas = 3, sessao } — peças que seguem com BLOCKER saem marcadas "reprovada_qa" (nunca liberadas pelo QA).
+ * `input.ajustes[id].escala`: correção manual de tipografia pedida na revisão humana.
+ */
+export async function buildKit(input = {}, { photoResolver = resolvePhoto, now = () => new Date(), rasterizer = renderSvgPngs, teaserRenderer = renderTeaser, qa = null } = {}) {
   const pieces = resolvePieces(input);
   const identity = buildIdentity(input.identidade ?? input);
+  if (input.logoOficial?.uri) identity.logo_oficial = input.logoOficial; // logo enviada pelo cliente, nunca gerada
+  if (input.estiloArte && FONTES[input.estiloArte.fonte]) identity.estilo_arte = input.estiloArte; // disposição e letra das artes
+  // Textos por peça (Slides PRO → Kit): cada peça pode ter título, subtítulo e chamada próprios.
+  const idPara = (p) => {
+    const t = input.textos?.[p.id];
+    // Texto vazio vindo do kit é decisão da direção (ex.: telão sem subtítulo): não cai no texto genérico da identidade.
+    return t ? { ...identity, headlines: { ...identity.headlines, ...Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v === 'string')) } } : identity;
+  };
   const photo = await photoResolver({ nicho: identity.nicho });
-  const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), identity);
-  const svgs = new Map(pieces.filter((p) => p.format === 'svg').map((p) => [
-    p.id, renderPieceSVG(p, identity, p.id === 'slide-fundo' || p.id === 'screen' || p.transparent ? null : photo)]));
+  const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), idPara);
+  const qaPecas = {};
+  const svgs = new Map();
+  const sessao = qa && pieces.some((p) => p.format === 'svg') ? await (qa.sessao || sessaoGeometria)() : null;
+  try {
+    for (const p of pieces.filter((x) => x.format === 'svg')) {
+      const ident = idPara(p);
+      const foto = p.id === 'slide-fundo' || p.id === 'screen' || p.transparent ? null : photo;
+      const base = Number(input.ajustes?.[p.id]?.escala) || 1;
+      const tentativas = [];
+      let escala = 1, svg;
+      for (let t = 0; ; t++) {
+        svg = renderPieceSVG(p, ident, foto, { escala: base * escala });
+        if (!sessao) break;
+        const issues = avaliarGeometria(p, await sessao.medir(svg, p.width, p.height), ident);
+        tentativas.push({ tentativa: t + 1, escala: Math.round(base * escala * 100) / 100, bloqueios: issues.filter((i) => i.severidade === 'BLOCKER').length, avisos: issues.filter((i) => i.severidade === 'WARNING').length });
+        const corrigivel = issues.some((i) => i.severidade === 'BLOCKER' && i.acao === 'reduzir');
+        if (!corrigivel || t >= (qa.tentativas ?? 3)) { qaPecas[p.id] = parecer(issues, { checksNotPerformed: NAO_FEITO_SEM_IA, tentativas }); break; }
+        escala *= 0.88; // correção automática: tipografia 12% menor e nova avaliação
+      }
+      svgs.set(p.id, svg);
+    }
+  } finally { await sessao?.fechar(); }
+  if (qa) for (const p of pieces.filter((x) => x.format === 'print')) qaPecas[p.id] = parecer(avaliarImpresso(p, printed.get(p.id)), { checksNotPerformed: NAO_FEITO_SEM_IA, tentativas: [{ tentativa: 1, bloqueios: 0 }] });
   const pngs = await rasterizer(pieces.filter((p) => svgs.has(p.id))
     .map((p) => ({ id: p.id, width: p.width, height: p.height, svg: svgs.get(p.id), transparent: Boolean(p.transparent) })));
   const entries = [];
@@ -99,6 +135,7 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
     pastas: ['site', 'social', 'projecao', 'impressos', 'video', 'brand'],
     foto: photo ? { fonte: photo.source, credito: photo.credit } : { fonte: 'nenhuma (fundo gráfico)' },
     contraste: identity.contraste,
+    ...(qa ? { qa: qaPecas } : {}),
     avisos: identity.avisos,
     observacoes: [
       'Peças digitais em PNG Retina (2×, renderizado via Playwright) com SVG vetorial ao lado; homologação visual humana pendente.',
@@ -106,6 +143,7 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
       'Impressos em RGB: PNG com sangria e PDF com sangria e marcas de corte. Confirme gabarito, perfil ICC e prova visual com a gráfica.',
     ],
   };
+  for (const e of input.extras || []) entries.push(e); // ex.: apresentação, especificações e guia de identidade
   entries.push({ name: 'manifesto.json', data: JSON.stringify(manifest, null, 2) });
-  return { zip: createZip(entries), manifest, identity, publishedSite };
+  return { zip: createZip(entries), manifest, identity, publishedSite, entries };
 }

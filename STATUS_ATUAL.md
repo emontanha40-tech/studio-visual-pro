@@ -76,3 +76,45 @@
 - Confirmado no servidor real: `FAL_KEY` e `ANTHROPIC_API_KEY` já estão configuradas no `.env` carregado automaticamente por `server.mjs` (`process.loadEnvFile`), liberando os 5 motores fal.ai e o Diretor de Arte (Claude). `GEMINI_API_KEY` segue opcional para QA Visual multimodal.
 - Adicionados `GET /api/health`, `GET /api/providers/status` (somente booleanos, zero vazamento de segredos), indicador ao vivo em `/showcase` (`public/showcase.html` + `public/showcase.mjs`) e template `.env.example`.
 - Coberto por testes em `tests/server.test.mjs`.
+
+- 2026-11-30: regras de engenharia sênior do Assessor de Programação aplicadas (`docs/REGRAS_ENGENHEIRO*.md` + bloco `regras-engenheiro-senior-v1` em CLAUDE.md/GEMINI.md/AGENTS.md). Fonte única: repositório Assessor-Programacao.
+
+## Fatia 13 — Gerador de Slides PRO (aba 09) (2026-12-08)
+- Concluído: aba `/slides-pro` (tema, conteúdo, público, marca, boas-vindas, cor, duração, logo e anexos de qualquer formato) → refino por IA → roteiro JSON validado → PPTX com animações nativas (entradas por clique, Ken Burns, bloom, flutuação, setas com ponto correndo, Morph entre iPhones, vídeo em auto-play/loop na moldura) e notas do apresentador. Regras em `docs/REGRAS-SLIDES-PRO.md`; arquitetura, API e MCP em `docs/SLIDES-PRO-MCP.md`.
+- Motor: `src/slides-pro/` (schema, palette, media, planner, pptx, timing, index). Servidor MCP `scripts/mcp-slides-pro.mjs`. Assets em `assets/slides-pro/` (moldura iPhone, bloom, 55 ícones Feather MIT). Nova dependência: `pptxgenjs`.
+- IAs: Claude, Gemini e OpenAI (qualquer uma configurada no `.env`), com nova tentativa se o JSON vier inválido e fallback para roteirizador local.
+- Validação: `npm run check` OK; `tests/slidesPro.test.mjs` 9/9; suíte completa 129 aprovados e as mesmas 7 falhas de antes (Chromium indisponível no container de desenvolvimento). PPTX de teste com todos os tipos validado (esquema OOXML) e renderizado em duas paletas.
+- Falta: homologação humana no PowerPoint real (animações/Morph/vídeo), versão web animada do mesmo roteiro, fotos de capa por IA (fal.ai), desfoque automático de dados pessoais em vídeo, envio ao GitHub (aguarda autorização) e reinício do serviço.
+- Ajuste "a casa, não os móveis" (2026-12-08): regras §0 em `docs/REGRAS-SLIDES-PRO.md` (método fixo; textos, ordem, tipos, composição, cores e fotos sempre novos); exemplos da apresentação de referência trocados por formatos neutros; `copiasDaReferencia` recusa roteiro de IA que copie frases/marcas da referência sem o cliente tê-las escrito (nova tentativa automática); composição sorteada por semente (capa centralizada/à esquerda, lista em linha/coluna, etapas cheias/contorno, cartões claros/contraste, posição da luz). Testes 11/11; suíte 131 ok + 7 falhas pré-existentes (Chromium).
+
+## Slides PRO v0.2 (2026-12-08)
+- Concluído: habilidades + presets (cinemático, palco, editorial, documentário, surpresa), cenas em movimento, vídeo em câmera lenta, texto medido (sem sobreposição), PowerPoint + web animada das mesmas cenas, áudio transcrito, porta de IA via hub MCP (Assessor Studio) com reserva Claude/Gemini/GPT. Detalhes em `docs/SLIDES-PRO-MCP.md` e `docs/HABILIDADES-SLIDES-PRO.md`.
+- Falta: confirmar o contrato do hub MCP e configurar `SVP_IA_MCP_URL`; homologar no PowerPoint (F5) e no iPhone; reiniciar o serviço após revisão.
+
+## Entrada única do SVP + Kit multiformato (2026-12-08)
+- Concluído: `/` agora é "Criar apresentação e kit" (tema → atalho de peças → Gerar). Um ZIP com PowerPoint, web animada, prompt base, peças digitais/impressas/ambientação, especificações (a/b/c), cronograma, checklist e guia de identidade. Fluxo antigo preservado em `/classico`. Detalhes: `docs/KIT-SLIDES-PRO.md`, `docs/MODELO-BASE-1-SLIDES-PRO.md`.
+- Falta: homologação humana (iPhone, PowerPoint, gráfica), IA configurada no servidor, kit no artefato do navegador, reinício do serviço após revisão.
+
+## Kit visual PRO + Suporte (2026-12-08)
+- Concluído: 12 peças (inclui telão animado, teaser 60 s e temporizador 2 min) com modelos crus e atalhos de um clique; área Suporte (`/time`) com agentes/CEO, time de IAs com regra por atividade e chat do CEO (também na tela Criar). Ver `docs/TIME-SVP.md` e `docs/KIT-SLIDES-PRO.md`.
+- Falta: conectar o hub do Assessor Studio (CEO e agentes), IA real no servidor, homologação humana e reinício do serviço.
+
+
+## Homologação rodada 2 (2026-12-08)
+- Feito:
+  - regras permanentes de texto: sem repetição, palavra inteira, sem corte, área segura;
+  - QA visual no kit: geometria sempre; IA de visão com `SVP_QA_IA=1` e teto;
+  - ciclo de correção automática;
+  - `/revisao` com aprovação por peça, versões, comparação e entrega só com tudo aprovado;
+  - medidor de tokens e custo;
+  - homologação isolada.
+- Pendente:
+  - rodar com IA no servidor (`COM_IA=1`);
+  - homologação humana das peças;
+  - login/isolamento antes de clientes externos.
+
+## Resumo consolidado até 2026-12-08 (detalhes em PROGRESSO.md)
+- Concluído: Slides PRO + Kit de 12 peças; revisão com aprovação por peça; IA multiprovedor (Claude/Gemini/GPT) com medidor e teto de gasto; portal de briefing (não exposto); painel operacional; modo teste interno (4198/4199, só tailnet); modelos de referência (PNG/JPG/WebP/PDF/PPTX) com perfil validado, paleta aplicada a slides e kit; feed e story com foto nítida no alto e texto embaixo.
+- Verificação atual: `npm run check` ok; 216/216 testes. Teste real de IA no servidor (relato da sessão do servidor, não conferido aqui): geração ~US$ 0,22; razão acumulado ~US$ 0,32 de US$ 1,00.
+- Falta: tipografia e grade do modelo no render; revisão humana do conteúdo real do WhatsApp em `/revisao`; homologação no iPhone, PowerPoint e gráfica; hub do Assessor Studio sem ferramentas de IA (só operacionais); backup separado do acervo; domínio/Cloudflare, LGPD, auditoria independente.
+- Regra: a cada fatia, atualizar `PROGRESSO.md`, este arquivo e `MAPA.md` se a estrutura mudar.

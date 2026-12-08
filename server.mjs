@@ -1,5 +1,6 @@
 import http from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,15 +15,26 @@ import { openKitHistoryStore, isBatchId, createBatchSlug, publishKitSite } from 
 import { fillQuickBrief } from './src/brand/quickBrief.mjs';
 import { generateKit } from './src/brand/kitService.mjs';
 import { openProjectStore, isKitId } from './src/brand/projectStore.mjs';
+import { abrirClientes } from './src/clientes/store.mjs';
 import { openStyleStore, isPresetId } from './src/style-lab/store.mjs';
 import { extractStyleFromUrl } from './src/style-lab/urlExtractor.mjs';
 import { extractStyleFromImage } from './src/style-lab/imageExtractor.mjs';
 import { extractStyleFromVideo } from './src/style-lab/videoExtractor.mjs';
 import { generateCampaignPiece, publishedFile, PUBLISHED_DIR } from './src/brand/campaignService.mjs';
 import { pathToFileURL } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { CampaignQueue } from './src/queues/campaignQueue.ts';
 import { createMediaProvider } from './src/services/ai-media/index.ts';
+import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
+import { statusTime, conversarCeo } from './src/time/time.mjs';
+import { salvarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
+import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
+import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
+import { analisarModelo } from './src/slides-pro/referencia.mjs';
+import { lerProducao, resumoProducao, decidir, refinar, entrega, caminhoVersao } from './src/slides-pro/producao.mjs';
+import { PRESETS as SLIDES_PRESETS } from './src/slides-pro/presets.mjs';
+import { PECAS_KIT as SLIDES_PECAS_KIT } from './src/slides-pro/schema.mjs';
+import { especificacao as especificacaoKit } from './src/slides-pro/kit.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -52,7 +64,8 @@ function normalizeAllowedHosts(hosts, serverPort) {
 }
 
 const routes = new Map([
-  ['/', ['public/index.html', 'text/html']],
+  ['/', ['public/slides-pro.html', 'text/html']],
+  ['/classico', ['public/index.html', 'text/html']],
   ['/website', ['public/website.html', 'text/html']],
   ['/showcase', ['public/showcase.html', 'text/html']],
   ['/estilo', ['public/estilo.html', 'text/html']],
@@ -66,6 +79,15 @@ const routes = new Map([
   ['/style.css', ['public/style.css', 'text/css']],
   ['/engine.mjs', ['src/engine.mjs', 'text/javascript']],
   ['/acervo.mjs', ['public/acervo.mjs', 'text/javascript']],
+  ['/slides-pro', ['public/slides-pro.html', 'text/html']],
+  ['/slides-pro.mjs', ['public/slides-pro.mjs', 'text/javascript']],
+  ['/time', ['public/time.html', 'text/html']],
+  ['/revisao', ['public/revisao.html', 'text/html']],
+  ['/clientes', ['public/clientes.html', 'text/html']],
+  ['/clientes.mjs', ['public/clientes.mjs', 'text/javascript']],
+  ['/revisao.mjs', ['public/revisao.mjs', 'text/javascript']],
+  ['/time.mjs', ['public/time.mjs', 'text/javascript']],
+  ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
 ]);
 
 function sendJson(res, status, payload) {
@@ -156,10 +178,15 @@ export function getProvidersStatus(env = process.env) {
  */
 export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {}, env = process.env } = {}) {
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
+  let slidesProOcupado = false; // um lote por vez: vídeo + IA pesam no servidor
+  let analisandoModelo = false; // análise de modelo de referência: uma por vez (paga IA)
+  let ceoOcupado = 0; // no máximo 3 conversas com o CEO ao mesmo tempo
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
   let activeStyleStore = styleStore ?? null;
   let activeKitHistoryStore = kitHistoryStore ?? null;
+  let clientesStore = null;
+  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.SVP_CLIENTES_DB || undefined));
   const getStore = () => activeStore ?? (activeStore = openProjectStore());
   const getStyleStore = () => activeStyleStore ?? (activeStyleStore = openStyleStore());
   const getKitHistoryStore = () => activeKitHistoryStore ?? (activeKitHistoryStore = openKitHistoryStore());
@@ -217,6 +244,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
 
     const urlObj = new URL(req.url || '/', `http://${req.headers.host}`);
     const pathname = urlObj.pathname;
+    if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204, { 'cache-control': 'public, max-age=86400' }); res.end(); return; }
 
     if (req.method === 'GET' && pathname === '/api/health') {
       const providers = getProvidersStatus(env);
@@ -234,6 +262,8 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     }
 
     if (req.method === 'POST' && pathname === '/api/campaigns') {
+      // Com orçamento total ativo (homologação), esta fila chama IA FORA do medidor: bloqueada até ser medida.
+      if (Number(env.SVP_ORCAMENTO_TOTAL_USD) > 0) { sendJson(res, 403, { erro: 'Rota fora do controle de orçamento da homologação (SVP_ORCAMENTO_TOTAL_USD). Use /api/slides-pro/gerar.' }); return; }
       try {
         const brief = await readJsonBody(req);
         const queue = activeQueue ?? (activeQueue = getDefaultQueue());
@@ -546,6 +576,218 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
       res.end(data);
       return;
+    }
+
+    // ---------- Gerador de Slides PRO (docs/REGRAS-SLIDES-PRO.md) ----------
+    if (req.method === 'GET' && pathname === '/api/slides-pro/status') {
+      const p = provedoresDisponiveis(env);
+      sendJson(res, 200, {
+        ok: true, provedores: p, modo: Object.keys(p).length ? 'ia' : 'local',
+        imagens: { provedores: provedoresImagem(env), limite: limiteImagens(env) },
+        audio: { provedores: provedoresAudio(env) },
+        orcamento: (() => { const r = criarMedidor(env).resumo(); return { tetoGeracaoUSD: r.tetoUSD, totalUSD: r.totalUSD, acumuladoUSD: r.acumuladoUSD, tetoTokens: r.teto }; })(),
+        presets: Object.entries(SLIDES_PRESETS).map(([id, v]) => ({ id, nome: v.nome, desc: v.desc })),
+        kit: SLIDES_PECAS_KIT.map((id) => especificacaoKit(id)),
+      });
+      return;
+    }
+    // Interpreta um modelo de referência (engenharia visual). Usa IA com visão com teto de custo; no PPTX há leitura medida sem custo.
+    let mRef; if (req.method === 'POST' && (mRef = pathname.match(/^\/api\/slides-pro\/referencia\/([a-f0-9]{24})\/analisar$/))) {
+      if (analisandoModelo) { sendJson(res, 429, { erro: 'Já existe uma análise de modelo em andamento. Aguarde.' }); return; }
+      analisandoModelo = true;
+      try {
+        const medidor = criarMedidor(env);
+        const r = await analisarModelo(mRef[1], { visao: criarClientesVisao({ env, medidor }), forcar: urlObj.searchParams.get('refazer') === '1' });
+        sendJson(res, 200, { ...r, custo: (() => { const x = medidor.resumo(); return { tokensEntrada: x.tokensEntrada, tokensSaida: x.tokensSaida, usd: x.custoUSD, acumuladoUSD: x.acumuladoUSD }; })() });
+      } catch (e) {
+        sendJson(res, e?.constructor?.name === 'OrcamentoEsgotado' ? 402 : 400, { erro: String(e?.message || e).slice(0, 300) });
+      } finally { analisandoModelo = false; }
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/slides-pro/anexos') {
+      try {
+        const buf = await readRawBody(req, MAX_UPLOAD_BYTES);
+        const salvar = kitDeps.slidesProSalvar || salvarAnexo;
+        const meta = await salvar(buf, {
+          nome: urlObj.searchParams.get('nome') || 'anexo',
+          mime: String(req.headers['content-type'] || ''),
+          papel: ['logo', 'referencia'].includes(urlObj.searchParams.get('papel')) ? urlObj.searchParams.get('papel') : '',
+        });
+        sendJson(res, 200, { ok: true, anexo: meta });
+      } catch (e) {
+        sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    // Clientes e projetos (INTERNO da Connect; o cliente não acessa o SVP).
+    if (pathname === '/api/clientes' || pathname.startsWith('/api/clientes/') || pathname.startsWith('/api/projetos/')) {
+      try {
+        // Escritas só da própria página (mesma origem): bloqueia formulários de outros sites no navegador de quem está na rede.
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
+        const cl = getClientes();
+        let m;
+        if (pathname === '/api/clientes' && req.method === 'GET') { sendJson(res, 200, { ok: true, clientes: cl.listarClientes(urlObj.searchParams.get('q') || '') }); return; }
+        if (pathname === '/api/clientes' && req.method === 'POST') { sendJson(res, 201, { ok: true, cliente: cl.criarCliente(await readJsonBody(req, 32 * 1024)) }); return; }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})$/)) && req.method === 'GET') {
+          const c = cl.obterCliente(m[1]);
+          if (!c) { sendJson(res, 404, { erro: 'Cliente não encontrado.' }); return; }
+          sendJson(res, 200, { ok: true, cliente: c }); return;
+        }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})\/projetos$/)) && req.method === 'POST') {
+          sendJson(res, 201, { ok: true, projeto: cl.criarProjeto(m[1], (await readJsonBody(req, 8 * 1024)).titulo) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/status$/)) && req.method === 'POST') {
+          sendJson(res, 200, { ok: true, projeto: cl.mudarStatus(m[1], (await readJsonBody(req, 4 * 1024)).status) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'POST') {
+          const { dias } = await readJsonBody(req, 1024);
+          const l = cl.gerarLink(m[1], { dias });
+          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4195}`).replace(/\/+$/, '');
+          // O link aparece uma única vez: o banco guarda só o hash. Gerar outro invalida o anterior.
+          sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link\/revogar$/)) && req.method === 'POST') { cl.revogarLink(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/anexos$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, anexos: cl.listarAnexos(m[1]) }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/anexos\/(\d{1,9})$/)) && req.method === 'GET') {
+          const a = cl.lerAnexo(m[1], m[2]);
+          if (!a) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return; }
+          // Sempre como download, com tipo fixo pelo conteúdo validado: nunca renderizado dentro do SVP.
+          res.writeHead(200, { 'content-type': a.tipo, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.nome)}`, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'no-store' });
+          pipeline(createReadStream(a.caminho), res, () => {}); return; // erro de leitura só encerra esta resposta, não derruba o SVP
+        }
+        // Exclusão (LGPD: "posso pedir a exclusão"): apaga também os arquivos do disco. Irreversível; a tela pede confirmação.
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/excluir$/)) && req.method === 'POST') { cl.excluirProjeto(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})\/excluir$/)) && req.method === 'POST') { cl.excluirCliente(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/prefill$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, ...cl.prefillDoProjeto(m[1]) }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/briefings$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, briefings: cl.briefingsDoProjeto(m[1]) }); return; }
+        sendJson(res, 404, { erro: 'Rota não encontrada.' });
+      } catch (e) {
+        sendJson(res, e?.status || 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    // Área de Suporte: time de IAs (com a regra de uso), agentes do SVP, hub do Assessor Studio e chat do CEO.
+    if (req.method === 'GET' && pathname === '/api/time') {
+      sendJson(res, 200, { ok: true, ...(await statusTime({ env, fetchImpl: kitDeps.fetchImpl })) });
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/ceo/chat') {
+      if (ceoOcupado >= 3) { sendJson(res, 429, { erro: 'O CEO está respondendo outras mensagens. Tente em alguns segundos.' }); return; }
+      ceoOcupado++;
+      try {
+        const body = await readJsonBody(req, 64 * 1024);
+        const r = await conversarCeo({ mensagens: Array.isArray(body.mensagens) ? body.mensagens : [], briefing: body.briefing && typeof body.briefing === 'object' ? body.briefing : {} }, { env, fetchImpl: kitDeps.fetchImpl, clientes: kitDeps.ceoClientes });
+        sendJson(res, 200, { ok: true, ...r });
+      } catch (e) {
+        sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      } finally { ceoOcupado--; }
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/slides-pro/gerar') {
+      if (slidesProOcupado) { sendJson(res, 429, { erro: 'Já existe uma apresentação sendo gerada. Aguarde alguns segundos.' }); return; }
+      slidesProOcupado = true;
+      try {
+        const body = await readJsonBody(req, 256 * 1024);
+        const gerar = kitDeps.slidesProGerar || gerarApresentacao;
+        const r = await gerar(body, { env });
+        const { caminho, ...publico } = r; // caminhos internos nunca saem do servidor
+        const { caminhoWeb, ...semCaminhos } = publico;
+        sendJson(res, 200, { ok: true, ...semCaminhos, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}`, ...(r.arquivoWeb ? { webUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoWeb}` } : {}), ...(r.arquivoKit ? { kitUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoKit}` } : {}) });
+      } catch (e) {
+        const msg = e?.issues ? e.issues.map((i) => i.message).join(' ') : String(e?.message || e);
+        sendJson(res, 400, { erro: msg.slice(0, 400) });
+      } finally {
+        slidesProOcupado = false;
+      }
+      return;
+    }
+    // ---------- Revisão e aprovação humana por peça (src/slides-pro/producao.mjs) ----------
+    if (req.method === 'GET' && pathname === '/api/slides-pro/revisoes') {
+      const raiz = kitDeps.slidesDir || SLIDES_DIR;
+      const lista = [];
+      for (const nome of existsSync(raiz) ? await readdir(raiz) : []) {
+        if (!/^[a-f0-9]{24}$/.test(nome)) continue;
+        const st = await lerProducao(path.join(raiz, nome)).catch(() => null);
+        if (st) lista.push({ id: nome, marca: st.marca, nome: st.nome, criadoEm: st.criadoEm, pecas: Object.keys(st.pecas).length, pendentes: resumoProducao(st).pendencias.length });
+      }
+      lista.sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+      sendJson(res, 200, { ok: true, revisoes: lista.slice(0, 30) });
+      return;
+    }
+    {
+      const m = pathname.match(/^\/api\/slides-pro\/([a-f0-9]{24})\/(revisao|entrega|pecas\/([a-z-]{2,20})\/(decisao|refinar|v\/(\d{1,3})\/([A-Za-z0-9._-]{1,120})))$/);
+      if (m) {
+        const dirG = path.join(kitDeps.slidesDir || SLIDES_DIR, m[1]);
+        try {
+          if (req.method === 'GET' && m[2] === 'revisao') {
+            const st = await lerProducao(dirG);
+            if (!st) { sendJson(res, 404, { erro: 'Esta geração não tem revisão (gere o kit de novo).' }); return; }
+            sendJson(res, 200, { ok: true, id: m[1], ia: { texto: Object.keys(provedoresDisponiveis(env)).length > 0, visao: env.SVP_QA_IA === '1' && Object.keys(provedoresVisao(env)).length > 0 }, ...resumoProducao(st) });
+            return;
+          }
+          if (req.method === 'GET' && m[2] === 'entrega') {
+            const r = await entrega(dirG);
+            res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${r.nome.replace(/[^A-Za-z0-9.-]/g, '')}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            res.end(r.zip);
+            return;
+          }
+          if (req.method === 'GET' && m[5]) {
+            const file = caminhoVersao(dirG, m[3], m[5], m[6]);
+            if (!file || !existsSync(file)) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return; }
+            const ext = path.extname(file).toLowerCase();
+            const tipo = { '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8' }[ext] || 'application/octet-stream';
+            res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+              ...(ext === '.html' || ext === '.svg' ? { 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; sandbox allow-scripts" } : {}) });
+            res.end(await readFile(file));
+            return;
+          }
+          if (req.method === 'POST' && m[4] === 'decisao') {
+            const body = await readJsonBody(req, 16 * 1024);
+            sendJson(res, 200, { ok: true, id: m[1], ...(await decidir(dirG, m[3], body)) });
+            return;
+          }
+          if (req.method === 'POST' && m[4] === 'refinar') {
+            if (slidesProOcupado) { sendJson(res, 429, { erro: 'O servidor está gerando outro kit. Tente em alguns segundos.' }); return; }
+            slidesProOcupado = true;
+            try {
+              const body = await readJsonBody(req, 32 * 1024);
+              const disp = kitDeps.refinoClientes ? Object.fromEntries(Object.keys(kitDeps.refinoClientes).map((k) => [k, true])) : provedoresDisponiveis(env);
+              const medidor = criarMedidor(env);
+              const clientesKit = Object.keys(disp).length ? (kitDeps.refinoClientes || criarClientes({ env, fetchImpl: kitDeps.fetchImpl, medidor })) : null;
+              const r = await refinar(dirG, m[3], body, { env, fetchImpl: kitDeps.fetchImpl, medidor, clientesKit, dispKit: disp, motion: kitDeps.motion, kitBuilder: kitDeps.kitBuilder });
+              sendJson(res, 200, { ok: true, id: m[1], consumoRefino: medidor.resumo(), ...r });
+            } finally { slidesProOcupado = false; }
+            return;
+          }
+        } catch (e) {
+          sendJson(res, e.status || 400, { erro: String(e?.message || e).slice(0, 400) });
+          return;
+        }
+      }
+    }
+    {
+      const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.(pptx|html|zip))$/);
+      if (m) {
+        const file = caminhoLote(m[1], m[2]);
+        if (!file || !existsSync(file)) { sendJson(res, 404, { erro: 'Apresentação não encontrada.' }); return; }
+        const baixar = urlObj.searchParams.get('baixar') === '1';
+        res.writeHead(200, m[3] === 'html' ? {
+          // Web animada: arquivo autossuficiente, isolado (sandbox) e sem acesso à rede.
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Disposition': `${baixar ? 'attachment' : 'inline'}; filename="${m[2]}"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; sandbox allow-scripts",
+        } : {
+          'Content-Type': m[3] === 'zip' ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'Content-Disposition': `attachment; filename="${m[2]}"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(await readFile(file));
+        return;
+      }
     }
 
     if (req.method !== 'GET') {

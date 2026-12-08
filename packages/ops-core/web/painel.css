@@ -1,0 +1,14 @@
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Arial,sans-serif;background:#f1f5f9;color:#0f172a}main{max-width:1000px;margin:0 auto;padding:16px 14px 56px}
+h1{font-size:clamp(22px,5vw,30px);margin:.2em 0}h2{margin:26px 0 8px;font-size:18px}.sub{color:#475569;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;transition:box-shadow .3s cubic-bezier(0.16,1,0.3,1)}.card:hover{box-shadow:0 8px 24px rgba(15,27,51,.08)}
+.bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#1d4ed8}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:#e2e8f0}.ok{background:#dcfce7;color:#14532d}.bad{background:#fee2e2;color:#7f1d1d}.warn{background:#fff7ed;color:#7c2d12}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:top}th{background:#f8fafc}
+button,input,textarea{font:inherit}button{font-weight:700;padding:8px 14px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;cursor:pointer}button.sec{background:#475569}button:disabled{opacity:.5}
+input,textarea{padding:8px 10px;border:1px solid #94a3b8;border-radius:8px;width:100%}label{display:block;font-size:13px;margin:6px 0 2px;color:#334155}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.aviso{padding:10px 14px;border-radius:10px;background:#fff7ed;color:#7c2d12;font-size:14px;margin:8px 0}[hidden]{display:none!important}
+.tabela{overflow-x:auto}@media (prefers-reduced-motion:reduce){.card{transition:none}}
+
+#custos .card,details{overflow-x:auto}.grid{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}.grid>*,.card{min-width:0;overflow-wrap:anywhere}#custos .card{overflow-wrap:normal}
+.mt{margin:8px 0 0}.cardm{margin:8px 0}
