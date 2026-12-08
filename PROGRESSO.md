@@ -362,3 +362,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 ## Chave Google (2026-12-08)
 - Chave inserida pelo dono na página de uso único. Modelos padrão atualizados (2.5 não é oferecido a contas novas): texto/áudio `gemini-3.5-flash`, imagem `gemini-3.1-flash-image` via generateContent.
 - Real: transcrição OK; imagem HTTP 429 (cota gratuita de imagem = 0). `SLIDES_PRO_IMAGENS_MAX=0` até haver faturamento na Google.
+
+## Foto automática sem custo (2026-12-08)
+- Pedido do proprietário ("tudo automatizado"). Sem foto anexada, o kit busca uma no Pexels (`PEXELS_API_KEY`, gratuito), avisa o crédito e pede conferência. Sem a chave, nada muda. 222/222 testes; ainda sem teste com chave real.

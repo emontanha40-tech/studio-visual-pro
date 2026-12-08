@@ -14,6 +14,7 @@ import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
 import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
+import { buscarFotoBanco } from '../kit/photos.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
@@ -168,7 +169,17 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const capa = roteiro.slides.find((x) => x.tipo === 'capa') || {};
       const cores = { bg: hex(P.tinta), surface: hex(P.marinho), primary: hex(P.destaque), accent: hex(P.destaqueClaro), text: '#ffffff', muted: hex(P.textoClaro) };
       const logoOficial = logo && logoUri ? { uri: logoUri, w: logo.w, h: logo.h } : null;
-      const fotoCliente = foto ? { bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
+      let fotoCliente = foto ? { bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
+      let fotoPath = foto?.imagem || null;
+      if (!fotoCliente) { // sem foto do cliente: busca automática em banco gratuito (só com PEXELS_API_KEY)
+        const banco = await buscarFotoBanco(capa.imagemIa || b.tema, { env, fetchImpl: deps.fetchImpl, semente });
+        if (banco) {
+          fotoCliente = banco;
+          fotoPath = path.join(dir, 'foto-banco.jpg');
+          await writeFile(fotoPath, banco.bytes);
+          rastro.avisos.push(`Sem foto anexada: usei uma foto de banco gratuito (${banco.credit}). Confira se combina antes de publicar.`);
+        }
+      }
       const base = {
         marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema, cores,
         data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp, textos: textosParaMotor(textos), logoOficial,
@@ -229,7 +240,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
         const prod = await iniciarProducao({
           dir, nome, marca, semente, textos, extras: extras.filter((e) => !movimento.some((m) => m.name === e.name)), lote: { entries: r.entries, manifest: r.manifest },
           movimento: Object.entries(porId).map(([id, arquivos]) => ({ id, arquivos })),
-          base: { ...base, fotoCliente: undefined }, fotoPath: foto?.imagem || null,
+          base: { ...base, fotoCliente: undefined }, fotoPath,
           contexto: { promptBase, tema: b.tema, marca, textoCliente: [textoDoCliente(b, anexos), b.kit.data, b.kit.local, b.kit.whatsapp].join('\n').slice(0, 20000) },
         }, { env, fetchImpl: deps.fetchImpl, medidor, motion: deps.motion, kitBuilder: deps.kitBuilder, clientesKit: clientes, dispKit: disp, clientesVisao: deps.clientesVisao });
         zipKit = prod.zip;
