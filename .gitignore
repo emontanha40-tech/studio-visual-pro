@@ -17,3 +17,10 @@ output/slides-pro/
 output/slides-pro-artifact/
 output/homologacao/
 homologacao.log
+
+# Homologação: PID, logs e relatórios locais (nunca versionar)
+homologacao.pid
+homologacao.log
+homologacao-start.log
+chave-web.log
+output/homologacao-relatorio/
