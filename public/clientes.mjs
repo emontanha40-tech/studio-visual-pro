@@ -29,6 +29,7 @@ async function abrir(id) {
     el('h2', {}, c.nome),
     el('p', { class: 'muted' }, [c.responsavel, c.whatsapp, c.email, c.documento, c.cidade].filter(Boolean).join(' · ') || 'Sem dados de contato'),
     c.observacoes ? el('p', {}, c.observacoes) : null,
+    el('button', { class: 'btn', type: 'button', onclick: async () => { if (!confirm(`Excluir o cliente "${c.nome}" com TODOS os projetos, briefings e arquivos? Não tem volta.`)) return; try { await api(`/api/clientes/${c.id}/excluir`, {}); atual = null; $('cl-det').replaceChildren(el('p', { class: 'muted' }, 'Cliente excluído.')); await lista(); } catch (x) { aviso(x.message); } } }, 'Excluir cliente (pedido de exclusão de dados)'),
     el('h3', {}, 'Projetos'),
     ...(c.projetos.length ? c.projetos.map((p) => el('div', { class: 'cl-proj' }, el('b', {}, p.titulo),
       el('select', { 'aria-label': `Status de ${p.titulo}`, onchange: async (e) => { try { await api(`/api/projetos/${p.id}/status`, { status: e.target.value }); } catch (x) { aviso(x.message); } } },
@@ -37,7 +38,8 @@ async function abrir(id) {
         el('button', { class: 'btn', type: 'button', onclick: () => gerarLink(c, p) }, p.linkAtivo ? 'Novo link (invalida o anterior)' : 'Gerar link de briefing'),
         p.linkAtivo ? el('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/api/projetos/${p.id}/link/revogar`, {}); await abrir(c.id); } }, 'Revogar link') : null,
         el('button', { class: 'btn', type: 'button', onclick: () => briefings(p) }, 'Ver briefing'),
-        el('a', { class: 'btn btn-primary', href: `/?projeto=${p.id}` }, 'Gerar a partir do briefing')),
+        el('a', { class: 'btn btn-primary', href: `/?projeto=${p.id}` }, 'Gerar a partir do briefing'),
+        el('button', { class: 'btn', type: 'button', onclick: async () => { if (!confirm(`Excluir o projeto "${p.titulo}" com briefings e arquivos? Não tem volta.`)) return; try { await api(`/api/projetos/${p.id}/excluir`, {}); await abrir(c.id); } catch (x) { aviso(x.message); } } }, 'Excluir projeto')),
       el('div', { id: `cl-x-${p.id}` }))) : [el('p', { class: 'muted' }, 'Sem projetos.')]),
     el('form', { class: 'cl-form', onsubmit: async (e) => { e.preventDefault(); const t = e.target.titulo.value; try { await api(`/api/clientes/${id}/projetos`, { titulo: t }); await abrir(id); await lista(); } catch (x) { aviso(x.message); } } },
       el('label', {}, 'Novo projeto', el('input', { name: 'titulo', required: true, maxlength: 140, placeholder: 'Ex.: Série Esperança Viva' })), el('button', { class: 'btn', type: 'submit' }, 'Criar projeto')));

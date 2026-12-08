@@ -24,10 +24,11 @@ function limitador(max, janelaMs) {
 const json = (res, status, obj) => { res.writeHead(status, { ...CAB, 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 function corpoBinario(req, max) {
   return new Promise((ok, falha) => {
-    if (Number(req.headers['content-length']) > max) { falha(Object.assign(new Error('Arquivo grande demais.'), { status: 413 })); req.resume(); return; }
-    const partes = []; let n = 0;
-    req.on('data', (c) => { n += c.length; if (n > max) { falha(Object.assign(new Error('Arquivo grande demais.'), { status: 413 })); req.destroy(); return; } partes.push(c); });
-    req.on('end', () => ok(Buffer.concat(partes)));
+    const grande = () => Object.assign(new Error('Arquivo grande demais.'), { status: 413 });
+    if (Number(req.headers['content-length']) > max) { falha(grande()); return; }
+    let partes = [], n = 0, estourou = false;
+    req.on('data', (c) => { if (estourou) return; n += c.length; if (n > max) { estourou = true; partes = []; falha(grande()); return; } partes.push(c); });
+    req.on('end', () => { if (!estourou) ok(Buffer.concat(partes)); });
     req.on('error', falha);
   });
 }
@@ -46,6 +47,7 @@ export function criarPortal({ store, env = process.env } = {}) {
   const invalidos = limitador(15, 60_000); // tentativas com token inexistente, por IP
   const gravacoes = limitador(10, 60_000); // gravações por token
   const envios = limitador(30, 60_000); // arquivos por token
+  let enviosAtivos = 0; // até 3 uploads em memória ao mesmo tempo (40 MB cada)
   const srv = http.createServer(async (req, res) => {
     try {
       const ip = (env.SVP_PORTAL_TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || '?'; // atrás de proxy próprio: último salto do X-Forwarded-For
@@ -64,9 +66,13 @@ export function criarPortal({ store, env = process.env } = {}) {
         if (!st.porToken(token)) { if (!invalidos(ip)) return json(res, 429, { erro: 'Muitas tentativas. Aguarde um minuto.' }); req.resume(); return json(res, 404, { erro: 'Link inválido ou expirado. Peça um novo link à equipe.' }); }
         if (!envios(token)) { req.resume(); return json(res, 429, { erro: 'Muitos envios. Aguarde um minuto.' }); }
         if (m[2]) { st.removerAnexoDoCliente(token, m[2]); return json(res, 200, { ok: true }); }
-        const nome = decodeURIComponent(String(req.headers['x-nome-arquivo'] || 'arquivo')).slice(0, 200);
-        const a = st.adicionarAnexo(token, { nome, dados: await corpoBinario(req, MAX_ANEXO_BYTES) });
-        return json(res, 200, { ok: true, anexo: a });
+        if (enviosAtivos >= 3) { req.resume(); return json(res, 429, { erro: 'Muitos envios ao mesmo tempo. Tente em alguns segundos.' }); }
+        enviosAtivos++;
+        try {
+          const nome = decodeURIComponent(String(req.headers['x-nome-arquivo'] || 'arquivo')).slice(0, 200);
+          const a = st.adicionarAnexo(token, { nome, dados: await corpoBinario(req, MAX_ANEXO_BYTES) });
+          return json(res, 200, { ok: true, anexo: a });
+        } finally { enviosAtivos--; }
       }
       if ((m = pathname.match(/^\/api\/b\/([A-Za-z0-9_-]{1,80})$/))) {
         const token = m[1];
@@ -81,9 +87,12 @@ export function criarPortal({ store, env = process.env } = {}) {
       }
       json(res, 404, { erro: 'Não encontrado.' });
     } catch (e) {
+      // 413: responde primeiro e só então fecha a conexão (o cliente recebe a mensagem; o resto do envio é descartado).
+      if (e?.status === 413) { res.setHeader('connection', 'close'); res.once('finish', () => req.socket.destroy()); }
       json(res, e?.status && e.status < 500 ? e.status : 400, { erro: String(e?.message || 'Erro').slice(0, 200) });
     }
   });
+  srv.requestTimeout = 15 * 60 * 1000; // uploads de 40 MB em rede móvel lenta
   srv.on('close', () => { if (!store) st.close(); });
   return srv;
 }

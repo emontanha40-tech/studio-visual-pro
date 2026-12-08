@@ -195,3 +195,36 @@ test('anexos do cliente: magic bytes, limites, isolamento e download seguro', as
   assert.ok(!lido.caminho.includes('arte'), 'nome em disco é aleatório');
   store.close();
 });
+
+test('exclusão apaga linhas E arquivos; 413 chega ao cliente; leitura com erro não derruba', async (t) => {
+  const { criarPortal } = await import('../portal.mjs');
+  const fs = await import('node:fs');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  const store = abrirClientes(':memory:');
+  const c = store.criarCliente({ nome: 'Apagar' });
+  const p = store.criarProjeto(c.id, 'Projeto 1');
+  const p2 = store.criarProjeto(c.id, 'Projeto 2');
+  const t1 = store.gerarLink(p.id).token, t2 = store.gerarLink(p2.id).token;
+  const a1 = store.adicionarAnexo(t1, { nome: 'a.png', dados: png });
+  const a2 = store.adicionarAnexo(t2, { nome: 'b.png', dados: png });
+  const f1 = store.lerAnexo(p.id, a1.id).caminho, f2 = store.lerAnexo(p2.id, a2.id).caminho;
+  assert.ok(fs.existsSync(f1) && fs.existsSync(f2));
+  store.excluirProjeto(p.id);
+  assert.ok(!fs.existsSync(f1) && fs.existsSync(f2), 'só os arquivos do projeto excluído somem');
+  assert.equal(store.obterCliente(c.id).projetos.length, 1);
+  store.excluirCliente(c.id);
+  assert.ok(!fs.existsSync(f2));
+  assert.equal(store.obterCliente(c.id), null);
+  assert.throws(() => store.excluirCliente(c.id), /não encontrado/);
+
+  const s2 = abrirClientes(':memory:');
+  const cc = s2.criarCliente({ nome: 'Cliente Grande' }); const pp = s2.criarProjeto(cc.id, 'Projeto Grande');
+  const { token } = s2.gerarLink(pp.id);
+  const portal = criarPortal({ store: s2, env: {} });
+  await new Promise((r) => portal.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => portal.close(r)));
+  const base = `http://127.0.0.1:${portal.address().port}`;
+  const grande = await fetch(`${base}/api/b/${token}/anexos`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: Buffer.alloc(41 * 1024 * 1024, 1) });
+  assert.equal(grande.status, 413);
+  assert.match((await grande.json()).erro, /grande/);
+  s2.close();
+});

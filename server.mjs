@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { existsSync, createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -637,8 +638,11 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
           if (!a) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return; }
           // Sempre como download, com tipo fixo pelo conteúdo validado: nunca renderizado dentro do SVP.
           res.writeHead(200, { 'content-type': a.tipo, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.nome)}`, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'no-store' });
-          createReadStream(a.caminho).pipe(res); return;
+          pipeline(createReadStream(a.caminho), res, () => {}); return; // erro de leitura só encerra esta resposta, não derruba o SVP
         }
+        // Exclusão (LGPD: "posso pedir a exclusão"): apaga também os arquivos do disco. Irreversível; a tela pede confirmação.
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/excluir$/)) && req.method === 'POST') { cl.excluirProjeto(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})\/excluir$/)) && req.method === 'POST') { cl.excluirCliente(m[1]); sendJson(res, 200, { ok: true }); return; }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/prefill$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, ...cl.prefillDoProjeto(m[1]) }); return; }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/briefings$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, briefings: cl.briefingsDoProjeto(m[1]) }); return; }
         sendJson(res, 404, { erro: 'Rota não encontrada.' });

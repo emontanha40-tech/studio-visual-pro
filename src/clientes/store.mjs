@@ -217,6 +217,21 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       const caminho = path.join(raizAnexos, String(a.projeto_id), a.arquivo);
       return fs.existsSync(caminho) ? { nome: a.nome, tipo: a.tipo, caminho } : null;
     },
+    excluirProjeto(projetoId) {
+      const id = Number(projetoId);
+      if (!db.prepare('SELECT 1 FROM projetos WHERE id = ?').get(id)) throw erro('Projeto não encontrado.', 404);
+      db.prepare('DELETE FROM projetos WHERE id = ?').run(id); // cascata: briefings e anexos (linhas)
+      fs.rmSync(path.join(raizAnexos, String(id)), { recursive: true, force: true }); // arquivos em disco
+      return true;
+    },
+    excluirCliente(clienteId) {
+      const id = Number(clienteId);
+      if (!db.prepare('SELECT 1 FROM clientes WHERE id = ?').get(id)) throw erro('Cliente não encontrado.', 404);
+      const ids = db.prepare('SELECT id FROM projetos WHERE cliente_id = ?').all(id).map((r) => r.id);
+      db.prepare('DELETE FROM clientes WHERE id = ?').run(id);
+      for (const pid of ids) fs.rmSync(path.join(raizAnexos, String(pid)), { recursive: true, force: true });
+      return true;
+    },
     prefillDoProjeto(projetoId) {
       const p = db.prepare('SELECT * FROM projetos WHERE id = ?').get(Number(projetoId));
       if (!p) throw erro('Projeto não encontrado.', 404);
