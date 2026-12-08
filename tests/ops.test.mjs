@@ -170,7 +170,9 @@ test('unidades systemd: nenhuma diretiva com comentário na mesma linha (o syste
 
 test('painel no navegador: definir senha, entrar, ver tarefas, gerar e baixar a cópia, sem estouro em 390 px', { timeout: 60000 }, async (t) => {
   const { createRequire } = await import('node:module'); let chromium;
-  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { return t.skip('playwright indisponível'); }
+  const req = createRequire(import.meta.url);
+  for (const mod of ['playwright', 'playwright-core']) { try { ({ chromium } = req(mod)); break; } catch { /* tenta o próximo */ } }
+  if (!chromium) return t.skip('playwright/playwright-core indisponível');
   const { dir, fila } = novo(); const ap = criarAprovacoes({ dir, fila });
   const chave = path.join(dir, 'chave'); gerarChave(chave); const rec = path.join(dir, 'rec.enc');
   const auth = criarAuth({ arquivo: path.join(dir, 'senha.json') });
@@ -178,7 +180,8 @@ test('painel no navegador: definir senha, entrar, ver tarefas, gerar e baixar a 
   const srv = criarServidor({ cfg, raiz: dir, fila, aprovacoes: ap, auth, recuperacao: { gerar: (s) => { fs.rmSync(rec, { force: true }); cifrarChave(chave, rec, s); }, arquivo: () => (fs.existsSync(rec) ? fs.readFileSync(rec) : null) } });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => srv.close(r)));
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const nav = await chromium.launch({ executablePath: process.env.SVP_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] }); t.after(() => nav.close());
+  let nav; try { nav = await chromium.launch({ executablePath: process.env.SVP_CHROMIUM_PATH || undefined, args: ['--no-sandbox'] }); } catch { return t.skip('Chromium indisponível (defina SVP_CHROMIUM_PATH)'); }
+  t.after(() => nav.close());
   const pag = await nav.newPage({ viewport: { width: 390, height: 800 }, acceptDownloads: true });
   const erros = []; pag.on('pageerror', (e) => erros.push(e.message)); pag.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   await pag.goto(`${base}/setup?t=${encodeURIComponent(auth.iniciarSetup().token)}`);
