@@ -13,6 +13,7 @@ const IP = process.env.SVP_CHAVE_HOST || execFileSync('tailscale', ['ip', '-4'])
 const caminho = `/chave/${randomBytes(18).toString('base64url')}`;
 
 const PROVEDORES = {
+  pexels: { nome: 'Pexels (fotos gratuitas)', variavel: 'PEXELS_API_KEY', url: 'https://api.pexels.com/v1/search?query=sky&per_page=1', cab: (k) => ({ authorization: k }) },
   gemini: { nome: 'Google (Gemini)', variavel: 'GEMINI_API_KEY', url: 'https://generativelanguage.googleapis.com/v1beta/models', cab: (k) => ({ 'x-goog-api-key': k }) },
   openai: { nome: 'OpenAI', variavel: 'OPENAI_API_KEY', url: 'https://api.openai.com/v1/models', cab: (k) => ({ authorization: `Bearer ${k}` }) },
 };
@@ -26,7 +27,7 @@ function gravar(pares) {
 const pagina = (corpo) => `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chave de IA · SVP</title>
 <style>body{margin:0;padding:24px;font:17px/1.5 system-ui;background:#101b26;color:#fff}main{max-width:420px;margin:auto}select,input[type=password],button{width:100%;box-sizing:border-box;padding:14px;margin:6px 0 16px;font-size:17px;border-radius:10px;border:0}button{background:#f2b94a;color:#111;font-weight:700}small{color:#b8c6d4}</style><main>${corpo}</main></html>`;
 const formulario = (erro = '') => pagina(`<h1>Chave de IA</h1>${erro ? `<p><b>${erro}</b></p>` : ''}<form method="post" action="${caminho}">
-<label>Provedor<select name="provedor"><option value="gemini">Google (Gemini)</option><option value="openai">OpenAI</option></select></label>
+<label>Provedor<select name="provedor"><option value="pexels">Pexels (fotos gratuitas)</option><option value="gemini">Google (Gemini)</option><option value="openai">OpenAI</option></select></label>
 <label>Cole a chave<input type="password" name="chave" autocomplete="off" required></label>
 <label><input type="checkbox" name="imagens" value="1"> Também gerar imagens (cobradas pelo provedor, <b>fora</b> do limite de US$ do SVP)</label>
 <button>Conferir e salvar</button></form><small>A chave vai direto ao servidor pela rede privada. Ela não aparece em conversa nem em registro.</small>`);

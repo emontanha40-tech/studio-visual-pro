@@ -21,7 +21,7 @@ if [ "${COM_IA:-0}" = 1 ]; then
   [ -f "$F" ] || { echo "COM_IA=1 exige $F (modo 600) criado pelo dono." >&2; exit 1; }
   [ "$(stat -c %a "$F")" = 600 ] || { echo "$F precisa estar com modo 600." >&2; exit 1; }
   while IFS= read -r l; do
-    case "$l" in ANTHROPIC_API_KEY=*|GEMINI_API_KEY=*|OPENAI_API_KEY=*|FAL_KEY=*|SVP_IA_MCP_URL=*|SVP_IA_MCP_TOKEN=*|SVP_IA_MCP_TOOL_*=*|SVP_PRECO_*=*|SVP_ORCAMENTO_*=*|SVP_REGRA_*=*|SLIDES_PRO_*=*|SVP_QA_*=*) IA+=("$l");; esac
+    case "$l" in ANTHROPIC_API_KEY=*|GEMINI_API_KEY=*|OPENAI_API_KEY=*|FAL_KEY=*|PEXELS_API_KEY=*|SVP_IA_MCP_URL=*|SVP_IA_MCP_TOKEN=*|SVP_IA_MCP_TOOL_*=*|SVP_PRECO_*=*|SVP_ORCAMENTO_*=*|SVP_REGRA_*=*|SLIDES_PRO_*=*|SVP_QA_*=*) IA+=("$l");; esac
   done < "$F"
   tem(){ case " ${IA[*]:-} " in *" $1="*) return 0;; esac; return 1; }
   tem SVP_ORCAMENTO_TOTAL_USD || IA+=("SVP_ORCAMENTO_TOTAL_USD=1.00")   # teto total do teste (US$)

@@ -35,3 +35,20 @@ test('cada disposição gera um desenho próprio e usa a letra escolhida', () =>
   });
   assert.equal(new Set(svgs).size, LAYOUTS.length);
 });
+
+test('sem foto do cliente, o banco gratuito só é consultado com chave e só aceita o domínio oficial', async () => {
+  const { buscarFotoBanco } = await import('../src/kit/photos.mjs');
+  const chamadas = [];
+  const falso = (url) => async (u) => {
+    chamadas.push(String(u));
+    return String(u).includes('/v1/search')
+      ? { ok: true, json: async () => ({ photos: [{ photographer: 'Ana', src: { large: url } }] }) }
+      : { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+  };
+  assert.equal(await buscarFotoBanco('Série: Caminho de volta', { env: {}, fetchImpl: falso('x') }), null);
+  assert.equal(chamadas.length, 0);
+  const ok = await buscarFotoBanco('Série: Caminho de volta (4 sábados)', { env: { PEXELS_API_KEY: 'k' }, fetchImpl: falso('https://images.pexels.com/a.jpg') });
+  assert.equal(ok.credit, 'Ana / Pexels');
+  assert.match(chamadas[0], /query=Caminho%20de%20volta&/);
+  assert.equal(await buscarFotoBanco('tema', { env: { PEXELS_API_KEY: 'k' }, fetchImpl: falso('https://outro.site/a.jpg') }), null);
+});
