@@ -98,8 +98,8 @@ export function necessidades(plano) {
  * @param {object} roteiro
  * @param {object} o { cor, semente, preset, plano, midia(i, uso) → {tipo, path, capa?, duracao?, w, h} | null, logo {path,w,h} | null, icone(nome) → dataUri, assets {iphone, bloom} }
  */
-export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, logo = null, icone, assets }) {
-  const P = buildPalette(cor);
+export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, logo = null, icone, assets, paletaRef = null }) {
+  const P = buildPalette(cor, paletaRef || {});
   const rand = rng(semente);
   const out = [];
   let cur, n, ladoPhone = 'r';

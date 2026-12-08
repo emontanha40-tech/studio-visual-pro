@@ -91,3 +91,37 @@ test('PDF sem pdftoppm: vai inteiro à IA como documento (até 3 MB) e é recusa
   assert.ok(r.perfil.paleta.length >= 1);
   assert.equal(mime, 'application/pdf'); assert.ok(r.avisos.some((x) => /sem pdftoppm/.test(x)));
 });
+
+test('perfil tolera excesso e tipos errados da IA sem perder a leitura paga', async () => {
+  const longo = 'x'.repeat(900);
+  const j = { identidade: { estilo: longo, personalidade: { a: 'sóbrio', b: 'quente' }, tom: null }, composicao: { hierarquia: Array.from({ length: 20 }, (_, i) => `n${i}`), estrutura: ['a', 'b'] }, elementos: 'só um texto', regras: Array.from({ length: 30 }, () => longo), paleta: [{ hex: '#112233', papel: longo }] };
+  const { perfil } = await perfilPorVisao([{ mime: 'image/jpeg', base64: 'AAAA' }], { anthropic: async () => JSON.stringify(j) });
+  assert.equal(perfil.identidade.estilo.length, 200); assert.equal(perfil.identidade.personalidade, 'sóbrio; quente'); assert.equal(perfil.identidade.tom, '');
+  assert.equal(perfil.composicao.hierarquia.length, 8); assert.deepEqual(perfil.elementos, ['só um texto']); assert.equal(perfil.regras.length, 8);
+  assert.equal(perfil.paleta[0].papel.length, 60);
+});
+
+test('paleta do modelo: fundo escuro vira tinta; fundo claro é ignorado; destaque sem contraste só dá o matiz', async () => {
+  const { buildPalette } = await import('../src/slides-pro/palette.mjs');
+  const a = buildPalette('#2F6FE4', { fundo: '#0A0F1E', destaque: '#C2410C' });
+  assert.equal(a.tinta, '0A0F1E'); assert.equal(a.destaque, 'C2410C'); assert.notEqual(a.marinho, a.tinta);
+  const claro = buildPalette('#2F6FE4', { fundo: '#F5F5F0' });
+  assert.equal(claro.tinta, buildPalette('#2F6FE4').tinta, 'fundo claro não vira tinta (o motor desenha texto claro sobre tinta)');
+  const fraco = buildPalette('#2F6FE4', { destaque: '#FFF1A8' });
+  assert.notEqual(fraco.destaque, 'FFF1A8', 'amarelo claro sem contraste sobre branco não é usado direto');
+});
+
+test('geração de ponta a ponta usa a paleta do modelo no PPTX e avisa', async () => {
+  const { gerarApresentacao } = await import('../src/slides-pro/index.mjs');
+  const JSZip = require('jszip'); const { readFileSync } = await import('node:fs');
+  const meta = await salvarAnexo(PNG, { nome: 'modelo2.png', mime: 'image/png', papel: 'referencia' });
+  const ia = JSON.stringify({ paleta: [{ hex: '#0A0F1E', papel: 'fundo' }, { hex: '#C2410C', papel: 'destaque' }], tipografia: { titulo: 'serifada' }, regras: ['use destaque só no CTA'] });
+  const r = await gerarApresentacao({ tema: 'Teste modelo', anexos: [meta.id], semente: 1 }, {
+    visao: { anthropic: async () => ia },
+    roteiro: { titulo: 'Teste', marca: 'TESTE', slides: [{ tipo: 'capa', titulo: 'Oi' }, { tipo: 'divisoria', rotulo: 'Bloco 01', titulo: 'Meio', frase: 'Uma frase.' }, { tipo: 'cta', chamada: 'Fim', titulo: 'Tchau' }] },
+  });
+  const zip = await JSZip.loadAsync(readFileSync(r.caminho));
+  const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /ppt\/slides\/slide\d+\.xml$/.test(n)).map((n) => zip.file(n).async('string')))).join('');
+  assert.match(xml, /0A0F1E/i, 'o fundo do modelo aparece nos slides');
+  assert.match(xml, /C2410C/i, 'o destaque do modelo aparece nos slides');
+});

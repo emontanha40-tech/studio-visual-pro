@@ -12,7 +12,7 @@ import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } fr
 import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
-import { analisarModelo, blocoReferencia, unirPerfis } from './referencia.mjs';
+import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
@@ -72,6 +72,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   const logoAnexo = b.logo ? await carregarAnexo(b.logo) : null;
   // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
   const modelos = brutos.filter((a) => a.uso === 'referencia');
+  let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit
   if (modelos.length) {
     const visao = deps.visao || criarClientesVisao({ env, medidor });
     const perfis = [];
@@ -80,7 +81,13 @@ export async function gerarApresentacao(entrada, deps = {}) {
       catch (e) { avisos.push(`Modelo de referência "${m.nome}" não pôde ser interpretado: ${String(e.message).slice(0, 160)}`); }
     }
     if (perfis.length) {
-      b.perfilVisual = blocoReferencia(perfis.reduce((a, p) => unirPerfis(a, p)));
+      const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
+      b.perfilVisual = blocoReferencia(perfil);
+      paletaRef = paletaRefDe(perfil);
+      // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
+      const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
+      if (paletaRef && corCliente && corCliente !== '2f6fe4') delete paletaRef.destaque;
+      if (paletaRef) avisos.push(`Paleta do modelo aplicada: ${[paletaRef.fundo && `fundo ${paletaRef.fundo}`, paletaRef.destaque && `destaque ${paletaRef.destaque}`].filter(Boolean).join(', ') || 'só o matiz'}.`);
     }
   }
 
@@ -122,7 +129,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   }
   const logo = logoAnexo?.logo ? await medidaLogo(logoAnexo.logo) : null;
   const cor = b.cor.startsWith('#') ? b.cor : '#' + b.cor;
-  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO });
+  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef });
 
   const pptx = await escreverPptx(cena);
   const fontes = new Map();
