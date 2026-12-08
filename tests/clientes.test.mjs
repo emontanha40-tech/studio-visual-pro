@@ -115,3 +115,15 @@ test('rotas internas de clientes recusam escrita de outra origem', async (t) => 
   assert.equal(r.status, 403);
   assert.equal((await (await fetch(base + '/api/clientes')).json()).clientes.length, 0);
 });
+
+test('portal nunca devolve o documento e não o apaga ao reenviar em branco', () => {
+  const s = abrirClientes(':memory:');
+  const c = s.criarCliente({ nome: 'Cli', documento: '123.456.789-00' });
+  const p = s.criarProjeto(c.id, 'Proj');
+  const { token } = s.gerarLink(p.id);
+  const v = s.porToken(token);
+  assert.equal(v.cadastro.documentoPreenchido, true);
+  assert.ok(!JSON.stringify(v).includes('123.456'));
+  s.salvarBriefingDoCliente(token, { cadastro: { documento: '' }, briefing: { tema: 'Tema' }, aceite: true });
+  assert.equal(s.obterCliente(c.id).documento, '123.456.789-00');
+});

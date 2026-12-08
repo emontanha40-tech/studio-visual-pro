@@ -626,7 +626,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'POST') {
           const { dias } = await readJsonBody(req, 1024);
           const l = cl.gerarLink(m[1], { dias });
-          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4185}`).replace(/\/+$/, '');
+          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4195}`).replace(/\/+$/, '');
           // O link aparece uma única vez: o banco guarda só o hash. Gerar outro invalida o anterior.
           sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
         }

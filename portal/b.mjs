@@ -9,7 +9,8 @@ async function carregar() {
   $('#titulo').textContent = j.projeto;
   const f = $('#f'); f.hidden = false;
   $('#cliente').textContent = `Cliente: ${j.cadastro.nome}`;
-  for (const k of ['responsavel', 'whatsapp', 'email', 'documento', 'cidade']) f.elements[k].value = j.cadastro[k] || '';
+  for (const k of ['responsavel', 'whatsapp', 'email', 'cidade']) f.elements[k].value = j.cadastro[k] || '';
+  if (j.cadastro.documentoPreenchido) f.elements.documento.placeholder = 'Já informado (deixe em branco para manter)';
   for (const [k, v] of Object.entries(j.briefing?.dados || {})) if (f.elements[k]) f.elements[k].value = v;
   if (j.cadastro.aceito) f.elements.aceite.checked = true;
   if (!j.editavel) { for (const e of f.elements) e.disabled = true; msg('Este projeto já está em produção. Para alterar algo, fale com a equipe.'); }

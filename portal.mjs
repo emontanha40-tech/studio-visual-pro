@@ -1,6 +1,7 @@
 // Portal de briefing do cliente — serviço SEPARADO do SVP. Serve só /b/<token> e /api/b/<token>.
-// Não importa o motor, o acervo nem as chaves de IA; só o armazenamento de clientes. Não tem login: o token longo do link
-// autoriza apenas preencher o briefing do próprio projeto. Token inválido/expirado/revogado responde sempre igual (404).
+// Não importa o motor, o acervo nem as chaves de IA; só o armazenamento de clientes. Não tem login: quem tem o link vê e edita
+// o briefing do projeto E o cadastro do cliente (responsável, WhatsApp, e-mail, cidade; o documento nunca é devolvido), que é
+// compartilhado entre os projetos dele. Por isso o link é pessoal, expira e pode ser revogado. Inválido/expirado/revogado = 404 igual.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,7 @@ export function criarPortal({ store, env = process.env } = {}) {
   const gravacoes = limitador(10, 60_000); // gravações por token
   const srv = http.createServer(async (req, res) => {
     try {
-      const ip = req.socket.remoteAddress || '?';
+      const ip = (env.SVP_PORTAL_TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || '?'; // atrás de proxy próprio: último salto do X-Forwarded-For
       if (!porIp(ip)) return json(res, 429, { erro: 'Muitas requisições. Aguarde um minuto.' });
       const { pathname } = new URL(req.url || '/', 'http://x');
       if (req.method === 'GET' && ESTATICOS[pathname]) {
@@ -69,7 +70,7 @@ export function criarPortal({ store, env = process.env } = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const porta = Number(process.env.SVP_PORTAL_PORT) || 4185;
+  const porta = Number(process.env.SVP_PORTAL_PORT) || 4195;
   const host = process.env.SVP_PORTAL_HOST || '127.0.0.1';
   criarPortal().listen(porta, host, () => console.log(`Portal de briefing em http://${host}:${porta} (serviço separado do SVP)`));
 }

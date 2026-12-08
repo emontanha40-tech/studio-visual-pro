@@ -110,7 +110,7 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       const b = db.prepare('SELECT * FROM briefings WHERE projeto_id = ? ORDER BY versao DESC LIMIT 1').get(p.id);
       return {
         projetoId: p.id, titulo: p.titulo, status: p.status, editavel: ['novo', 'em_analise'].includes(p.status),
-        cadastro: { nome: c.nome, responsavel: c.responsavel || '', whatsapp: c.whatsapp || '', email: c.email || '', documento: c.documento || '', cidade: c.cidade || '', aceito: Boolean(c.aceite_lgpd_em) },
+        cadastro: { nome: c.nome, responsavel: c.responsavel || '', whatsapp: c.whatsapp || '', email: c.email || '', documentoPreenchido: Boolean(c.documento), cidade: c.cidade || '', aceito: Boolean(c.aceite_lgpd_em) },
         briefing: b ? { versao: b.versao, enviadoEm: b.enviado_em, dados: JSON.parse(b.dados_json) } : null,
       };
     },
@@ -119,8 +119,9 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       if (!v) throw erro('Link inválido ou expirado.', 404);
       if (!v.editavel) throw erro('Este briefing já está em produção e não pode mais ser alterado pelo link. Fale com a equipe.', 409);
       if (aceite !== true && !v.cadastro.aceito) throw erro('É necessário aceitar o uso dos dados para enviar.', 400);
-      const atual = { responsavel: v.cadastro.responsavel, whatsapp: v.cadastro.whatsapp, email: v.cadastro.email, documento: v.cadastro.documento, cidade: v.cadastro.cidade };
-      const enviado = Object.fromEntries(Object.keys(atual).filter((k) => cadastro?.[k] !== undefined).map((k) => [k, cadastro[k]]));
+      const docAtual = db.prepare('SELECT c.documento FROM clientes c JOIN projetos p ON p.cliente_id = c.id WHERE p.id = ?').get(v.projetoId).documento || '';
+      const atual = { responsavel: v.cadastro.responsavel, whatsapp: v.cadastro.whatsapp, email: v.cadastro.email, documento: docAtual, cidade: v.cadastro.cidade };
+      const enviado = Object.fromEntries(Object.keys(atual).filter((k) => cadastro?.[k] !== undefined && !(k === 'documento' && !String(cadastro[k]).trim())).map((k) => [k, cadastro[k]]));
       const { c, erros } = validarCliente({ ...atual, ...enviado, nome: v.cadastro.nome });
       if (erros.length) throw erro(erros.join(' '), 400);
       const dados = limparBriefing(briefing);
