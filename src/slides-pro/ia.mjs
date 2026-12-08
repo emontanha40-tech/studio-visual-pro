@@ -249,7 +249,7 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
   const POR_IMAGEM = 1600; // estimativa conservadora de tokens por imagem até 768 px
   const medir = async (nome, args, fn) => {
     const previsto = estimarTokens(args.system) + estimarTokens(args.user) + POR_IMAGEM * args.imagens.length;
-    const bilhete = medidor?.reservar(previsto, args.etapa || 'qa', nome, { saidaMax: 2000 }); // = max_tokens da visão
+    const bilhete = medidor?.reservar(previsto, args.etapa || 'qa', nome, { saidaMax: 4000 }); // = max_tokens da visão
     let res;
     try { res = await fn(); } catch (e) { medidor?.falhar(bilhete, e); throw e; }
     const { texto, uso } = res;
@@ -276,7 +276,7 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
       method: 'POST', signal: sinal(),
       headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: env.SVP_QA_ANTHROPIC_MODEL || env.SLIDES_PRO_ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 2000, system: args.system,
+        model: env.SVP_QA_ANTHROPIC_MODEL || env.SLIDES_PRO_ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 4000, system: args.system,
         messages: [{ role: 'user', content: [...args.imagens.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } })), { type: 'text', text: args.user }] }],
       }),
     });

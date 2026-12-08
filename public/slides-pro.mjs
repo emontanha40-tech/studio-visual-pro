@@ -229,7 +229,7 @@ async function gerar(novaVersao = false) {
     const ia = j.provedores?.roteiro === 'local' ? 'roteirizador local (sem IA configurada)' : `refino: ${j.provedores?.refino || '—'} · roteiro: ${j.provedores?.roteiro}`;
     const imgs = (j.imagensIa ? ` · ${j.imagensIa} fundo(s) por IA` : '') + (j.kit ? ` · kit com ${j.kit.pecas.length} peça(s)` : '');
     const qa = j.revisao ? Object.values(j.revisao) : [];
-    const qaTxt = qa.length ? ` · QA: ${qa.filter((x) => x.qa === 'aprovada_qa').length}/${qa.length} sem bloqueio (aguardam aprovação humana)` : '';
+    const qaTxt = qa.length ? ` · QA: ${qa.filter((x) => x.qa === 'aprovada_qa').length}/${qa.length} avaliadas por IA sem bloqueio; ${qa.filter((x) => x.qa === 'aprovada_geometria').length} só por geometria (aguardam aprovação humana)` : '';
     const gasto = j.consumo?.chamadas ? ` · IA: ${j.consumo.tokensEntrada + j.consumo.tokensSaida} tokens${j.consumo.custoUSD != null ? ` (US$ ${j.consumo.custoUSD})` : ''}` : '';
     const tempo = j.tempos?.total ? ` · ${Math.round(j.tempos.total)} s` : '';
     $('sp-info').textContent = `${j.slides.length} slides · estilo ${j.preset} · ${(j.bytes / 1048576).toFixed(1)} MB · ${ia}${imgs}${qaTxt}${gasto}${tempo}` + (j.avisos?.length ? ' · avisos: ' + j.avisos.join(' ') : '');

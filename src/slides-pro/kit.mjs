@@ -17,7 +17,7 @@ export const TextoPecaSchema = z.object({
 });
 export const KitTextosSchema = z.object({
   pecas: z.record(z.string(), TextoPecaSchema),
-  cronograma: z.array(z.object({ etapa: t(80), quando: t(60) })).max(8).optional().default([]),
+  cronograma: z.array(z.object({ etapa: corta(80), quando: corta(60) })).max(8).optional().default([]),
   checklist: z.array(corta(120)).max(10).optional().default([]),
 });
 

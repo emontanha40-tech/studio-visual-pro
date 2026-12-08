@@ -238,3 +238,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: ver o fechamento desta etapa abaixo.
 - Limitações: homologação real com IA ainda não executada (falta a chave nova); repositório público no GitHub; acervo comprado sem backup confirmado; imagem e áudio fora do medidor.
 - Próximo passo: o proprietário roda `bash scripts/svp-chave.sh` no Lightsail; depois `iniciar` e `gerar`.
+
+## Resultado da geração real e correções (2026-12-08)
+- Geração real Esperança Viva (Anthropic claude-sonnet-5-5, único provedor): concluída em ~20 min; custo US$ 0,9592 pelo razão (76.576 tokens de entrada / 80.603 de saída; confirmar no console Usage). QA por IA ≈ 70% do gasto.
+- Defeitos achados: (1) textos do kit caíram no texto LOCAL porque o schema rejeitava cronograma acima do limite; (2) QA por visão truncava o JSON em max_tokens 2000; (3) peças sem avaliação por IA apareciam "aprovada nota 10".
+- Correções: cronograma truncado em vez de rejeitado; visão com max_tokens 4000 (reserva do orçamento igual); QA sem IA vira `aprovada_geometria` sem nota e a tela de revisão diz "SEM avaliação por IA". 179/179 testes, `npm run check` ok.
+- Pendente: nova rodada direcionada (textos do kit + QA) só com ordem expressa do proprietário (saldo total ≈ US$ 1,04); atualizar o worktree do servidor; conferir saldo/uso no console da Anthropic; revogar a chave `SVP-Homologacao` ao fim.

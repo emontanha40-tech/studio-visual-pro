@@ -174,3 +174,21 @@ test('medidor: bilhetes únicos (UUID), tokens em voo contam a saída e rota de 
   assert.equal(r.status, 403);
   server.close();
 });
+
+test('QA sem IA não vira "aprovada com nota 10": fica só-geometria e sem nota', async () => {
+  const { parecer } = await import('../src/kit/qa.mjs');
+  const p = parecer([], {});
+  assert.equal(p.status, 'aprovada_geometria');
+  assert.equal(p.nota, null);
+  assert.equal(p.avaliadaPorIA, false);
+  const q = parecer([], { ia: { nota: 8, criterios: {} } });
+  assert.equal(q.status, 'aprovada_qa');
+  assert.equal(q.nota, 8);
+});
+
+test('textos do kit: cronograma acima do limite é truncado, não derruba o kit para o texto local', async () => {
+  const { KitTextosSchema } = await import('../src/slides-pro/kit.mjs');
+  const r = KitTextosSchema.parse({ pecas: {}, cronograma: [{ etapa: 'e'.repeat(200), quando: 'q'.repeat(200) }] });
+  assert.equal(r.cronograma[0].etapa.length, 80);
+  assert.equal(r.cronograma[0].quando.length, 60);
+});
