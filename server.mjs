@@ -605,6 +605,9 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     // Clientes e projetos (INTERNO da Connect; o cliente não acessa o SVP).
     if (pathname === '/api/clientes' || pathname.startsWith('/api/clientes/') || pathname.startsWith('/api/projetos/')) {
       try {
+        // Escritas só da própria página (mesma origem): bloqueia formulários de outros sites no navegador de quem está na rede.
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
         const cl = getClientes();
         let m;
         if (pathname === '/api/clientes' && req.method === 'GET') { sendJson(res, 200, { ok: true, clientes: cl.listarClientes(urlObj.searchParams.get('q') || '') }); return; }
@@ -620,6 +623,15 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/status$/)) && req.method === 'POST') {
           sendJson(res, 200, { ok: true, projeto: cl.mudarStatus(m[1], (await readJsonBody(req, 4 * 1024)).status) }); return;
         }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'POST') {
+          const { dias } = await readJsonBody(req, 1024);
+          const l = cl.gerarLink(m[1], { dias });
+          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4185}`).replace(/\/+$/, '');
+          // O link aparece uma única vez: o banco guarda só o hash. Gerar outro invalida o anterior.
+          sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link\/revogar$/)) && req.method === 'POST') { cl.revogarLink(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/briefings$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, briefings: cl.briefingsDoProjeto(m[1]) }); return; }
         sendJson(res, 404, { erro: 'Rota não encontrada.' });
       } catch (e) {
         sendJson(res, e?.status || 400, { erro: String(e?.message || e).slice(0, 300) });

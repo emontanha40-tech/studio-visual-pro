@@ -32,10 +32,38 @@ async function abrir(id) {
     el('h3', {}, 'Projetos'),
     ...(c.projetos.length ? c.projetos.map((p) => el('div', { class: 'cl-proj' }, el('b', {}, p.titulo),
       el('select', { 'aria-label': `Status de ${p.titulo}`, onchange: async (e) => { try { await api(`/api/projetos/${p.id}/status`, { status: e.target.value }); } catch (x) { aviso(x.message); } } },
-        Object.entries(STATUS).map(([v, t]) => el('option', { value: v, selected: v === p.status }, t))))) : [el('p', { class: 'muted' }, 'Sem projetos.')]),
+        Object.entries(STATUS).map(([v, t]) => el('option', { value: v, selected: v === p.status }, t))),
+      el('div', { class: 'cl-acoes' },
+        el('button', { class: 'btn', type: 'button', onclick: () => gerarLink(c, p) }, p.linkAtivo ? 'Novo link (invalida o anterior)' : 'Gerar link de briefing'),
+        p.linkAtivo ? el('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/api/projetos/${p.id}/link/revogar`, {}); await abrir(c.id); } }, 'Revogar link') : null,
+        el('button', { class: 'btn', type: 'button', onclick: () => briefings(p) }, 'Ver briefing')),
+      el('div', { id: `cl-x-${p.id}` }))) : [el('p', { class: 'muted' }, 'Sem projetos.')]),
     el('form', { class: 'cl-form', onsubmit: async (e) => { e.preventDefault(); const t = e.target.titulo.value; try { await api(`/api/clientes/${id}/projetos`, { titulo: t }); await abrir(id); await lista(); } catch (x) { aviso(x.message); } } },
       el('label', {}, 'Novo projeto', el('input', { name: 'titulo', required: true, maxlength: 140, placeholder: 'Ex.: Série Esperança Viva' })), el('button', { class: 'btn', type: 'submit' }, 'Criar projeto')));
   await lista();
+}
+async function gerarLink(c, p) {
+  try {
+    const l = await api(`/api/projetos/${p.id}/link`, {});
+    const msg = `Olá${c.responsavel ? `, ${c.responsavel}` : ''}! Para começarmos "${p.titulo}", preencha o briefing neste link: ${l.url}`;
+    const x = $(`cl-x-${p.id}`);
+    x.replaceChildren(
+      el('p', { class: 'muted' }, `Link válido até ${new Date(l.expiraEm).toLocaleDateString('pt-BR')}. Aparece só agora; gerar outro invalida este.${l.portalPublico ? '' : ' ATENÇÃO: o endereço público do portal (SVP_PORTAL_URL) não está configurado; este link só abre na rede interna.'}`),
+      el('textarea', { readonly: true, rows: 3, style: 'width:100%' }, msg),
+      el('button', { class: 'btn', type: 'button', onclick: () => navigator.clipboard?.writeText(msg).then(() => aviso('Mensagem copiada.')).catch(() => aviso('Copie manualmente.')) }, 'Copiar mensagem'),
+      c.whatsapp ? el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: `https://wa.me/${c.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}` }, 'Abrir no WhatsApp') : null);
+    await lista();
+  } catch (x) { aviso(x.message); }
+}
+async function briefings(p) {
+  try {
+    const { briefings: bs } = await api(`/api/projetos/${p.id}/briefings`);
+    const x = $(`cl-x-${p.id}`);
+    if (!bs.length) return x.replaceChildren(el('p', { class: 'muted' }, 'O cliente ainda não enviou o briefing.'));
+    const b = bs[0];
+    x.replaceChildren(el('p', { class: 'muted' }, `Versão ${b.versao} · enviado em ${new Date(b.enviadoEm).toLocaleString('pt-BR')} (${bs.length} envio(s))`),
+      el('dl', {}, Object.entries(b.dados).filter(([, v]) => v).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])));
+  } catch (e) { aviso(e.message); }
 }
 $('cl-form').addEventListener('submit', async (e) => {
   e.preventDefault();
