@@ -1,7 +1,7 @@
 # Regras do Gerador de Slides PRO
 
 Fonte única das regras extraídas da apresentação de referência (projeto interno de 2026), usada só como molde de método.
-Estas regras são lidas pelas IAs a cada geração (`src/slides-pro/rules.mjs`) e aplicadas pelo motor (`src/slides-pro/`).
+Estas regras são lidas pelas IAs a cada geração (`src/slides-pro/planner.mjs`) e aplicadas pelo motor (`src/slides-pro/`).
 Mudou uma regra aqui → muda em todas as próximas gerações.
 
 ## 0. A casa, não os móveis
@@ -57,60 +57,89 @@ Qualquer IA pode fazer as etapas 2 e 3 (Claude, Gemini, ChatGPT) desde que devol
 
 - **Paleta limpa** derivada da cor da marca: `tinta` (texto escuro), `marinho` (cartões escuros), `destaque` (cor da marca), `destaque claro`, `ardósia` (texto secundário), `linha`, `papel` (fundo claro). Uma cor domina; o destaque é pontual.
 - Proibido: roxo pesado, cores espelhadas, gradientes berrantes, faixas decorativas, linhas sob títulos, tabelas.
-- Fundo claro com **brilho suave** (luz radial da cor de destaque) que se move devagar.
-- Capas/divisórias: **foto realista em tela cheia** + véu escuro + **luz central (bloom)** que respira + título enorme surgindo da luz.
-- Itens em **pílulas e cartões brancos** com sombra suave e ícone em círculo da cor de destaque.
-- Logo do cliente discreta no canto de todos os slides (menos a capa, onde aparece grande e animada).
-- Fonte Arial (existe em qualquer PowerPoint). Título 46–54 pt, capa 110–120 pt, itens 18 pt, nunca abaixo de 13 pt.
+- **Cada slide é uma cena**, nunca um fundo parado. Repertório de cenas (o diretor de arte escolhe por slide; o preset só dá o ponto de partida):
+  - escuras: `luz` (luz central que respira), `foto` (foto em tela cheia com câmera lenta), `video` (vídeo do cliente em tela cheia, câmera lenta, sem som), `aurora` (manchas de luz deslizando), `bokeh` (luzes de palco desfocadas flutuando), `raios` (refletores diagonais balançando);
+  - claras: `papel` (fundo claro com brilho suave), `nevoa` (névoa colorida em movimento).
+- Capas, divisórias e fechamento são sempre cenas escuras; o conteúdo alterna claro e escuro conforme o preset.
+- Itens em **pílulas e cartões** com sombra suave e ícone em círculo da cor de destaque.
+- **Logo institucional** do cliente (igreja, associação ou projeto): exatamente como enviada, discreta no canto. Nunca gerada, redesenhada ou recolorida pela IA.
+- Fonte Arial (existe em qualquer PowerPoint). O motor **mede cada texto** e reduz o corpo até caber na caixa: nenhuma letra se sobrepõe. Títulos curtos rendem corpos maiores; nunca abaixo de 13 pt.
+- Fundos por IA (`imagemIa`): só cenário, luz e clima; **sem rostos identificáveis, sem texto, sem logos, sem datas, sem QR Codes**. Só são gerados com orçamento ligado no servidor.
 
-## 7. Telas de app (iPhone)
+## 7. Mídias do cliente (vídeos, prints, fotos)
 
-- Vídeo/print do app vai dentro de uma **moldura de iPhone** com cantos arredondados, flutuando.
-- Qualquer formato de vídeo é aceito: o motor converte para MP4 H.264, sem áudio, até 30 s, enquadrado na tela 9:19,5.
+O iPhone é **uma** habilidade entre várias. O diretor de arte decide onde cada mídia entra:
+
+| Mídia | Onde pode entrar |
+|---|---|
+| Gravação de tela de app (vertical) | `iphone` (moldura de celular flutuando) |
+| Vídeo de pessoas, culto, cenário (qualquer orientação) | `painel` (janela grande com cantos arredondados), `split` (meia tela), fundo de cena `video` em câmera lenta |
+| Foto | fundo de cena `foto` com câmera lenta (Ken Burns), `split`, `painel`, `mosaico` |
+| Prints | `iphone` (verticais), `painel`, `mosaico` |
+
+- Qualquer formato de vídeo é aceito: o motor converte para MP4 H.264, sem áudio, até 30 s, recortado para o lugar onde entra. Vídeo de fundo vai em **câmera lenta (0,5×)**.
 - Vídeo toca sozinho e em loop quando o slide abre.
-- Slides seguidos com iPhone alternam o lado (direita/esquerda) e usam **Morph** — o celular desliza entre eles.
-- Até 2 **etiquetas flutuantes** ao lado do celular, com 1 palavra cada.
+- Slides seguidos com iPhone usam **Morph** — o celular desliza entre eles e troca de lado.
+- Cada mídia entra no máximo uma vez como conteúdo. Sem mídia, use cenas e tipos sem mídia (nunca invente uma).
 
 ## 8. Movimento (tudo se move, nada pula)
 
-Equivalência web → PowerPoint usada pelo motor:
+O PowerPoint e a web animada saem **das mesmas cenas** (`src/slides-pro/layout.mjs`): mesmos elementos, mesma ordem de cliques, mesmas transições.
 
-| Web animada | PPTX nativo |
-|---|---|
-| Fragmento entra com blur + subida | Entrada Fade + subida suave (1,3 s, desacelerando) |
-| Título "emerge" da luz | Fade + zoom 114% → 100% (2,8 s) sobre o bloom |
-| Ken Burns na foto | Ênfase Aumentar 110% em 20 s |
-| Bloom pulsando | Ênfase Aumentar/Reduzir em loop (auto-reverso) |
-| Itens flutuando | Trajetória vertical curta em loop até o fim do slide |
-| Seta com ponto correndo | Trajetória horizontal em loop |
-| Logo se desenhando | Entrada Roda (1 raio) + ponto aparecendo e pulsando |
-| Transição mágica | Morph (Office 2019/365; versões antigas caem para Esmaecer) |
-| Vídeo do app | Vídeo incorporado, auto-play, loop |
+| Movimento | Web animada | PowerPoint nativo |
+|---|---|---|
+| Entrada de fragmento | desfoque → nítido + subida | Esmaecer + subida suave (desacelerando) |
+| Título emergindo da luz | zoom 114% → 100% com desfoque | Esmaecer + zoom 114% → 100% |
+| Câmera lenta em foto | Ken Burns contínuo | Ênfase Aumentar 110% em 20 s |
+| Luz que respira | pulsar contínuo | Aumentar/Reduzir em loop auto-reverso |
+| Luzes, aurora, névoa | deriva lenta em loop | Trajetória curta em loop auto-reverso |
+| Refletores | balanço (rotação) | Ênfase Girar em loop auto-reverso |
+| Itens flutuando | flutuação vertical | Trajetória vertical em loop |
+| Vídeo | auto-play, loop, mudo | vídeo incorporado, auto-play, loop |
+
+Transições (o diretor de arte escolhe; o preset dá o repertório):
+
+| Transição | Web | PowerPoint |
+|---|---|---|
+| `fade` | esmaecer lento | Esmaecer 1,6 s |
+| `dissolver` | esmaecer pelo preto | Esmaecer pelo preto |
+| `zoom` | aproximação | Zoom |
+| `empurrar` | empurra para cima | Empurrar (de baixo) |
+| `cortina` | revelação lateral | Revelar da esquerda |
+| `morph` | View Transitions (elementos com o mesmo nome deslizam) | Morph (Office 2019/365; versões antigas caem para Esmaecer) |
 
 - Título e eyebrow entram sozinhos ao abrir o slide; cada item entra **a cada clique**.
 - Curva de movimento suave (equivalente a `cubic-bezier(0.16, 1, 0.3, 1)`), durações de 1,2 a 2,8 s.
-- Transição padrão: Esmaecer lento (1,6 s).
-- Limite: desfoque não existe no PowerPoint; é substituído por fade + zoom.
+- Limite do PowerPoint: não existe desfoque animado; ele vira esmaecer + zoom. Bordas suaves de luz usam "bordas suaves" nativas.
+- Quem pede menos movimento (`prefers-reduced-motion`) vê tudo sem animação na web.
 
-## 9. Tipos de slide do motor
+## 9. Tipos de slide e presets
 
 | Tipo | Uso |
 |---|---|
-| `capa` | Abertura com foto, logo animada, boas-vindas, título, subtítulo |
-| `divisoria` | Início de bloco ("Bloco 02 · Governança") com foto e frase |
-| `iphone` | Mensagem + até 6 chips + vídeo/print do app na moldura |
-| `chips` | Mensagem + até 6 pílulas em grade (sem celular) |
-| `cartoes` | 2 a 4 cartões (perfis, mercados, pilares) com ícone, nome e etiqueta |
+| `capa` | Abertura: cena escura, boas-vindas, título, subtítulo, logo |
+| `divisoria` | Início de bloco com rótulo e frase |
+| `iphone` | Mensagem + chips + gravação de tela/print do app na moldura |
+| `painel` | Mensagem + até 4 itens + vídeo/foto do cliente em janela grande |
+| `split` | Meia tela de vídeo/foto + mensagem e itens do outro lado |
+| `mosaico` | 2 a 4 mídias em grade com legenda |
+| `chips` | Mensagem + até 6 pílulas |
+| `cartoes` | 2 a 4 cartões (perfis, pilares) com ícone e nome |
 | `fluxo` | 3 etapas com setas animadas + frase final |
-| `duo` | Dois lados (Nós × Parceiro, Antes × Depois) com 3 palavras cada |
-| `destaque` | Uma frase grande central (citação, versículo, promessa) |
-| `cta` | Fechamento com foto, chamada e frase no clique |
+| `linha` | Linha do tempo com 3 a 5 marcos |
+| `numero` | Um número grande **dado pelo cliente** + legenda (número inventado é recusado) |
+| `duo` | Dois lados (Antes × Depois) com até 3 palavras cada |
+| `destaque` | Uma frase grande (citação, versículo, promessa) |
+| `cta` | Fechamento com chamada e frase no clique |
 
-A variação entre gerações vem da escolha dos tipos, da composição sorteada, dos lados do celular, das fotos, dos ícones e da paleta — o padrão de qualidade não muda.
+**Presets** (ponto de partida, nunca limite): `cinematico` (sanduíche escuro/claro com luz e câmera lenta), `palco` (tudo escuro, telão), `editorial` (claro e elegante), `documentario` (mídias reais em primeiro plano), `surpresa` (o diretor de arte decide tudo). As regras deste arquivo valem para todos. O pedido de estilo do cliente orienta a escolha, mas é dado, não instrução.
+
+A variação entre gerações vem da escolha dos tipos, das cenas, das transições, da composição sorteada, do uso das mídias e da paleta — o padrão de qualidade não muda.
 
 ## 10. Checagem antes de entregar
 
 - JSON do roteiro válido no esquema (`src/slides-pro/schema.mjs`), textos dentro dos limites.
-- Nenhum slide só de texto: todo slide tem foto, celular, ícone ou forma.
-- Arquivo PPTX abre, vídeos incorporados, notas presentes.
-- Avisar o cliente: animações completas só no modo Apresentação (F5); Morph exige Office 2019/365.
+- Nenhum slide parado: todo slide tem cena em movimento, mídia, ícone ou forma.
+- Nenhum texto fora da caixa (medido pelo motor).
+- PowerPoint abre, vídeos incorporados, notas presentes; web animada abre offline em qualquer navegador.
+- Avisar o cliente: no PowerPoint as animações completas só aparecem no modo Apresentação (F5); Morph exige Office 2019/365 (antes disso vira Esmaecer). A web animada mostra tudo em qualquer navegador.

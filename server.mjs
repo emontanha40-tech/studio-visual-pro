@@ -26,6 +26,8 @@ import { createMediaProvider } from './src/services/ai-media/index.ts';
 import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { salvarAnexo, MAX_UPLOAD_BYTES } from './src/slides-pro/media.mjs';
 import { provedoresDisponiveis } from './src/slides-pro/planner.mjs';
+import { provedoresImagem, provedoresAudio, limiteImagens } from './src/slides-pro/ia.mjs';
+import { PRESETS as SLIDES_PRESETS } from './src/slides-pro/presets.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -557,7 +559,12 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     // ---------- Gerador de Slides PRO (docs/REGRAS-SLIDES-PRO.md) ----------
     if (req.method === 'GET' && pathname === '/api/slides-pro/status') {
       const p = provedoresDisponiveis(env);
-      sendJson(res, 200, { ok: true, provedores: p, modo: Object.keys(p).length ? 'ia' : 'local' });
+      sendJson(res, 200, {
+        ok: true, provedores: p, modo: Object.keys(p).length ? 'ia' : 'local',
+        imagens: { provedores: provedoresImagem(env), limite: limiteImagens(env) },
+        audio: { provedores: provedoresAudio(env) },
+        presets: Object.entries(SLIDES_PRESETS).map(([id, v]) => ({ id, nome: v.nome, desc: v.desc })),
+      });
       return;
     }
     if (req.method === 'POST' && pathname === '/api/slides-pro/anexos') {
@@ -582,8 +589,9 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const body = await readJsonBody(req, 256 * 1024);
         const gerar = kitDeps.slidesProGerar || gerarApresentacao;
         const r = await gerar(body, { env });
-        const { caminho, ...publico } = r;
-        sendJson(res, 200, { ok: true, ...publico, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}` });
+        const { caminho, ...publico } = r; // caminhos internos nunca saem do servidor
+        const { caminhoWeb, ...semCaminhos } = publico;
+        sendJson(res, 200, { ok: true, ...semCaminhos, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}`, ...(r.arquivoWeb ? { webUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoWeb}` } : {}) });
       } catch (e) {
         const msg = e?.issues ? e.issues.map((i) => i.message).join(' ') : String(e?.message || e);
         sendJson(res, 400, { erro: msg.slice(0, 400) });
@@ -593,11 +601,19 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       return;
     }
     {
-      const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.pptx)$/);
+      const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.(pptx|html))$/);
       if (m) {
         const file = caminhoLote(m[1], m[2]);
         if (!file || !existsSync(file)) { sendJson(res, 404, { erro: 'Apresentação não encontrada.' }); return; }
-        res.writeHead(200, {
+        const baixar = urlObj.searchParams.get('baixar') === '1';
+        res.writeHead(200, m[3] === 'html' ? {
+          // Web animada: arquivo autossuficiente, isolado (sandbox) e sem acesso à rede.
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Disposition': `${baixar ? 'attachment' : 'inline'}; filename="${m[2]}"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; sandbox allow-scripts",
+        } : {
           'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
           'Content-Disposition': `attachment; filename="${m[2]}"`,
           'Cache-Control': 'no-store',

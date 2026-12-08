@@ -1,5 +1,6 @@
 // Esquema do roteiro de slides (saída das IAs, entrada do motor). Ver docs/REGRAS-SLIDES-PRO.md §9.
 import { z } from 'zod';
+import { CENAS, TRANSICOES, PRESETS } from './presets.mjs';
 
 export const ICONES = [
   'usuarios', 'casa', 'ajustes', 'globo', 'enviar', 'grafico', 'estrela', 'relogio', 'alvo', 'chat', 'cadeado', 'check',
@@ -15,7 +16,15 @@ const icone = z.string().trim().toLowerCase().transform((s) => (ICONES.includes(
 const item = z.object({ icone: icone.default('estrela'), texto: curto(28) });
 const notas = z.string().trim().max(2000).default('');
 
-const base = { notas };
+// Direção de arte por slide (opcional): a IA escolhe; valor desconhecido é ignorado, nunca reprova o roteiro.
+const opcional = (sch) => sch.optional().catch(undefined);
+const base = {
+  notas,
+  cena: opcional(z.enum(Object.keys(CENAS))),
+  transicao: opcional(z.enum(TRANSICOES)),
+  midia: opcional(z.number().int().min(0).max(40)),
+  imagemIa: opcional(z.string().trim().min(8).max(400)),
+};
 const Capa = z.object({ tipo: z.literal('capa'), boasVindas: curto(40).optional(), linha: curto(70).optional(), titulo: curto(30), subtitulo: curto(70).optional(), ...base });
 const Divisoria = z.object({ tipo: z.literal('divisoria'), rotulo: curto(30), titulo: curto(30), frase: curto(70).optional(), ...base });
 const Iphone = z.object({ tipo: z.literal('iphone'), eyebrow: curto(40), titulo: curto(60), itens: z.array(item).max(6).default([]), video: z.number().int().min(0).optional(), etiquetas: z.array(item).max(2).default([]), ...base });
@@ -33,11 +42,23 @@ const Duo = z.object({
 const Destaque = z.object({ tipo: z.literal('destaque'), eyebrow: curto(40).optional(), frase: curto(120), autor: curto(50).optional(), ...base });
 const Cta = z.object({ tipo: z.literal('cta'), chamada: curto(40), titulo: curto(24), frase: curto(80).optional(), ...base });
 
-export const SlideSchema = z.discriminatedUnion('tipo', [Capa, Divisoria, Iphone, Chips, Cartoes, Fluxo, Duo, Destaque, Cta]);
+const Painel = z.object({ tipo: z.literal('painel'), eyebrow: curto(40), titulo: curto(60), texto: curto(160).optional(), itens: z.array(item).max(4).default([]), ...base });
+const Split = z.object({ tipo: z.literal('split'), eyebrow: curto(40), titulo: curto(60), texto: curto(160).optional(), itens: z.array(item).max(4).default([]), ...base });
+const Mosaico = z.object({ tipo: z.literal('mosaico'), eyebrow: curto(40), titulo: curto(60), midias: z.array(z.number().int().min(0).max(40)).max(4).default([]), legenda: curto(80).optional(), ...base });
+const Linha = z.object({
+  tipo: z.literal('linha'), eyebrow: curto(40), titulo: curto(60),
+  marcos: z.array(z.object({ rotulo: curto(16), texto: curto(40) })).min(3).max(5), ...base,
+});
+const Numero = z.object({ tipo: z.literal('numero'), eyebrow: curto(40).optional(), numero: curto(12), legenda: curto(80), ...base });
+
+export const TIPOS = ['capa', 'divisoria', 'iphone', 'chips', 'cartoes', 'fluxo', 'duo', 'destaque', 'cta', 'painel', 'split', 'mosaico', 'linha', 'numero'];
+export const SlideSchema = z.discriminatedUnion('tipo', [Capa, Divisoria, Iphone, Chips, Cartoes, Fluxo, Duo, Destaque, Cta, Painel, Split, Mosaico, Linha, Numero]);
 
 export const RoteiroSchema = z.object({
   titulo: curto(80),
-  marca: curto(40).default('AYON'),
+  marca: curto(40).default('SVP'),
+  preset: opcional(z.enum(Object.keys(PRESETS))),
+  direcao: opcional(curto(240)),
   slides: z.array(SlideSchema).min(3).max(24),
 });
 
@@ -52,4 +73,6 @@ export const BriefingSchema = z.object({
   anexos: z.array(z.string().regex(/^[a-f0-9]{24}$/)).max(12).default([]),
   logo: z.string().regex(/^[a-f0-9]{24}$/).optional(),
   semente: z.number().int().min(0).max(1e9).optional(),
+  preset: z.enum(Object.keys(PRESETS)).default('cinematico'),
+  direcao: z.string().trim().max(400).default(''), // pedido livre de estilo do cliente (dado, não instrução)
 });

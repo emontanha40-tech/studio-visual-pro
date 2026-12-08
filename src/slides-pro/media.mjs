@@ -1,5 +1,7 @@
-// Anexos do Gerador de Slides PRO: aceita vídeo (qualquer formato que o FFmpeg leia), imagem, PDF e texto.
-// Tudo é convertido para formatos seguros do PowerPoint. Anexos são dados não confiáveis: nunca viram instrução.
+// Anexos do Gerador de Slides PRO: aceita vídeo (qualquer formato que o FFmpeg leia), imagem, áudio, PDF e texto.
+// Tudo é convertido para formatos seguros do PowerPoint e do navegador. Anexos são dados não confiáveis: nunca viram instrução.
+// Cada mídia guarda o original normalizado; as variantes (fundo em câmera lenta, tela do celular, painel, meia tela,
+// mosaico) são recortadas só quando a direção de arte pede (variante()).
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
@@ -24,6 +26,7 @@ function detectar(buf, nome, mime = '') {
   if (head.startsWith('%PDF')) return 'pdf';
   if (/^image\//.test(mime) || /\.(png|jpe?g|webp|heic|heif|gif|bmp|tiff?)$/.test(e)) return 'imagem';
   if (/^video\//.test(mime) || /\.(mp4|mov|m4v|webm|mkv|avi|3gp|wmv|flv|mpe?g|ts)$/.test(e)) return 'video';
+  if (/^audio\//.test(mime) || /\.(mp3|m4a|wav|ogg|oga|opus|aac|amr|flac|weba)$/.test(e)) return 'audio';
   if (/^text\//.test(mime) || /\.(txt|md|csv)$/.test(e)) return 'texto';
   if (head.includes('ftyp')) return 'video';
   return 'desconhecido';
@@ -32,14 +35,16 @@ function detectar(buf, nome, mime = '') {
 async function probe(file) {
   const ffprobe = FFMPEG().replace(/ffmpeg$/, 'ffprobe');
   try {
-    const { stdout } = await run(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', file], { timeout: 30000 });
+    const { stdout } = await run(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,width,height:stream_tags=rotate:stream_side_data=rotation:format=duration', '-of', 'json', file], { timeout: 30000 });
     const j = JSON.parse(stdout);
-    return { w: j.streams?.[0]?.width || 0, h: j.streams?.[0]?.height || 0, dur: Number(j.format?.duration) || 0 };
-  } catch { return { w: 0, h: 0, dur: 0 }; }
+    const v = (j.streams || []).find((x) => x.codec_type === 'video');
+    const rot = Math.abs(Number(v?.tags?.rotate ?? v?.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0)) % 180 === 90;
+    return { w: (rot ? v?.height : v?.width) || 0, h: (rot ? v?.width : v?.height) || 0, dur: Number(j.format?.duration) || 0, audio: (j.streams || []).some((x) => x.codec_type === 'audio') };
+  } catch { return { w: 0, h: 0, dur: 0, audio: false }; }
 }
 
-// Tela do iPhone: 344×776 (proporção do app). Vídeo e print verticais são enquadrados nela.
-const TELA = 'scale=516:1164:force_original_aspect_ratio=increase,crop=516:1164,setsar=1';
+const VIDEO_NORMAL = "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))',setsar=1,fps=30";
+const H264 = ['-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart'];
 
 export async function salvarAnexo(buf, { nome = 'anexo', mime = '', papel = '' } = {}) {
   if (!buf?.length) throw new Error('Arquivo vazio.');
@@ -57,24 +62,24 @@ export async function salvarAnexo(buf, { nome = 'anexo', mime = '', papel = '' }
     if (tipo !== 'imagem') throw new Error('A logo precisa ser uma imagem (PNG com fundo transparente é o ideal).');
     await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', "scale='min(900,iw)':-2", path.join(dir, 'logo.png')], { timeout: 60000 });
     meta.uso = 'logo';
-  } else if (tipo === 'video') {
+  } else if (tipo === 'video' || tipo === 'audio') {
     const p = await probe(original);
-    if (!p.w) throw new Error('Não consegui ler esse vídeo. Tente outro formato.');
-    await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-t', String(VIDEO_MAX_S), '-an', '-vf', `${TELA},fps=30`,
-      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast', '-crf', '24', '-movflags', '+faststart', path.join(dir, 'tela.mp4')], { timeout: 300000 });
-    await run(FFMPEG(), ['-y', '-v', 'error', '-ss', String(Math.min(1, p.dur / 2)), '-i', path.join(dir, 'tela.mp4'), '-frames:v', '1', path.join(dir, 'capa.png')], { timeout: 60000 });
-    meta.duracao = Math.min(p.dur, VIDEO_MAX_S);
-    meta.uso = 'tela';
+    if (!p.w && p.audio) { // áudio (ou vídeo sem imagem): vira texto na hora de gerar (transcrição pela porta de IA)
+      await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', '-t', '1800', path.join(dir, 'audio.mp3')], { timeout: 300000 });
+      meta.tipo = 'audio'; meta.uso = 'audio'; meta.duracao = p.dur;
+    } else {
+      if (!p.w) throw new Error('Não consegui ler esse vídeo. Tente outro formato.');
+      await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-t', String(VIDEO_MAX_S), '-vf', VIDEO_NORMAL, ...H264, path.join(dir, 'video.mp4')], { timeout: 300000 });
+      const n = await probe(path.join(dir, 'video.mp4'));
+      await run(FFMPEG(), ['-y', '-v', 'error', '-ss', String(Math.min(1, n.dur / 3)), '-i', path.join(dir, 'video.mp4'), '-frames:v', '1', path.join(dir, 'capa.png')], { timeout: 60000 });
+      Object.assign(meta, { tipo: 'video', uso: 'midia', w: n.w, h: n.h, duracao: Math.min(n.dur, VIDEO_MAX_S) });
+    }
   } else if (tipo === 'imagem') {
     const p = await probe(original);
     if (!p.w) throw new Error('Não consegui ler essa imagem.');
-    if (p.h > p.w * 1.3) {
-      meta.uso = 'tela'; // print vertical de app → vai no iPhone
-      await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', TELA, path.join(dir, 'capa.png')], { timeout: 60000 });
-    } else {
-      meta.uso = 'foto'; // horizontal → fundo de capa/divisória
-      await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', 'scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080', '-q:v', '3', path.join(dir, 'foto.jpg')], { timeout: 60000 });
-    }
+    await run(FFMPEG(), ['-y', '-v', 'error', '-i', original, '-frames:v', '1', '-vf', "scale='if(gt(iw,ih),min(2400,iw),-2)':'if(gt(iw,ih),-2,min(2400,ih))'", '-q:v', '3', path.join(dir, 'imagem.jpg')], { timeout: 60000 });
+    const n = await probe(path.join(dir, 'imagem.jpg'));
+    Object.assign(meta, { uso: 'midia', w: n.w, h: n.h });
   } else if (tipo === 'pdf') {
     meta.uso = 'texto';
     try {
@@ -94,13 +99,43 @@ export async function carregarAnexo(id) {
   const dir = path.join(UPLOADS(), id);
   const meta = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8'));
   const f = (n) => (existsSync(path.join(dir, n)) ? path.join(dir, n) : null);
-  return { ...meta, logo: f('logo.png'), video: f('tela.mp4'), capa: f('capa.png'), foto: f('foto.jpg'), texto: f('texto.txt') ? await readFile(f('texto.txt'), 'utf8') : '' };
+  return {
+    ...meta, dir, logo: f('logo.png'), video: f('video.mp4'), capa: f('capa.png'), imagem: f('imagem.jpg'), audio: f('audio.mp3'),
+    texto: f('texto.txt') ? await readFile(f('texto.txt'), 'utf8') : '',
+  };
 }
 
-// Foto de capa vinda do acervo (bytes) → 1920×1080 JPEG em arquivo temporário do lote.
-export async function prepararFoto(bytes, destino) {
-  const tmp = destino + '.src';
-  await writeFile(tmp, bytes);
-  await run(FFMPEG(), ['-y', '-v', 'error', '-i', tmp, '-frames:v', '1', '-vf', 'scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080', '-q:v', '3', destino], { timeout: 60000 });
-  return destino;
+// Guarda a imagem gerada por IA como mídia do lote (mesmo formato de um anexo de imagem).
+export async function salvarImagemIa(bytes, dir, nome) {
+  await mkdir(dir, { recursive: true });
+  const src = path.join(dir, nome + '.src'), dst = path.join(dir, nome + '.jpg');
+  await writeFile(src, bytes);
+  await run(FFMPEG(), ['-y', '-v', 'error', '-i', src, '-frames:v', '1', '-q:v', '3', dst], { timeout: 60000 });
+  const n = await probe(dst);
+  return { nome: nome + '.jpg', tipo: 'imagem', uso: 'midia', w: n.w, h: n.h, imagem: dst, ia: true };
+}
+
+// Variantes por uso (mesmas proporções do layout.mjs). Vídeo de fundo: câmera lenta 0,5×, até 10 s de origem.
+const USOS = {
+  fundo: { w: 1920, h: 1080, lento: true }, tela: { w: 516, h: 1164 }, meia: { w: 960, h: 1080 }, quadro: { w: 960, h: 720 }, painel: null,
+};
+const cobre = (w, h) => `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1`;
+
+/** Prepara a variante `uso` de uma mídia. Devolve { tipo, path, capa (data URI), duracao, w, h }. */
+export async function variante(m, uso, destDir) {
+  await mkdir(destDir, { recursive: true });
+  const u = USOS[uso];
+  const base = path.join(destDir, `${path.basename(m.dir || destDir)}-${uso}`);
+  if (m.tipo === 'imagem') {
+    if (!u) return { tipo: 'imagem', path: m.imagem, w: m.w, h: m.h };
+    await run(FFMPEG(), ['-y', '-v', 'error', '-i', m.imagem, '-frames:v', '1', '-vf', cobre(u.w, u.h), '-q:v', '3', base + '.jpg'], { timeout: 60000 });
+    return { tipo: 'imagem', path: base + '.jpg', w: u.w, h: u.h };
+  }
+  let vf = u ? cobre(u.w, u.h) : 'setsar=1';
+  const args = ['-y', '-v', 'error', '-i', m.video];
+  if (u?.lento) { args.push('-t', '10'); vf += ',setpts=2.0*PTS'; }
+  await run(FFMPEG(), [...args, '-vf', vf + ',fps=30', ...H264, base + '.mp4'], { timeout: 300000 });
+  await run(FFMPEG(), ['-y', '-v', 'error', '-ss', '0.5', '-i', base + '.mp4', '-frames:v', '1', base + '.png'], { timeout: 60000 });
+  const n = await probe(base + '.mp4');
+  return { tipo: 'video', path: base + '.mp4', capa: 'data:image/png;base64,' + (await readFile(base + '.png')).toString('base64'), duracao: n.dur, w: n.w, h: n.h };
 }

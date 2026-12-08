@@ -14,8 +14,9 @@ if (existsSync(envPath) && typeof process.loadEnvFile === 'function') { try { pr
 const { gerarApresentacao } = await import('../src/slides-pro/index.mjs');
 const { salvarAnexo } = await import('../src/slides-pro/media.mjs');
 const { carregarRegras } = await import('../src/slides-pro/planner.mjs');
+const { PRESETS, habilidadesTxt } = await import('../src/slides-pro/presets.mjs');
 
-const VERSAO = '0.1.0';
+const VERSAO = '0.2.0';
 const PROTOCOLO = '2025-06-18';
 // Pastas de onde a IA pode anexar arquivos locais (separadas por vírgula). Padrão: nenhuma além de uploads do SVP.
 const PASTAS = String(process.env.SLIDES_PRO_MCP_PASTAS || '').split(',').map((p) => p.trim()).filter(Boolean).map((p) => path.resolve(p));
@@ -24,11 +25,11 @@ const TOOLS = [
   {
     name: 'regras_slides_pro',
     description: 'Retorna as regras completas do Gerador de Slides PRO do Studio Visual Pro (método, linguagem, visual, movimento, tipos de slide e esquema do roteiro). Leia antes de montar um roteiro.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { preset: { type: 'string', enum: Object.keys(PRESETS) } }, additionalProperties: false },
   },
   {
     name: 'gerar_slides_pro',
-    description: 'Gera um PowerPoint (.pptx) com animações nativas, vídeos em moldura de iPhone e notas do apresentador, usando o motor do SVP. Passe "roteiro" (JSON no esquema das regras) para usar o seu próprio roteiro; sem ele, o SVP refina o conteúdo com as IAs configuradas no servidor.',
+    description: 'Gera a apresentação no motor do SVP: PowerPoint (.pptx) com animações nativas e a MESMA apresentação em web animada (.html autocontido), com cenas cinematográficas, vídeos em câmera lenta, iPhone animado, painéis e notas do apresentador. Passe "roteiro" (JSON no esquema das regras) para usar o seu próprio roteiro; sem ele, o SVP refina o conteúdo com as IAs configuradas no servidor. Áudios anexados são transcritos.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -39,10 +40,12 @@ const TOOLS = [
         boasVindas: { type: 'string', description: 'Linha de boas-vindas na capa, ex.: "JMA Tecnologia ao grupo Apsel Tech".' },
         cor: { type: 'string', description: 'Cor da marca #RRGGBB.' },
         duracaoMin: { type: 'integer', minimum: 5, maximum: 90 },
-        arquivos: { type: 'array', items: { type: 'string' }, description: 'Caminhos locais de vídeos, imagens, PDFs ou textos (somente dentro das pastas liberadas em SLIDES_PRO_MCP_PASTAS).' },
+        arquivos: { type: 'array', items: { type: 'string' }, description: 'Caminhos locais de vídeos, imagens, áudios, PDFs ou textos (somente dentro das pastas liberadas em SLIDES_PRO_MCP_PASTAS).' },
         logo: { type: 'string', description: 'Caminho local da logo (PNG).' },
         roteiro: { type: 'object', description: 'Roteiro pronto no esquema de regras_slides_pro (opcional).' },
         semente: { type: 'integer', description: 'Mesma semente = mesma variação visual.' },
+        preset: { type: 'string', enum: Object.keys(PRESETS), description: 'Ponto de partida de estilo (as regras do SVP valem para todos).' },
+        direcao: { type: 'string', description: 'Pedido livre de estilo, ex.: "clima de culto à noite".' },
       },
       required: ['tema'],
       additionalProperties: false,
@@ -61,7 +64,7 @@ async function anexar(arquivo, papel = '') {
 }
 
 async function chamar(nome, args = {}) {
-  if (nome === 'regras_slides_pro') return { content: [{ type: 'text', text: await carregarRegras() }] };
+  if (nome === 'regras_slides_pro') return { content: [{ type: 'text', text: (await carregarRegras()) + '\n\n# Habilidades do motor (cenas, transições, presets)\n' + habilidadesTxt(args.preset) }] };
   if (nome === 'gerar_slides_pro') {
     const anexos = [];
     for (const f of (args.arquivos || []).slice(0, 12)) anexos.push((await anexar(f)).id);
@@ -69,11 +72,12 @@ async function chamar(nome, args = {}) {
     const { roteiro, arquivos, ...briefing } = args;
     const r = await gerarApresentacao({ ...briefing, anexos, logo }, roteiro ? { roteiro } : {});
     const resumo = [
-      `Apresentação gerada: ${r.caminho}`,
+      `PowerPoint: ${r.caminho}`,
+      `Web animada: ${r.caminhoWeb}`,
       `${r.slides.length} slides · ${(r.bytes / 1048576).toFixed(1)} MB · semente ${r.semente}`,
       `Roteiro: ${r.provedores.roteiro}${r.provedores.refino ? ` · refino: ${r.provedores.refino}` : ''}`,
       ...(r.avisos.length ? ['Avisos: ' + r.avisos.join(' ')] : []),
-      'Abra no PowerPoint e use F5 para ver animações e vídeos.',
+      'PowerPoint: F5 para ver animações e vídeos. Web animada: abra o .html em qualquer navegador (setas/espaço avançam, F tela cheia, N notas).',
     ].join('\n');
     return { content: [{ type: 'text', text: resumo }], structuredContent: { ...r } };
   }

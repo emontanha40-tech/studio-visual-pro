@@ -7,6 +7,24 @@ const JSZip = require('jszip');
 
 const tgt = (spid) => `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`;
 
+const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
+const P14 = 'xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"';
+// Transições: equivalentes nativos das transições da web animada (docs/REGRAS-SLIDES-PRO.md §8).
+const EFEITO = {
+  fade: ['<p:fade/>', 1600], zoom: ['<p:zoom/>', 1400], empurrar: ['<p:push dir="u"/>', 1200],
+  cortina: ['<p:wipe dir="r"/>', 1400], dissolver: ['<p:fade thruBlk="1"/>', 1800],
+};
+export function transicao(nome) {
+  if (nome === 'morph') {
+    return `<mc:AlternateContent ${MC}><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159">` +
+      `<p:transition spd="slow" p14:dur="2000" ${P14}><p159:morph option="byObject"/></p:transition>` +
+      '</mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>';
+  }
+  const [ef, dur] = EFEITO[nome] || EFEITO.fade;
+  return `<mc:AlternateContent ${MC}><mc:Choice ${P14} Requires="p14"><p:transition spd="slow" p14:dur="${dur}">${ef}</p:transition></mc:Choice>` +
+    `<mc:Fallback><p:transition spd="slow">${ef}</p:transition></mc:Fallback></mc:AlternateContent>`;
+}
+
 function construir(slideXml, spec) {
   const ids = new Map([...slideXml.matchAll(/<p:cNvPr id="(\d+)" name="([^"]+)"/g)].map((m) => [m[2], Number(m[1])]));
   const spIds = new Set([...slideXml.matchAll(/<p:sp>\s*<p:nvSpPr>\s*<p:cNvPr id="(\d+)"/g)].map((m) => Number(m[1])));
@@ -39,6 +57,9 @@ function construir(slideXml, spec) {
       const p = { float: 'M 0 0 L 0 -0.012 E', drift: 'M 0 0 L 0.04 0.03 E', run: `M 0 0 L ${(e.dist ?? 0.1).toFixed(4)} 0 E` }[kind];
       const rev = kind === 'run' ? '' : 'autoRev="1" accel="50000" decel="50000"';
       return ['path', 0, `<p:animMotion origin="layout" path="${p}" pathEditMode="relative" ptsTypes="AA">${bhvr(spid, dur, null, `${rev} repeatCount="indefinite" fill="hold"`)}</p:animMotion>`];
+    }
+    if (kind === 'sway') { // feixe de luz balançando (refletor)
+      return ['emph', 8, `<p:animRot by="${e.graus ? Math.round(e.graus * 60000) : 360000}">${bhvr(spid, dur, 'r', 'autoRev="1" repeatCount="indefinite" fill="hold" accel="50000" decel="50000"')}</p:animRot>`];
     }
     const by = { kb: 110000, pulse: 150000, breathe: 112000 }[kind];
     const extra = kind === 'kb' ? 'fill="hold"' : 'autoRev="1" repeatCount="indefinite" fill="hold" accel="50000" decel="50000"';
@@ -84,19 +105,21 @@ function construir(slideXml, spec) {
       '<p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>' +
       videos + '</p:childTnLst></p:cTn></p:par></p:tnLst>' + (bld ? `<p:bldLst>${bld}</p:bldLst>` : '') + '</p:timing>'
     : '';
-  const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
-  const trans = spec.transition === 'morph'
-    ? `<mc:AlternateContent ${MC}><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159">` +
-      '<p:transition spd="slow" p14:dur="2000" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"><p159:morph option="byObject"/></p:transition>' +
-      '</mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>'
-    : `<mc:AlternateContent ${MC}><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14">` +
-      '<p:transition spd="slow" p14:dur="1600"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>';
+  const trans = transicao(spec.transition);
 
   let x = slideXml.replace('</p:clrMapOvr>', '</p:clrMapOvr>' + trans + timing);
-  // Tela do iPhone com cantos arredondados (vídeo ou print).
-  x = x.replace(/(name="!!screen"[\s\S]*?<a:prstGeom prst=")rect"><a:avLst\/>/, '$1roundRect"><a:avLst><a:gd name="adj" fmla="val 15116"/></a:avLst>');
-  // Brilho difuso: borda suavizada na cor da marca.
-  x = x.replace(/(name="glow_\d+"[\s\S]*?)<\/p:spPr>/g, '$1<a:effectLst><a:softEdge rad="1270000"/></a:effectLst></p:spPr>');
+  // Tela do iPhone e painéis de mídia com cantos arredondados (vídeo ou imagem).
+  x = x.split('<p:pic>').map((parte, k) => {
+    if (!k) return parte;
+    const m = parte.match(/name="(!!screen|rr_\d+)"/);
+    if (!m) return parte;
+    const adj = m[1] === '!!screen' ? 15116 : 6000;
+    return parte.replace(/<a:prstGeom prst="rect"><a:avLst\/>/, `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst>`);
+  }).join('<p:pic>');
+  // Luzes difusas: borda suavizada (brilho grande, desfoque médio, bokeh pequeno).
+  for (const [pref, rad] of [['glow', 1270000], ['blur', 500000], ['bk', 120000]]) {
+    x = x.replace(new RegExp(`(name="${pref}_\\d+"[\\s\\S]*?)<\\/p:spPr>`, 'g'), `$1<a:effectLst><a:softEdge rad="${rad}"/></a:effectLst></p:spPr>`);
+  }
   // pptxgenjs escreve um <a:pPr> perdido entre runs do mesmo parágrafo.
   x = x.replace(/(<\/a:r>)<a:pPr indent="0" marL="0"><a:buNone\/><\/a:pPr>/g, '$1');
   return x;

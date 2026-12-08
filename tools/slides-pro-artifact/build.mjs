@@ -3,7 +3,7 @@
 //   npm i --no-save esbuild@0.24.0 pdfjs-dist@3.11.174
 //   node tools/slides-pro-artifact/build.mjs
 // Saída em output/slides-pro-artifact/ (fora do Git): publique essa pasta inteira como artefato,
-// com as capacidades "sample" (IA) e "downloads" (baixar o PPTX). Ver docs/SLIDES-PRO-ARTEFATO.md.
+// com as capacidades "sample" (IA), "downloads" (baixar PPTX e HTML) e "dictation" (ditado). Ver docs/SLIDES-PRO-ARTEFATO.md.
 import { build } from 'esbuild';
 import { readFile, mkdir, cp } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -34,14 +34,13 @@ await build({
       b.onLoad({ filter: /.*/, namespace: 'shim' }, (a) => ({ contents: shims[a.path] || 'export default {}', resolveDir: REPO }));
       b.onLoad({ filter: /slides-pro[\\/](pptx|timing)\.mjs$/ }, async (a) => ({
         contents: (await readFile(a.path, 'utf8'))
-          .replaceAll("'nodebuffer'", "'uint8array'")
-          .replace('cur.addImage({ ...o, objectName: name })', "cur.addImage({ altText: 'imagem', ...o, objectName: name })"),
+          .replaceAll("'nodebuffer'", "'uint8array'"),
         loader: 'js',
       }));
     },
   }],
 });
-await cp(path.join(AQUI, 'index.html'), path.join(SAIDA, 'index.html'));
+for (const f of ['index.html', 'app.js']) await cp(path.join(AQUI, f), path.join(SAIDA, f));
 for (const f of ['pdf.min.js', 'pdf.worker.min.js']) await cp(path.join(REPO, 'node_modules/pdfjs-dist/build', f), path.join(SAIDA, f));
 const ASSETS = path.join(REPO, 'assets/slides-pro');
 await mkdir(path.join(SAIDA, 'assets'), { recursive: true });

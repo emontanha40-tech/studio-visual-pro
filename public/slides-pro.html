@@ -21,6 +21,16 @@
     @keyframes sp-run{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
     @media (prefers-reduced-motion:reduce){.sp-prog i{animation:none;width:100%}}
     input[type=color].ctl{padding:4px;width:88px}
+    .sp-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+    .sp-acoes .btn{min-height:44px}
+    #sp-gravar[aria-pressed=true]{background:#9b1c1c;color:#fff;border-color:#9b1c1c}
+    .sp-nota{display:block;font-size:13px;margin-top:6px}
+    .sp-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0 16px}
+    .sp-preset{text-align:left;border:1.5px solid #d6dedc;border-radius:12px;padding:12px 14px;background:#fff;cursor:pointer;font:inherit;transition:border-color .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
+    .sp-preset strong{display:block;font-size:15px}
+    .sp-preset span{display:block;font-size:13px;color:#4b5563;margin-top:4px}
+    .sp-preset[aria-checked=true]{border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.15)}
+    .sp-preset:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
   </style>
 </head>
 <body>
@@ -29,7 +39,7 @@
       <div>
         <p class="eyebrow">09 · GERADOR DE SLIDES PRO</p>
         <h1>Da ideia ao PowerPoint animado, em um clique</h1>
-        <p class="lead">Mande o tema, o conteúdo (pode vir do seu ChatGPT) e os arquivos. Nossas IAs refinam a ideia com as regras do SVP e o motor entrega um PPTX com animações, vídeos no iPhone e notas do apresentador.</p>
+        <p class="lead">Mande o tema e o conteúdo (escrito, em arquivo ou falado) e os arquivos que ajudam a mostrar a ideia. Nossas IAs refinam tudo com as regras do SVP e o motor entrega o PowerPoint animado e a mesma apresentação na web, com cenas cinematográficas, vídeos em movimento e notas do apresentador.</p>
       </div>
     </header>
 
@@ -41,8 +51,15 @@
           <input class="ctl" id="sp-tema" maxlength="300" placeholder="Ex.: Lançamento do app da igreja para a liderança" required>
         </div>
         <div class="field full">
-          <label class="lbl" for="sp-conteudo">Conteúdo (texto livre, roteiro, transcrição de áudio ou resposta do ChatGPT)</label>
-          <textarea class="ctl" id="sp-conteudo" rows="9" maxlength="20000" placeholder="Cole aqui tudo o que quer falar. Não precisa estar organizado."></textarea>
+          <label class="lbl" for="sp-conteudo">Conteúdo</label>
+          <textarea class="ctl" id="sp-conteudo" rows="9" maxlength="20000" placeholder="Cole aqui tudo o que quer falar (roteiro, anotações, resposta do ChatGPT). Não precisa estar organizado."></textarea>
+          <div class="sp-acoes">
+            <button type="button" class="btn btn-secondary" id="sp-gravar" aria-pressed="false">🎙️ Gravar áudio</button>
+            <label class="btn btn-secondary" for="sp-files-conteudo">📎 Anexar arquivo, foto ou áudio</label>
+            <input id="sp-files-conteudo" type="file" multiple hidden accept="audio/*,video/*,image/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
+            <span id="sp-rec-status" class="muted" role="status" aria-live="polite"></span>
+          </div>
+          <p class="muted sp-nota">Pode falar em vez de escrever: o áudio é transcrito e a nossa engenharia de prompt organiza tudo em um briefing por blocos (público, objetivo, mensagem central, blocos e chamada final) antes de montar os slides.</p>
         </div>
         <div class="field">
           <label class="lbl" for="sp-publico">Para quem é</label>
@@ -50,11 +67,11 @@
         </div>
         <div class="field">
           <label class="lbl" for="sp-marca">Nome da marca, projeto ou igreja</label>
-          <input class="ctl" id="sp-marca" maxlength="40" placeholder="Ex.: Ayon">
+          <input class="ctl" id="sp-marca" maxlength="40" placeholder="Ex.: Igreja Vida Nova">
         </div>
         <div class="field">
           <label class="lbl" for="sp-boas">Boas-vindas na capa (opcional)</label>
-          <input class="ctl" id="sp-boas" maxlength="120" placeholder="Ex.: JMA Tecnologia ao grupo Apsel Tech">
+          <input class="ctl" id="sp-boas" maxlength="120" placeholder="Ex.: Bem-vindos, líderes da região Sul">
         </div>
         <div class="field">
           <label class="lbl" for="sp-cor">Cor da marca</label>
@@ -65,26 +82,37 @@
           <input class="ctl" id="sp-duracao" type="number" min="5" max="90" value="20">
         </div>
         <div class="field">
-          <label class="lbl" for="sp-logo">Logo (PNG transparente, opcional)</label>
+          <label class="lbl" for="sp-logo">Logo institucional (igreja, associação ou projeto)</label>
           <input class="ctl" id="sp-logo" type="file" accept="image/*">
+          <span class="muted sp-nota">A logo oficial de vocês, de preferência PNG com fundo transparente. Ela entra exatamente como foi enviada: a IA nunca cria nem altera logos.</span>
           <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span>
         </div>
       </div>
     </section>
 
     <section class="card">
-      <h2>2. Arquivos de base</h2>
-      <p class="muted">Vídeos de qualquer formato (gravação de tela do iPhone, MOV, MP4, WebM…) entram dentro do iPhone animado. Prints verticais também. Fotos horizontais viram fundo das capas. PDF e texto viram conteúdo. Até 12 arquivos, 300 MB cada.</p>
+      <h2>2. Estilo</h2>
+      <p class="muted">O preset é um ponto de partida. As regras do SVP ficam por trás de todos eles e cada geração cria uma direção de arte nova: nada é copiado de outra palestra.</p>
+      <div class="sp-presets" id="sp-presets" role="radiogroup" aria-label="Preset de estilo"></div>
+      <div class="field full">
+        <label class="lbl" for="sp-direcao">Algum pedido de estilo? (opcional)</label>
+        <input class="ctl" id="sp-direcao" maxlength="400" placeholder="Ex.: clima de culto à noite, luzes quentes, bem minimalista">
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. Arquivos que complementam a ideia</h2>
+      <p class="muted">Gravações de tela do celular, vídeos, prints e fotos ajudam a mostrar o que você vai falar. O motor escolhe onde cada um entra: dentro do iPhone animado, como fundo em câmera lenta, em painéis ou mosaicos. Vídeos entram sem áudio. PDF e texto viram conteúdo; áudios são transcritos. Até 12 arquivos, 300 MB cada.</p>
       <label class="sp-drop" id="sp-drop" for="sp-files">
         <strong>Arraste os arquivos aqui</strong> ou toque para escolher
-        <input id="sp-files" type="file" multiple hidden accept="video/*,image/*,application/pdf,text/plain,.md,.mov,.heic">
+        <input id="sp-files" type="file" multiple hidden accept="video/*,image/*,audio/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
       </label>
       <ul class="sp-list" id="sp-list" aria-live="polite"></ul>
-      <p class="muted">Vídeos entram sem áudio. Confira antes se não aparecem e-mails, telefones ou conversas pessoais.</p>
+      <p class="muted">Confira antes se não aparecem e-mails, telefones ou conversas pessoais nos vídeos e prints.</p>
     </section>
 
     <section class="card ai-card">
-      <h2>3. Gerar</h2>
+      <h2>4. Gerar</h2>
       <p class="muted" id="sp-modo">Verificando IAs disponíveis…</p>
       <div class="row">
         <button type="button" id="sp-gerar" class="btn btn-primary">Gerar apresentação</button>
@@ -94,11 +122,13 @@
       <div class="sp-result" id="sp-result" hidden>
         <div class="row">
           <a id="sp-baixar" class="btn btn-primary" href="#" download>Baixar PowerPoint (.pptx)</a>
+          <a id="sp-web" class="btn btn-primary" href="#" target="_blank" rel="noopener">▶ Web animada</a>
+          <a id="sp-web-baixar" class="btn btn-secondary" href="#" download>Baixar web animada (.html)</a>
           <button type="button" id="sp-outra" class="btn btn-secondary">Gerar outra versão</button>
         </div>
         <p class="muted" id="sp-info"></p>
         <ul class="sp-slides" id="sp-slides"></ul>
-        <p class="muted">Abra no PowerPoint e aperte F5: as animações e vídeos rodam no modo Apresentação. A transição Morph exige PowerPoint 2019 ou Microsoft 365.</p>
+        <p class="muted">As duas versões saem das mesmas cenas. PowerPoint: abra e aperte F5 (as animações e vídeos rodam no modo Apresentação; em versões antigas a transição Morph vira um esmaecimento). Web animada: abre em qualquer navegador; avance com clique, setas ou espaço, F para tela cheia e N para as notas.</p>
       </div>
     </section>
   </main>

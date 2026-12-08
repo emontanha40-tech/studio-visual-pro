@@ -13,7 +13,13 @@ const JSZip = require('jszip');
 const { buildPalette } = await import('../src/slides-pro/palette.mjs');
 const { RoteiroSchema, BriefingSchema } = await import('../src/slides-pro/schema.mjs');
 const { roteiroLocal, planejar, copiasDaReferencia } = await import('../src/slides-pro/planner.mjs');
-const { renderizarPptx } = await import('../src/slides-pro/pptx.mjs');
+const { renderizarPptx, ASSETS_PADRAO } = await import('../src/slides-pro/pptx.mjs');
+const { caber, medir, quebrarLinhas } = await import('../src/slides-pro/texto.mjs');
+const { planejarCenas, montar } = await import('../src/slides-pro/layout.mjs');
+const { escreverWeb } = await import('../src/slides-pro/web.mjs');
+const { PRESETS } = await import('../src/slides-pro/presets.mjs');
+const { clienteMcp, transcreverAudio, gerarImagem, limiteImagens } = await import('../src/slides-pro/ia.mjs');
+const { numerosInventados } = await import('../src/slides-pro/planner.mjs');
 const { gerarApresentacao } = await import('../src/slides-pro/index.mjs');
 const { salvarAnexo } = await import('../src/slides-pro/media.mjs');
 const { createServer } = await import('../server.mjs');
@@ -22,8 +28,8 @@ const ROTEIRO = {
   titulo: 'Teste', marca: 'TESTE',
   slides: [
     { tipo: 'capa', boasVindas: 'Sejam bem-vindos', titulo: 'Ayon', subtitulo: 'Tudo em um só lugar.' },
-    { tipo: 'iphone', eyebrow: 'Visão', titulo: 'Uma comunidade. Um app.', itens: [{ icone: 'casa', texto: 'Centralizada' }], etiquetas: [{ icone: 'check', texto: 'Ativo' }] },
-    { tipo: 'iphone', eyebrow: 'Silos', titulo: 'Todos os sistemas. Um toque.', itens: [{ icone: 'email', texto: 'E-mail' }] },
+    { tipo: 'iphone', midia: 0, eyebrow: 'Visão', titulo: 'Uma comunidade. Um app.', itens: [{ icone: 'casa', texto: 'Centralizada' }], etiquetas: [{ icone: 'check', texto: 'Ativo' }] },
+    { tipo: 'iphone', midia: 0, eyebrow: 'Silos', titulo: 'Todos os sistemas. Um toque.', itens: [{ icone: 'email', texto: 'E-mail' }] },
     { tipo: 'divisoria', rotulo: 'Bloco 02', titulo: 'Governança', frase: 'O gestor decide.' },
     { tipo: 'cartoes', eyebrow: 'Perfis', titulo: 'Cada pessoa vê o que precisa.', cartoes: [{ icone: 'usuarios', nome: 'Diretoria' }, { icone: 'usuarios', nome: 'Membro', destaque: true }] },
     { tipo: 'fluxo', eyebrow: 'Acesso', titulo: 'Entrou. Pronto.', etapas: [{ icone: 'usuarios', texto: 'Cadastra' }, { icone: 'chave', texto: 'Entra' }, { icone: 'raio', texto: 'Ajusta' }], frase: 'Sem senha.' },
@@ -33,6 +39,10 @@ const ROTEIRO = {
     { tipo: 'cta', chamada: 'Venham', titulo: 'All in.', frase: 'Juntos.' },
   ],
 };
+
+// Uma "tela" de celular de teste: metadados + variante pronta (no servidor vem do FFmpeg).
+const TELA = [{ nome: 'tela.png', tipo: 'imagem', w: 900, h: 1600 }];
+const telaPronta = () => ({ tipo: 'imagem', path: ASSETS_PADRAO.bloom, w: 516, h: 1164 });
 
 const NEUTRO = {
   titulo: 'Retiro de jovens', marca: 'RETIRO 27',
@@ -96,7 +106,7 @@ test('composição varia com a semente (mesmo roteiro, móveis diferentes)', asy
   const roteiro = RoteiroSchema.parse(NEUTRO);
   const xmls = new Set();
   for (const semente of [1, 2, 3, 4, 5, 6]) {
-    const zip = await JSZip.loadAsync(await renderizarPptx(roteiro, { cor: '#C2410C', semente, midia: {} }));
+    const zip = await JSZip.loadAsync(await renderizarPptx(roteiro, { cor: '#C2410C', semente }));
     xmls.add((await zip.file('ppt/slides/slide1.xml').async('string')).replace(/id="\d+"/g, ''));
   }
   assert.ok(xmls.size >= 2, 'capas diferentes entre sementes');
@@ -111,7 +121,7 @@ test('planejar: IA fora do ar cai no roteirizador local com aviso', async () => 
 
 test('PPTX: todos os tipos com animações nativas, Morph entre iPhones, notas e sem pastas no ZIP', async () => {
   const roteiro = RoteiroSchema.parse({ ...ROTEIRO, slides: ROTEIRO.slides.map((s) => ({ ...s, notas: '(1 min) fala' })) });
-  const buf = await renderizarPptx(roteiro, { cor: '#2F6FE4', semente: 3, midia: {} });
+  const buf = await renderizarPptx(roteiro, { cor: '#2F6FE4', semente: 3, midias: TELA, midia: telaPronta });
   const zip = await JSZip.loadAsync(buf);
   const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
   assert.equal(slides.length, ROTEIRO.slides.length);
@@ -137,9 +147,10 @@ test('anexo de vídeo de qualquer formato vira MP4 da tela e toca sozinho no sli
   } catch { t.skip('ffmpeg indisponível'); return; }
   const { readFileSync } = await import('node:fs');
   const a = await salvarAnexo(readFileSync(mov), { nome: 'tela.mov' });
-  assert.equal(a.uso, 'tela');
+  assert.equal(a.uso, 'midia');
+  assert.equal(a.tipo, 'video');
   const r = await gerarApresentacao({ tema: 'Teste vídeo', anexos: [a.id], semente: 1 }, {
-    roteiro: { titulo: 'Vídeo', slides: [{ tipo: 'capa', titulo: 'Oi' }, { tipo: 'iphone', eyebrow: 'App', titulo: 'Veja', itens: [], video: 0 }, { tipo: 'cta', chamada: 'Fim', titulo: 'Tchau' }] },
+    roteiro: { titulo: 'Vídeo', slides: [{ tipo: 'capa', titulo: 'Oi' }, { tipo: 'iphone', eyebrow: 'App', titulo: 'Veja', itens: [], midia: 0 }, { tipo: 'cta', chamada: 'Fim', titulo: 'Tchau' }] },
   });
   const zip = await JSZip.loadAsync(readFileSync(r.caminho));
   assert.ok(Object.keys(zip.files).some((n) => /\.mp4$/.test(n)));
@@ -147,6 +158,9 @@ test('anexo de vídeo de qualquer formato vira MP4 da tela e toca sozinho no sli
   assert.match(s2, /playFrom\(0\.0\)/);
   assert.match(s2, /repeatCount="indefinite"/);
   assert.match(s2, /roundRect/);
+  const html = readFileSync(r.caminhoWeb, 'utf8');
+  assert.match(html, /<video[^>]+data:video\/mp4;base64,/);
+  assert.match(html, /muted/);
 });
 
 test('API: status, anexo, geração (um lote por vez) e download', async () => {
@@ -204,4 +218,99 @@ test('MCP: initialize, lista ferramentas e entrega as regras', async () => {
   assert.deepEqual(por[2].result.tools.map((t) => t.name), ['regras_slides_pro', 'gerar_slides_pro']);
   assert.match(por[3].result.content[0].text, /Gerador de Slides PRO/);
   assert.equal(por[4].result.isError, true, 'arquivo fora das pastas liberadas é recusado');
+});
+
+// ---------------- v2: habilidades, presets, web animada, porta de IA ----------------
+
+test('texto: caber reduz o corpo até o título caber na caixa, sem estourar', () => {
+  const t = 'Uma comunidade inteira conectada em um único aplicativo simples';
+  const r = caber(t, { w: 5, h: 1.6, max: 60, bold: true });
+  assert.ok(r.pt < 60 && r.pt >= 10);
+  assert.ok(r.linhas * r.pt * 1.2 / 72 <= 1.6 + 1e-6);
+  for (const l of quebrarLinhas(t, r.pt, true, 5 * 0.97)) assert.ok(medir(l, r.pt, true) <= 5 * 1.001);
+  assert.equal(caber('Oi', { w: 5, h: 2, max: 60 }).pt, 60);
+});
+
+test('presets: cada preset gera cenas e transições do próprio repertório; semente muda o plano', () => {
+  const roteiro = RoteiroSchema.parse(ROTEIRO);
+  for (const [id, P] of Object.entries(PRESETS)) {
+    const plano = planejarCenas(roteiro, { preset: id, semente: 9, midias: TELA });
+    plano.forEach((p, i) => {
+      assert.ok(p.cena, `${id} slide ${i + 1} sem cena`);
+      if (p.transicao !== 'morph' && i > 0 && !roteiro.slides[i].transicao) assert.ok(P.transicoes.includes(p.transicao), `${id}: ${p.transicao}`);
+    });
+  }
+  const a = JSON.stringify(planejarCenas(roteiro, { preset: 'surpresa', semente: 1, midias: TELA }));
+  const b = JSON.stringify(planejarCenas(roteiro, { preset: 'surpresa', semente: 2, midias: TELA }));
+  assert.notEqual(a, b);
+});
+
+test('PPTX e web saem das mesmas cenas: mesmos slides, mesmos grupos de clique e transições', async () => {
+  const roteiro = RoteiroSchema.parse(ROTEIRO);
+  const plano = planejarCenas(roteiro, { preset: 'cinematico', semente: 4, midias: TELA });
+  const cena = montar(roteiro, { cor: '#2F6FE4', semente: 4, plano, midia: telaPronta, icone: (n) => 'image/png;base64,' + n, assets: ASSETS_PADRAO });
+  const html = escreverWeb(cena, (p) => 'data:image/png;base64,AAAA' + (p ? '' : ''));
+  assert.match(html, /^<!doctype html>/i);
+  assert.equal((html.match(/class="sl[ "]/g) || []).length, cena.slides.length);
+  for (const [i, sl] of cena.slides.entries()) {
+    const cliques = sl.spec.groups.filter((g) => g.click).length;
+    const m = html.match(new RegExp(`data-i="${i}"[^>]*data-p="(\\d+)"`)) || html.match(new RegExp(`data-p="(\\d+)"[^>]*data-i="${i}"`));
+    assert.ok(m, `slide ${i + 1} sem passos`);
+    assert.equal(Number(m[1]), cliques, `slide ${i + 1}: passos web ≠ cliques PPTX`);
+  }
+  assert.doesNotMatch(html, /<script[^>]+src=/, 'web animada autocontida');
+  assert.doesNotMatch(html, /https?:\/\//, 'sem chamadas de rede');
+  assert.match(html, /prefers-reduced-motion/);
+});
+
+test('honestidade: número que o cliente não deu é apontado', () => {
+  const r = { slides: [{ tipo: 'numero', numero: '320', legenda: 'membros' }, { tipo: 'numero', numero: '95%', legenda: 'satisfação' }] };
+  assert.deepEqual(numerosInventados(r, 'Já temos 320 membros no teste.'), ['95%']);
+});
+
+function fetchFalso(respostas) {
+  const chamadas = [];
+  const f = async (url, init) => {
+    const body = init.body instanceof FormData ? null : JSON.parse(init.body || 'null');
+    chamadas.push({ url, headers: init.headers, body });
+    const r = respostas(body, url);
+    return new Response(r.corpo ?? '', { status: r.status ?? 200, headers: r.headers ?? { 'content-type': 'application/json' } });
+  };
+  f.chamadas = chamadas;
+  return f;
+}
+
+test('porta MCP: initialize → initialized → tools/call (SSE), com sessão e token', async () => {
+  const env = { SVP_IA_MCP_URL: 'http://hub.local/mcp', SVP_IA_MCP_TOKEN: 'tk' };
+  const f = fetchFalso((b) => {
+    if (b.method === 'initialize') return { corpo: JSON.stringify({ jsonrpc: '2.0', id: b.id, result: { protocolVersion: '2025-06-18' } }), headers: { 'content-type': 'application/json', 'mcp-session-id': 'S1' } };
+    if (b.method === 'notifications/initialized') return { status: 202 };
+    return { corpo: `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: b.id, result: { content: [{ type: 'text', text: 'olá' }] } })}\n\n`, headers: { 'content-type': 'text/event-stream' } };
+  });
+  const c = await clienteMcp({ env, fetchImpl: f }).chamar('gerar_texto', { prompt: 'x' });
+  assert.deepEqual(c, [{ type: 'text', text: 'olá' }]);
+  assert.deepEqual(f.chamadas.map((x) => x.body.method), ['initialize', 'notifications/initialized', 'tools/call']);
+  assert.equal(f.chamadas[2].headers['mcp-session-id'], 'S1');
+  assert.equal(f.chamadas[0].headers.authorization, 'Bearer tk');
+});
+
+test('áudio: transcrição pelo hub MCP e reserva no Gemini quando o hub falha', async () => {
+  const env = { SVP_IA_MCP_URL: 'http://hub.local/mcp', GEMINI_API_KEY: 'g' };
+  const f = fetchFalso((b, url) => {
+    if (url.includes('generativelanguage')) return { corpo: JSON.stringify({ candidates: [{ content: { parts: [{ text: 'texto do gemini' }] } }] }) };
+    return { status: 500 };
+  });
+  const r = await transcreverAudio(Buffer.from('abc'), 'audio/mpeg', { env, fetchImpl: f });
+  assert.deepEqual(r, { texto: 'texto do gemini', provedor: 'gemini' });
+  await assert.rejects(transcreverAudio(Buffer.from('a'), 'audio/mpeg', { env: {}, fetchImpl: f }), /nenhum provedor/);
+});
+
+test('imagens por IA: desligadas sem orçamento; prompt sempre leva a guarda (sem rostos, texto ou logos)', async () => {
+  assert.equal(limiteImagens({}), 0);
+  assert.equal(limiteImagens({ SLIDES_PRO_IMAGENS_MAX: '2' }), 2);
+  const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
+  const f = fetchFalso(() => ({ corpo: JSON.stringify({ predictions: [{ bytesBase64Encoded: png, mimeType: 'image/png' }] }) }));
+  const im = await gerarImagem('pôr do sol sobre a cidade', { env: { GEMINI_API_KEY: 'g' }, fetchImpl: f });
+  assert.equal(im.provedor, 'gemini');
+  assert.match(JSON.stringify(f.chamadas[0].body), /rosto|face/i);
 });
