@@ -112,3 +112,9 @@
   - rodar com IA no servidor (`COM_IA=1`);
   - homologação humana das peças;
   - login/isolamento antes de clientes externos.
+
+## Resumo consolidado até 2026-12-08 (detalhes em PROGRESSO.md)
+- Concluído: Slides PRO + Kit de 12 peças; revisão com aprovação por peça; IA multiprovedor (Claude/Gemini/GPT) com medidor e teto de gasto; portal de briefing (não exposto); painel operacional; modo teste interno (4198/4199, só tailnet); modelos de referência (PNG/JPG/WebP/PDF/PPTX) com perfil validado, paleta aplicada a slides e kit; feed e story com foto nítida no alto e texto embaixo.
+- Verificação atual: `npm run check` ok; 216/216 testes. Teste real de IA no servidor (relato da sessão do servidor, não conferido aqui): geração ~US$ 0,22; razão acumulado ~US$ 0,32 de US$ 1,00.
+- Falta: tipografia e grade do modelo no render; revisão humana do conteúdo real do WhatsApp em `/revisao`; homologação no iPhone, PowerPoint e gráfica; hub do Assessor Studio sem ferramentas de IA (só operacionais); backup separado do acervo; domínio/Cloudflare, LGPD, auditoria independente.
+- Regra: a cada fatia, atualizar `PROGRESSO.md`, este arquivo e `MAPA.md` se a estrutura mudar.
