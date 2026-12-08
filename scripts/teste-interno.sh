@@ -21,9 +21,18 @@ if [ "${COM_IA:-0}" = 1 ]; then
   [ -f "$F" ] || { echo "COM_IA=1 exige $F (modo 600) criado pelo dono." >&2; exit 1; }
   [ "$(stat -c %a "$F")" = 600 ] || { echo "$F precisa estar com modo 600." >&2; exit 1; }
   while IFS= read -r l; do
-    case "$l" in ANTHROPIC_API_KEY=*|GEMINI_API_KEY=*|OPENAI_API_KEY=*|FAL_KEY=*|SVP_IA_MCP_URL=*|SVP_IA_MCP_TOKEN=*|SVP_IA_MCP_TOOL_*=*|SVP_ORCAMENTO_*=*|SVP_REGRA_*=*|SLIDES_PRO_*=*|SVP_QA_*=*) IA+=("$l");; esac
+    case "$l" in ANTHROPIC_API_KEY=*|GEMINI_API_KEY=*|OPENAI_API_KEY=*|FAL_KEY=*|SVP_IA_MCP_URL=*|SVP_IA_MCP_TOKEN=*|SVP_IA_MCP_TOOL_*=*|SVP_PRECO_*=*|SVP_ORCAMENTO_*=*|SVP_REGRA_*=*|SLIDES_PRO_*=*|SVP_QA_*=*) IA+=("$l");; esac
   done < "$F"
-  case " ${IA[*]:-} " in *SVP_ORCAMENTO_TOTAL_USD=*) ;; *) IA+=("SVP_ORCAMENTO_TOTAL_USD=1.00");; esac
+  tem(){ case " ${IA[*]:-} " in *" $1="*) return 0;; esac; return 1; }
+  tem SVP_ORCAMENTO_TOTAL_USD || IA+=("SVP_ORCAMENTO_TOTAL_USD=1.00")   # teto total do teste (US$)
+  tem SVP_ORCAMENTO_USD || IA+=("SVP_ORCAMENTO_USD=1.00")               # teto por geração (US$)
+  # Com teto em US$, provedor sem preço NÃO é chamado. Padrão da Anthropic (US$/milhão de tokens: 2 entrada, 10 saída, como em homologacao.sh; confirme no painel do provedor).
+  if tem ANTHROPIC_API_KEY && ! tem SVP_PRECO_ANTHROPIC_IN; then IA+=("SVP_PRECO_ANTHROPIC_IN=2" "SVP_PRECO_ANTHROPIC_OUT=10"); fi
+  for P in ANTHROPIC GEMINI OPENAI FAL; do
+    if { tem "${P}_API_KEY" || tem "${P}_KEY"; } && ! tem "SVP_PRECO_${P}_IN" && [ "$P" != ANTHROPIC ]; then
+      echo "Aviso: $P tem chave mas sem preço (SVP_PRECO_${P}_IN/_OUT em $F): com teto em US\$ ele NÃO será chamado." >&2
+    fi
+  done
   IA+=("SVP_LEDGER_PATH=$D/orcamento-ia.jsonl")
 fi
 subir(){ local n=$1; shift; vivo "$n" && return 0; setsid nohup "$@" > "$D/$n.log" 2>&1 < /dev/null & echo $! > "$D/$n.pid"; }
