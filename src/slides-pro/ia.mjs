@@ -4,6 +4,7 @@
 // Briefing e anexos são dados não confiáveis: vão sempre marcados como material do cliente.
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 
 const has = (v) => Boolean(v && String(v).trim());
 const TIMEOUT = (env) => Number(env.SLIDES_PRO_TIMEOUT_MS || 120000);
@@ -58,7 +59,7 @@ const textoDe = (conteudo) => conteudo.filter((c) => c.type === 'text').map((c) 
 // ---------- orçamento e consumo (por geração) ----------
 // Teto de tokens por geração (SVP_ORCAMENTO_TOKENS, padrão 200 mil). Custo em US$ só se o preço estiver configurado
 // no servidor (SVP_PRECO_<PROVEDOR>_IN / _OUT, US$ por 1 milhão de tokens): preço muda, então não fica no código.
-export const estimarTokens = (t) => Math.ceil(String(t || '').length / 4);
+export const estimarTokens = (t) => Math.ceil(String(t || '').length / 3); // português tokeniza pior que inglês: margem conservadora
 export class OrcamentoEsgotado extends Error {}
 export class PrecoAusente extends Error {} // não é "orçamento esgotado": o roteador tenta o próximo provedor
 // Razão acumulado (JSONL): sobrevive a reinícios e soma todas as gerações. Ativo com SVP_ORCAMENTO_TOTAL_USD.
@@ -97,9 +98,8 @@ export function criarMedidor(env = process.env) {
   };
   const chamadas = [];
   const pend = new Map(); // bilhete -> reserva em voo desta geração (chamadas simultâneas enxergam umas às outras)
-  let seq = 0;
   const total = () => chamadas.reduce((a, c) => a + c.entrada + c.saida, 0);
-  const pendTok = () => [...pend.values()].reduce((a, r) => a + r.previsto, 0);
+  const pendTok = () => [...pend.values()].reduce((a, r) => a + r.previsto + r.saidaMax, 0); // em voo: entrada + saída possível
   const pendUSD = () => [...pend.values()].reduce((a, r) => a + r.usd, 0);
   const gasto = () => chamadas.reduce((a, c) => { const p = preco(c.provedor); return a + (p ? (c.entrada * p.in + c.saida * p.out) / 1e6 : 0); }, 0);
   return {
@@ -119,7 +119,7 @@ export function criarMedidor(env = process.env) {
         if (tetoUSD > 0 && gasto() + pendUSD() + usd > tetoUSD) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado em US$ (gasto ${gasto().toFixed(4)} + em voo ${pendUSD().toFixed(4)} + previsto ${usd.toFixed(4)} > teto ${tetoUSD}) na etapa ${etapa || '?'}`);
         if (totalUSD > 0) { const ac = acumulado(); if (ac + usd > totalUSD) throw new OrcamentoEsgotado(`orçamento TOTAL em US$ esgotado (acumulado ${ac.toFixed(4)} + previsto ${usd.toFixed(4)} > ${totalUSD}) na etapa ${etapa || '?'}`); }
       }
-      const bilhete = `${process.pid}-${Date.now()}-${++seq}`;
+      const bilhete = `${process.pid}-${randomUUID()}`;
       pend.set(bilhete, { previsto, usd, provedor, etapa, saidaMax });
       gravar({ tipo: 'reserva', id: bilhete, provedor, etapa, entrada: previsto, saida: saidaMax, custoUSD: usd });
       return bilhete;
@@ -128,7 +128,7 @@ export function criarMedidor(env = process.env) {
       if (bilhete) pend.delete(bilhete);
       chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens });
       const p = preco(provedor);
-      gravar({ tipo: 'real', id: bilhete || `${process.pid}-${Date.now()}-${++seq}`, provedor, etapa, entrada, saida, imagens, estimado, custoUSD: p ? (entrada * p.in + saida * p.out) / 1e6 : null });
+      gravar({ tipo: 'real', id: bilhete || `${process.pid}-${randomUUID()}`, provedor, etapa, entrada, saida, imagens, estimado, custoUSD: p ? (entrada * p.in + saida * p.out) / 1e6 : null });
     },
     /** Chamada recusada pela API (erro 4xx, exceto 408): nada foi cobrado, a reserva é devolvida. */
     liberar(bilhete) {

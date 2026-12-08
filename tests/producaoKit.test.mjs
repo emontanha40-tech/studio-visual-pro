@@ -161,3 +161,16 @@ test('medidor: teto TOTAL em US$ — reserva prévia, chamadas simultâneas, fal
   fs.writeFileSync(env.SVP_LEDGER_PATH, 'lixo\n');
   assert.throws(() => criarMedidor(env).reservar(10, 'kit', 'anthropic', op), /ilegível/);
 });
+
+test('medidor: bilhetes únicos (UUID), tokens em voo contam a saída e rota de campanhas é bloqueada em modo de orçamento', async () => {
+  const m = criarMedidor({ SVP_ORCAMENTO_TOKENS: '18500' });
+  const b1 = m.reservar(1000, 'a', 'anthropic', { saidaMax: 8000 }), b2 = m.reservar(1000, 'b', 'anthropic', { saidaMax: 8000 });
+  assert.notEqual(b1, b2);
+  assert.throws(() => m.reservar(1000, 'c', 'anthropic', { saidaMax: 8000 }), /tokens/); // 18000 em voo + 1000 > 18500
+  const { createServer } = await import('../server.mjs');
+  const server = createServer({ env: { SVP_ORCAMENTO_TOTAL_USD: '2' } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const r = await fetch(`http://127.0.0.1:${server.address().port}/api/campaigns`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(r.status, 403);
+  server.close();
+});

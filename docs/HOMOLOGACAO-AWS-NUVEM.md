@@ -24,12 +24,14 @@ Contexto (08/12/2026): a produção está no AWS Lightsail `connect-projetos` (U
 - **Falhas:** erro 4xx (exceto 408) devolve a reserva; timeout, queda de rede, 5xx ou resposta ilegível ficam **cobrados pelo valor reservado** (falha ambígua = cobrada). Reserva sem liquidação (processo caiu) continua contada.
 - **Liquidação:** o uso real (`usage` da API) substitui a reserva.
 - **Falha fechada:** razão ilegível bloqueia toda chamada paga. Sem preço configurado, o provedor não é chamado.
+- **Cobertura:** a geração de apresentação e kit, o QA por visão e o chat do CEO passam pelo medidor. Com o orçamento total ativo, `/api/campaigns` (fila antiga de campanhas, que chama IA fora do medidor) responde 403. Os bilhetes usam UUID; os tokens em voo contam entrada e saída; a estimativa de entrada usa 1 token a cada 3 caracteres (português).
+- **Só a Anthropic na homologação:** Gemini e OpenAI não recebem limite de saída (a reserva não seria um teto real) e o Gemini cobra tokens de raciocínio fora da conta; por isso só a chave da Anthropic é carregada.
 - **Limites conhecidos:** o razão protege um único processo do servidor; geração de imagem e transcrição de áudio não passam pelo medidor (desligadas na homologação). O limite do workspace da Anthropic (US$ 5) é a proteção final, e o consumo deve ser conferido no console.
 
 ## Procedimento automatizado (no Lightsail, em `svp-homologacao`)
 1. **Única etapa humana:** `bash scripts/svp-chave.sh` (digita a chave, sem eco; ela é validada e gravada em `~/.config/svp/anthropic.key`, permissão 600, fora do repositório).
 2. `bash scripts/svp-hom.sh iniciar`: valida a chave (HTTP 200), confere a porta 4183, sobe o servidor só com IA da cópia e mostra o orçamento.
-3. `bash scripts/svp-hom.sh gerar`: gera o Esperança Viva (12 peças e apresentação) pelo mesmo caminho da tela; recusa o modo local; grava o relatório em `output/homologacao-relatorio/`.
+3. `bash scripts/svp-hom.sh gerar`: gera o Esperança Viva (12 peças e apresentação) pelo mesmo caminho da tela, em uma só tentativa e sem o limite de 300 s do `fetch` (repetir duplicaria o custo); recusa o modo local; grava o relatório em `output/homologacao-relatorio/`.
 4. `bash scripts/svp-hom.sh status` e `parar` (para só o PID da cópia, verificado pelo diretório).
 5. Revisão e aprovação humana: `http://100.82.176.70:4183/revisao` (Dell e iPhone, mesma conta do Tailscale).
 

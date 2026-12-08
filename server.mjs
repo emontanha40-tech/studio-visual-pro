@@ -253,6 +253,8 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     }
 
     if (req.method === 'POST' && pathname === '/api/campaigns') {
+      // Com orçamento total ativo (homologação), esta fila chama IA FORA do medidor: bloqueada até ser medida.
+      if (Number(env.SVP_ORCAMENTO_TOTAL_USD) > 0) { sendJson(res, 403, { erro: 'Rota fora do controle de orçamento da homologação (SVP_ORCAMENTO_TOTAL_USD). Use /api/slides-pro/gerar.' }); return; }
       try {
         const brief = await readJsonBody(req);
         const queue = activeQueue ?? (activeQueue = getDefaultQueue());

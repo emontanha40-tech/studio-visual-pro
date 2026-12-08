@@ -2,6 +2,7 @@
 // Recusa rodar em modo local: nunca apresenta resultado sem IA como se fosse real. Não imprime nem lê chaves.
 import fs from 'node:fs';
 import path from 'node:path';
+import http from 'node:http';
 import { PECAS_KIT } from '../src/slides-pro/schema.mjs';
 
 const url = process.argv[process.argv.indexOf('--url') + 1] || 'http://127.0.0.1:4183';
@@ -22,8 +23,18 @@ const briefing = {
     data: process.env.SVP_DATA || '', local: process.env.SVP_LOCAL || '', whatsapp: process.env.SVP_WHATSAPP || '' },
 };
 const t0 = Date.now();
-const r = await fetch(`${url}/api/slides-pro/gerar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(briefing) });
-const corpo = await r.json().catch(() => ({}));
+// node:http sem timeout: o fetch do Node desiste após 300 s sem cabeçalhos, e a geração com IA + QA pode demorar mais.
+// Uma só tentativa: repetir duplicaria o custo (o servidor também recusa gerações simultâneas com HTTP 429).
+const enviar = (u, obj) => new Promise((resolve, reject) => {
+  const dados = JSON.stringify(obj);
+  const req = http.request(u, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(dados) }, timeout: 0 }, (res) => {
+    let t = ''; res.setEncoding('utf8'); res.on('data', (d) => { t += d; });
+    res.on('end', () => { let j = {}; try { j = JSON.parse(t); } catch {} resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, json: j }); });
+  });
+  req.on('error', reject); req.setTimeout(0); req.end(dados);
+});
+const r = await enviar(`${url}/api/slides-pro/gerar`, briefing);
+const corpo = r.json;
 const seg = Math.round((Date.now() - t0) / 100) / 10;
 const dir = path.resolve('output/homologacao-relatorio'); fs.mkdirSync(dir, { recursive: true });
 const arq = path.join(dir, `esperanca-viva-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);

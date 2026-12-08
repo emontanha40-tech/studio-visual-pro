@@ -2,7 +2,7 @@
 // e o hub do Assessor Studio (CEO + agentes) quando conectado por MCP. Fonte única: o planner, o kit e o chat
 // do CEO leem a ordem daqui. Nada aqui guarda ou mostra chaves: só se a variável existe no servidor.
 import { z } from 'zod';
-import { clienteMcp, mcpConfigurado, criarClientesTexto, provedoresTexto } from '../slides-pro/ia.mjs';
+import { clienteMcp, mcpConfigurado, criarClientesTexto, criarMedidor, provedoresTexto } from '../slides-pro/ia.mjs';
 
 const has = (v) => Boolean(v && String(v).trim());
 
@@ -165,7 +165,7 @@ export async function conversarCeo({ mensagens = [], briefing = {} }, { env = pr
     } catch (e) { erros.push('hub: ' + String(e.message || e).slice(0, 120)); }
   }
   const disp = clientes ? Object.fromEntries(Object.keys(clientes).map((k) => [k, true])) : provedoresTexto(env);
-  const cl = clientes || criarClientesTexto({ env, fetchImpl });
+  const cl = clientes || criarClientesTexto({ env, fetchImpl, medidor: criarMedidor(env) }); // chat do CEO também passa pelo orçamento (razão total)
   for (const nome of ordemDaRegra('chat', disp, env)) {
     try { return { ...valida(await cl[nome]({ system: PROMPT_CEO, user: dados, json: true, etapa: 'chat' })), provedor: nome }; } catch (e) { erros.push(`${nome}: ${String(e.message || e).slice(0, 120)}`); }
   }
