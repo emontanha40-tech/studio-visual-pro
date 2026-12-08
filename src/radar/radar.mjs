@@ -20,6 +20,9 @@ export const CALENDARIO = [
   ['2027-07-23', '40 dias de oração'], ['2027-08-28', 'Quebrando o Silêncio'], ['2027-09-11', 'Impacto Esperança'],
 ];
 
+// A API devolve um objeto com os tamanhos; o médio basta para ler o estilo. Só o domínio oficial de arquivos.
+const capaDe = (v) => [v?.medium, v?.full, v].find((u) => typeof u === 'string' && CAPAS.test(u)) || '';
+
 export const dirRadar = (env = process.env) => env.SVP_RADAR_DIR || fileURLToPath(new URL('../../data/radar', import.meta.url));
 const pausa = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const limpo = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/&#8211;|&#8212;/g, '-').replace(/&#8220;|&#8221;|&quot;/g, '"').replace(/&#8217;/g, "'").replace(/&amp;/g, '&').replace(/&[#a-z0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
@@ -65,17 +68,20 @@ export async function rodarRadar({ env = process.env, fetchImpl = globalThis.fet
     return tipo === 'json' ? r.json() : Buffer.from(await r.arrayBuffer());
   };
   const vistos = new Set(estado.itens.map((i) => i.link));
+  const capas = new Map();
   for (const [origem, base] of Object.entries(BASES)) {
     try {
       const lista = await pedir(`${base}/posts?per_page=30&_fields=date,modified,link,title,featured_media_url`);
       for (const p of Array.isArray(lista) ? lista : []) {
+        if (p?.link) capas.set(String(p.link).slice(0, 300), capaDe(p.featured_media_url));
         if (!p?.link || vistos.has(p.link)) continue;
         vistos.add(p.link);
-        novos.push({ origem, link: String(p.link).slice(0, 300), titulo: limpo(p.title?.rendered), data: String(p.date || p.modified || '').slice(0, 10), capa: CAPAS.test(p.featured_media_url || '') ? p.featured_media_url : '' });
+        novos.push({ origem, link: String(p.link).slice(0, 300), titulo: limpo(p.title?.rendered), data: String(p.date || p.modified || '').slice(0, 10), capa: capaDe(p.featured_media_url) });
       }
     } catch (e) { avisos.push(`${origem}: ${String(e.message).slice(0, 120)}`); }
   }
-  const itens = [...novos, ...estado.itens].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 400);
+  // Itens já guardados sem capa ganham a capa quando ela aparece na resposta.
+  const itens = [...novos, ...estado.itens.map((i) => (i.capa || !capas.get(i.link) ? i : { ...i, capa: capas.get(i.link) }))].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 400);
 
   // Olha poucas capas de materiais por dia (custo controlado) e guarda só a descrição, nunca a imagem.
   const max = Math.max(0, Math.min(10, Number(env.SVP_RADAR_IA_MAX ?? 3)));
