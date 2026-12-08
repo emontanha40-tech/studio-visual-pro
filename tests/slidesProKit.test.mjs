@@ -134,3 +134,25 @@ test('peças SVG: data/local uma vez só, rodapé inteiro (sem corte no meio da 
     assert.ok(svg.includes('Centro'), `${pid}: local inteiro`);
   }
 });
+
+test('kit usa foto em pé do cliente (antes era descartada) e avisa quando há mais de uma foto', { timeout: 180000 }, async () => {
+  const { salvarAnexo } = await import('../src/slides-pro/media.mjs');
+  const dir = mkdtempSync(path.join(tmpdir(), 'svp-foto-'));
+  const mk = (nome, size) => {
+    const f = path.join(dir, nome);
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=c=0x336699:s=${size}`, '-frames:v', '1', f]);
+    return f;
+  };
+  const { readFileSync } = await import('node:fs');
+  const a = await salvarAnexo(readFileSync(mk('a.jpg', '400x600')), { nome: 'a.jpg', mime: 'image/jpeg' });
+  const b = await salvarAnexo(readFileSync(mk('b.jpg', '300x500')), { nome: 'b.jpg', mime: 'image/jpeg' });
+  let foto;
+  const kitBuilder = async (input, { photoResolver }) => {
+    foto = await photoResolver();
+    const { default: JSZip } = await import('jszip');
+    return { zip: await new JSZip().generateAsync({ type: 'nodebuffer' }), manifest: { pecas: input.pieces } };
+  };
+  const r = await gerarApresentacao({ tema: 'Retiro de jovens', conteudo: 'Retiro para jovens.', semente: 3, anexos: [a.id, b.id], kit: { pecas: ['feed'] } }, { roteiro: ROTEIRO, kitBuilder });
+  assert.equal(foto?.source, 'cliente', 'foto em pé deve chegar ao kit');
+  assert.ok(JSON.stringify(r).includes('O kit usa 1 foto (2 enviadas)'), 'aviso de foto não usada');
+});

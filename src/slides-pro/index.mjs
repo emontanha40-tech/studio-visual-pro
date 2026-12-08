@@ -158,7 +158,9 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const hex = (v) => '#' + String(v).replace('#', '');
       const P = cena.paleta;
       const logoUri = logoAnexo?.logo ? 'data:image/png;base64,' + (await readFile(logoAnexo.logo)).toString('base64') : null;
-      const foto = anexos.find((a) => a.uso === 'midia' && a.tipo === 'imagem' && a.w > a.h && a.imagem);
+      const fotos = anexos.filter((a) => a.uso === 'midia' && a.tipo === 'imagem' && a.imagem);
+      const foto = fotos.find((a) => a.w > a.h) || fotos[0]; // foto em pé também vale (antes era descartada sem aviso)
+      if (fotos.length > 1) rastro.avisos.push(`O kit usa 1 foto (${fotos.length} enviadas): as demais ficam só na apresentação.`);
       const especMd = especificacoesMd(b, textos, { marca });
       const capa = roteiro.slides.find((x) => x.tipo === 'capa') || {};
       const cores = { bg: hex(P.tinta), surface: hex(P.marinho), primary: hex(P.destaque), accent: hex(P.destaqueClaro), text: '#ffffff', muted: hex(P.textoClaro) };

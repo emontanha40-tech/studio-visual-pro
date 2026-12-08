@@ -334,3 +334,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 ## Kit: tratamento da foto em feed e story (2026-12-08)
 - Defeito do teste real do servidor: foto virava fundo escurecido e o texto ficava solto. Correção em `src/kit/render.mjs`: feed e story com foto nítida no alto, degradê denso só atrás do texto (ancorado embaixo) e contorno suave no nome da marca (sem escurecer o topo, preferência do proprietário); WhatsApp e demais mantêm o véu uniforme.
 - Verificação: `npm run check` ok; 216/216 testes; inspeção visual local dos PNGs (feed e story). Falta homologação humana e aplicar tipografia/grade do modelo no render.
+
+## Teste real 2 do servidor e correções (2026-12-08, relato do servidor, commit d046ac8)
+- Servidor (relato, não conferido aqui): `d046ac8` testado (check ok, 216/216), 4173 intacta; geração real com tema + foto + redes + modelo PNG em cache: 127 s, US$ 0,2282, razão acumulado US$ 0,5446; paleta do modelo aplicada (fundo #112E48, destaque #F2B94A).
+- Bug grave achado pelo servidor: o kit só aceitava foto com largura > altura; foto em pé era descartada sem aviso. Corrigido em `src/slides-pro/index.mjs` (usa a horizontal, senão a primeira) com aviso quando há mais de uma foto; teste novo em `tests/slidesProKit.test.mjs`.
+- WhatsApp (quadrado) agora tem o mesmo tratamento do feed e do story: foto nítida no alto, texto embaixo (`src/kit/render.mjs`).
+- Verificação: ver resultado da suíte abaixo; inspeção visual do WhatsApp local. Falta revisão humana com conteúdo real e tipografia/grade do modelo no render.
