@@ -110,7 +110,7 @@ export function criarMedidor(env = process.env) {
      *  Lança OrcamentoEsgotado se (gasto + reservas em voo + esta chamada, com a saída no teto) passa de qualquer limite:
      *  tokens da geração, US$ da geração ou US$ TOTAL acumulado. Com teto em US$, provedor sem preço é recusado. */
     reservar(previsto, etapa, provedor, { saidaMax = SAIDA_RESERVA } = {}) {
-      if (total() + pendTok() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total() + pendTok()} de ${teto}) na etapa ${etapa || '?'}`);
+      if (total() + pendTok() + previsto + saidaMax > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total() + pendTok()} de ${teto}) na etapa ${etapa || '?'}`);
       let usd = 0;
       if (tetoUSD > 0 || totalUSD > 0) {
         const p = provedor && preco(provedor);

@@ -25,6 +25,7 @@ Contexto (08/12/2026): a produção está no AWS Lightsail `connect-projetos` (U
 - **Liquidação:** o uso real (`usage` da API) substitui a reserva.
 - **Falha fechada:** razão ilegível bloqueia toda chamada paga. Sem preço configurado, o provedor não é chamado.
 - **Cobertura:** a geração de apresentação e kit, o QA por visão e o chat do CEO passam pelo medidor. Com o orçamento total ativo, `/api/campaigns` (fila antiga de campanhas, que chama IA fora do medidor) responde 403. Os bilhetes usam UUID; os tokens em voo contam entrada e saída; a estimativa de entrada usa 1 token a cada 3 caracteres (português).
+- **Tetos:** o de tokens reserva a entrada e a saída máxima da própria chamada; o de US$ 1,00 vale **por medidor** (cada refinamento e cada mensagem do chat abre um novo), e o total de US$ 2,00 vale para todos. `svp-hom.sh` remove do ambiente GEMINI, OPENAI, FAL e hub MCP.
 - **Só a Anthropic na homologação:** Gemini e OpenAI não recebem limite de saída (a reserva não seria um teto real) e o Gemini cobra tokens de raciocínio fora da conta; por isso só a chave da Anthropic é carregada.
 - **Limites conhecidos:** o razão protege um único processo do servidor; geração de imagem e transcrição de áudio não passam pelo medidor (desligadas na homologação). O limite do workspace da Anthropic (US$ 5) é a proteção final, e o consumo deve ser conferido no console.
 

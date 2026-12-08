@@ -98,13 +98,13 @@ test('QA de geometria: acusa texto fora da área segura e sobreposto; crítica d
 });
 
 test('medidor: teto de tokens interrompe chamadas e soma o uso real; custo só com preço configurado', async () => {
-  const m = criarMedidor({ SVP_ORCAMENTO_TOKENS: '1000' });
+  const m = criarMedidor({ SVP_ORCAMENTO_TOKENS: '10000' });
   const fetchImpl = async () => new Response(JSON.stringify({ content: [{ type: 'text', text: 'oi' }], usage: { input_tokens: 300, output_tokens: 50 } }), { status: 200, headers: { 'content-type': 'application/json' } });
   const c = criarClientesTexto({ env: { ANTHROPIC_API_KEY: 'x' }, fetchImpl, medidor: m });
   assert.equal(await c.anthropic({ system: 's', user: 'u', etapa: 'kit' }), 'oi');
   assert.equal(m.resumo().tokensEntrada, 300);
   assert.equal(m.resumo().custoUSD, null);
-  await assert.rejects(c.anthropic({ system: 'x'.repeat(4000), user: 'u', etapa: 'kit' }), /orçamento de tokens/);
+  await assert.rejects(c.anthropic({ system: 'x'.repeat(9000), user: 'u', etapa: 'kit' }), /orçamento de tokens/);
   const m2 = criarMedidor({ SVP_PRECO_ANTHROPIC_IN: '3', SVP_PRECO_ANTHROPIC_OUT: '15' });
   m2.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1e6, saida: 1e5 });
   assert.equal(m2.resumo().custoUSD, 4.5);
