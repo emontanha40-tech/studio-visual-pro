@@ -332,5 +332,5 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Pendente: grade/tipografia/composição do modelo no render; as 3 peças saem com o mesmo layout, com muito espaço vazio e a foto vira fundo escurecido (a corrigir).
 
 ## Kit: tratamento da foto em feed e story (2026-12-08)
-- Defeito do teste real do servidor: foto virava fundo escurecido e o texto ficava solto. Correção em `src/kit/render.mjs`: feed e story com foto nítida no alto, degradê denso só atrás do texto (ancorado embaixo) e véu leve no topo para a marca; WhatsApp e demais mantêm o véu uniforme.
+- Defeito do teste real do servidor: foto virava fundo escurecido e o texto ficava solto. Correção em `src/kit/render.mjs`: feed e story com foto nítida no alto, degradê denso só atrás do texto (ancorado embaixo) e contorno suave no nome da marca (sem escurecer o topo, preferência do proprietário); WhatsApp e demais mantêm o véu uniforme.
 - Verificação: `npm run check` ok; 216/216 testes; inspeção visual local dos PNGs (feed e story). Falta homologação humana e aplicar tipografia/grade do modelo no render.

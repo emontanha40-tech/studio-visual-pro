@@ -31,7 +31,7 @@ export function renderPieceSVG(piece, identity, photo = null, ajuste = {}) {
   const uri = photoUri(photo);
   // Foto visível no alto e degradê denso só onde fica o texto (feed e story); WhatsApp/demais mantêm véu uniforme.
   const ovStops = (piece.id === 'feed' || piece.id === 'story')
-    ? `<stop offset="0" stop-color="${c.bg}" stop-opacity=".72"/><stop offset=".16" stop-color="${c.bg}" stop-opacity=".3"/><stop offset=".38" stop-color="${c.bg}" stop-opacity=".12"/><stop offset=".62" stop-color="${c.bg}" stop-opacity=".86"/><stop offset="1" stop-color="${c.bg}" stop-opacity=".97"/>`
+    ? `<stop offset="0" stop-color="${c.bg}" stop-opacity=".08"/><stop offset=".38" stop-color="${c.bg}" stop-opacity=".12"/><stop offset=".62" stop-color="${c.bg}" stop-opacity=".86"/><stop offset="1" stop-color="${c.bg}" stop-opacity=".97"/>`
     : `<stop offset="0" stop-color="${c.bg}" stop-opacity=".35"/><stop offset=".55" stop-color="${c.bg}" stop-opacity=".78"/><stop offset="1" stop-color="${c.bg}" stop-opacity=".94"/>`;
   const bg = `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.bg}"/><stop offset="1" stop-color="${c.surface}"/></linearGradient>
 <linearGradient id="ov" x1="0" y1="0" x2="0" y2="1">${ovStops}</linearGradient></defs>
@@ -117,7 +117,7 @@ ${titleSvg}
   const marcaH = Math.round(sizeMax * 0.6);
   const marca = lg
     ? (() => { const w = Math.round(marcaH * (lg.w / lg.h)); return `<image href="${lg.uri}" x="${px(x0)}" y="${px(y0)}" width="${Math.min(w, Math.round(cw * 0.5))}" height="${marcaH}" preserveAspectRatio="xMinYMid meet"/>`; })()
-    : `<text x="${px(x0)}" y="${px(y0 + sizeMax * 0.32)}" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(sizeMax * 0.32)}" letter-spacing="4" fill="${c.accent}">${escapeXML(cortarEmPalavra(identity.marca.toUpperCase(), 24))}</text>`;
+    : `<text x="${px(x0)}" y="${px(y0 + sizeMax * 0.32)}" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(sizeMax * 0.32)}" letter-spacing="4" fill="${c.accent}" stroke="${c.bg}" stroke-opacity=".55" stroke-width="${Math.max(3, Math.round(sizeMax * 0.05))}" paint-order="stroke" stroke-linejoin="round">${escapeXML(cortarEmPalavra(identity.marca.toUpperCase(), 24))}</text>`;
   return `${head}${bg}${marca}${rule}${title}${sub}${cta}${evento}</svg>\n`;
 }
 
