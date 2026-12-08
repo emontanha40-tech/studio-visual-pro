@@ -29,7 +29,7 @@ Contexto (08/12/2026): a produção está no AWS Lightsail `connect-projetos` (U
 - **Limites conhecidos:** o razão protege um único processo do servidor; geração de imagem e transcrição de áudio não passam pelo medidor (desligadas na homologação). O limite do workspace da Anthropic (US$ 5) é a proteção final, e o consumo deve ser conferido no console.
 
 ## Procedimento automatizado (no Lightsail, em `svp-homologacao`)
-1. **Única etapa humana:** `bash scripts/svp-chave.sh` (digita a chave, sem eco; ela é validada e gravada em `~/.config/svp/anthropic.key`, permissão 600, fora do repositório).
+1. **Única etapa humana, sem terminal:** `bash scripts/svp-hom.sh chave-web` (executado pelo Claude Code do servidor) sobe um formulário de uso único, só no IP do Tailscale (porta 4184, token aleatório, expira em 15 min); o proprietário abre o link no Dell ou no iPhone e cola a chave num campo mascarado. A chave é validada (só o HTTP aparece) e gravada como abaixo. Alternativa no terminal: `bash scripts/svp-chave.sh` (digita a chave, sem eco; ela é validada e gravada em `~/.config/svp/anthropic.key`, permissão 600, fora do repositório).
 2. `bash scripts/svp-hom.sh iniciar`: valida a chave (HTTP 200), confere a porta 4183, sobe o servidor só com IA da cópia e mostra o orçamento.
 3. `bash scripts/svp-hom.sh gerar`: gera o Esperança Viva (12 peças e apresentação) pelo mesmo caminho da tela, em uma só tentativa e sem o limite de 300 s do `fetch` (repetir duplicaria o custo); recusa o modo local; grava o relatório em `output/homologacao-relatorio/`.
 4. `bash scripts/svp-hom.sh status` e `parar` (para só o PID da cópia, verificado pelo diretório).

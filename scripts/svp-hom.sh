@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Operação da homologação do SVP, sem intervenção manual além da chave (scripts/svp-chave.sh).
-# Uso: bash scripts/svp-hom.sh iniciar | validar | status | gerar | parar
+# Uso: bash scripts/svp-hom.sh chave-web | iniciar | validar | status | gerar | parar
 # Roda SÓ na cópia de homologação (nunca na pasta da produção "studio-visual-pro"). Porta 4183, orçamento total US$ 2,00.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,6 +17,11 @@ validar() {
   echo "Anthropic (chave do arquivo): HTTP $cod"; [ "$cod" = "200" ]
 }
 case "${1:-}" in
+  chave-web)
+    # Formulário de uso único (Tailscale): o proprietário cola a chave pelo navegador do Dell/iPhone, sem terminal.
+    pkill -f "scripts/svp-chave-web.mjs" 2>/dev/null || true
+    setsid nohup node scripts/svp-chave-web.mjs --port "${PORT_CHAVE:-4184}" > chave-web.log 2>&1 &
+    sleep 2; cat chave-web.log ;;
   validar) validar ;;
   iniciar)
     validar
@@ -33,5 +38,5 @@ case "${1:-}" in
   gerar) node scripts/gerar-esperanca-viva.mjs --url "$URL" ;;
   parar)
     if vivo; then kill "$(cat homologacao.pid)" && rm -f homologacao.pid && echo "Homologação parada (só o PID da cópia)."; else echo "Nada a parar."; fi ;;
-  *) echo "Uso: bash scripts/svp-hom.sh iniciar | validar | status | gerar | parar"; exit 1 ;;
+  *) echo "Uso: bash scripts/svp-hom.sh chave-web | iniciar | validar | status | gerar | parar"; exit 1 ;;
 esac
