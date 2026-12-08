@@ -38,13 +38,17 @@ Recomendação por prioridade, **sem preço no código** (preços mudam; validar
 Regra mantida: a IA **não** gera nomes, logos, datas, QR Codes ou rostos reais dentro de imagem achatada.
 
 ## 5. Antes de entregar a um funcionário e de monetizar
-Honestidade de produto (`AGENTS.md`): o SVP **não está pronto para atender clientes externos**. Para **uso interno de um funcionário**, o mínimo:
-1. **Acesso:** convite ao Tailscale com **ACL** limitando o funcionário às portas necessárias (a 4173 e não às demais); hoje quem entra na rede enxerga produção, Agiliza-AI e homologação.
-2. **Identidade:** o SVP não tem login; a aprovação registra o responsável por texto. Implementar login simples (um usuário por pessoa) antes de várias pessoas aprovarem peças.
-3. **Dados:** backup restaurável do banco e das pastas (nunca testado), backup separado do acervo comprado, repositório do GitHub (hoje público) em privado.
-4. **Custos:** razão de gastos e teto por usuário e por mês; conferência periódica no console do provedor.
-5. **Fila:** o servidor gera uma apresentação por vez e consome muita CPU (vídeos): informar o funcionário e evitar gerar em horário de pico da produção.
-6. **Monetização:** pagamento e nota fiscal **não** estão conectados; nada pode ser simulado como real. Exige gateway, termos, isolamento entre clientes e auditoria de segurança independente.
+**Decisões do proprietário (08/12/2026):**
+- O SVP é **produto interno da Connect**. Nem o cliente nem terceirizada acessam o SVP; só a equipe da Connect, pela Tailscale.
+- **Sem login** no SVP por enquanto (acesso restrito à rede privada). A aprovação segue registrando o responsável por texto.
+- O cliente toca apenas **um canal estreito**: o link personalizado de briefing e cadastro (ver `docs/PORTAL-BRIEFING-CLIENTE.md`), que grava no banco da Connect e não dá acesso a nenhuma tela, arquivo ou API do SVP.
+
+Mínimo para o funcionário:
+1. **Acesso:** convite ao Tailscale com **ACL** limitando-o às portas necessárias (a 4173, não a Agiliza-AI nem homologação). Confirmar que a 4173 não está exposta na internet (hoje escuta em 0.0.0.0; checar o firewall do Lightsail).
+2. **Dados:** backup restaurável do banco e das pastas (nunca testado), backup separado do acervo comprado, repositório do GitHub (hoje público) em privado.
+3. **Custos:** razão de gastos e teto por usuário e por mês; conferência periódica no console do provedor.
+4. **Fila:** o servidor gera uma apresentação por vez e consome muita CPU (vídeos).
+5. **Monetização:** pagamento e nota fiscal **não** estão conectados; nada pode ser simulado como real. O portal do cliente exige exposição pública controlada (ver o documento do portal) e auditoria de segurança independente antes de abrir.
 
 ## 6. Ordem proposta
 1. Relatório da geração real e revisão humana em `/revisao` (em andamento).
