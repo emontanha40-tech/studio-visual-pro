@@ -13,6 +13,7 @@ import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
+import { consultar as consultarCerebro, dirCerebro } from '../cerebro/cerebro.mjs';
 import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
 import { buscarFotoBanco } from '../kit/photos.mjs';
 import { buildKit } from '../kit/batch.mjs';
@@ -76,24 +77,32 @@ export async function gerarApresentacao(entrada, deps = {}) {
   const modelos = brutos.filter((a) => a.uso === 'referencia');
   let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit
   let perfilRef = null; // engenharia visual do modelo: orienta a disposição e a letra das artes
+  // Cérebro: memória de estilo e regras da casa. Entra sozinho; um modelo anexado agora tem prioridade sobre a memória.
+  let memoria = { perfil: null, bloco: '', estilo: '', referencias: 0, regras: 0 };
+  try { memoria = await consultarCerebro(['artes', 'slides'], { dir: deps.cerebroDir || dirCerebro(env) }); }
+  catch (e) { avisos.push(`Cérebro indisponível nesta geração: ${String(e.message).slice(0, 120)}`); }
+  const perfis = [];
   if (modelos.length) {
     const visao = deps.visao || criarClientesVisao({ env, medidor });
-    const perfis = [];
     for (const m of modelos) {
       try { const r = await analisarModelo(m.id, { visao }); perfis.push(r.perfil); avisos.push(`Modelo de referência "${m.nome}" interpretado (${r.perfil.origem}${r.cache ? ', em cache' : ''}).`, ...(r.avisos || [])); }
       catch (e) { avisos.push(`Modelo de referência "${m.nome}" não pôde ser interpretado: ${String(e.message).slice(0, 160)}`); }
     }
-    if (perfis.length) {
-      const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
-      b.perfilVisual = blocoReferencia(perfil);
-      paletaRef = paletaRefDe(perfil);
-      perfilRef = perfil;
-      // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
-      const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
-      if (paletaRef && corCliente && corCliente !== '2f6fe4') delete paletaRef.destaque;
-      if (paletaRef) avisos.push(`Paleta do modelo aplicada: ${[paletaRef.fundo && `fundo ${paletaRef.fundo}`, paletaRef.destaque && `destaque ${paletaRef.destaque}`].filter(Boolean).join(', ') || 'só o matiz'}.`);
-    }
   }
+  if (memoria.perfil) perfis.push(memoria.perfil);
+  if (perfis.length) {
+    const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
+    b.perfilVisual = blocoReferencia(perfil);
+    paletaRef = paletaRefDe(perfil);
+    perfilRef = perfil;
+    // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
+    const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
+    if (paletaRef && corCliente && corCliente !== '2f6fe4') delete paletaRef.destaque;
+    if (paletaRef) avisos.push(`Paleta do modelo aplicada: ${[paletaRef.fundo && `fundo ${paletaRef.fundo}`, paletaRef.destaque && `destaque ${paletaRef.destaque}`].filter(Boolean).join(', ') || 'só o matiz'}.`);
+  }
+  if (memoria.bloco) b.perfilVisual = [b.perfilVisual, memoria.bloco].filter(Boolean).join('\n\n');
+  if (memoria.referencias || memoria.regras) avisos.push(`Cérebro aplicado: ${memoria.referencias} referência(s) e ${memoria.regras} regra(s).`);
+  const comEstilo = (cena) => (memoria.estilo ? `${cena}. Estilo visual: ${memoria.estilo}` : cena);
 
   let roteiro, rastro, refinado = '';
   if (deps.roteiro) {
@@ -117,7 +126,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   for (const s of roteiro.slides) {
     if (!restantes || !s.imagemIa || s.midia !== undefined) continue;
     try {
-      const im = await gerarImagem(s.imagemIa, { env, fetchImpl: deps.fetchImpl });
+      const im = await gerarImagem(comEstilo(s.imagemIa), { env, fetchImpl: deps.fetchImpl });
       midias.push(await salvarImagemIa(im.bytes, dir, `ia-${midias.length}`));
       s.midia = midias.length - 1; s.cena = 'foto'; restantes--;
       rastro.imagens = (rastro.imagens || 0) + 1;
@@ -174,7 +183,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const querFoto = b.kit.pecas.some((id) => !['slide-fundo', 'screen'].includes(id));
       if (!fotoCliente && querFoto && limiteImagens(env) > 0) { // sem foto do cliente: imagem por IA, vertical para as artes
         try {
-          const im = await gerarImagem(capa.imagemIa || `cenário que represente o tema: ${b.tema}`, { env, fetchImpl: deps.fetchImpl, proporcao: '4:5' });
+          const im = await gerarImagem(comEstilo(capa.imagemIa || `cenário que represente o tema: ${b.tema}`), { env, fetchImpl: deps.fetchImpl, proporcao: '4:5' });
           fotoCliente = { bytes: im.bytes, mime: im.mime, source: 'ia', credit: 'Imagem criada por IA' };
           fotoPath = path.join(dir, im.mime === 'image/png' ? 'foto-ia.png' : 'foto-ia.jpg');
           await writeFile(fotoPath, im.bytes);

@@ -377,3 +377,7 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Menu em blocos e layout de celular (2026-12-08)
 - Pedido do dono: um link só, menu lateral em blocos maiores; no celular, barra inferior e menu em quadrados (`public/shell.mjs`, `public/style.css`). 222/222; 8 rotas sem estouro em 1440/1000/390 px.
+
+## Cérebro, menu compacto e estilo automático (2026-12-08)
+- Pedido do dono. `src/cerebro/`, `/cerebro`, `/api/cerebro*`: referências visuais (lidas uma vez) e regras em texto, aplicadas sozinhas em toda geração (arquivos em `data/cerebro`, fora do Git). Menu: Criar, Pedidos, Entregas, Cérebro; resto em "Mais". Corrigido: a tela sempre enviava o preset cinematico. Cérebro ainda não alimenta Criador de Sites.
+- Auditoria do kit completo com QA por IA ligado só no teste: 17 min, 31 chamadas; reprovadas story, invitation, prayer, decision, backdrop, wind, teaser. Impressos saem sem foto nem identidade (`src/kit/print.mjs`).

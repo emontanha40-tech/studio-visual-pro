@@ -182,3 +182,6 @@ aside.svp-shell .brand{padding:0 6px}
 }
 @media(min-width:761px){.svp-shell nav .nav-bloco{margin-top:8px;margin-bottom:0}aside.svp-shell .brand{font-size:40px}aside.svp-shell .aside-footer{display:none}}
 @media(prefers-reduced-motion:reduce){.svp-shell nav a{transition:none}.svp-shell nav a:hover{transform:none}}
+.svp-shell nav .nav-bloco a:not(:first-child){margin-top:2px}
+.svp-shell .nav-mais a{min-height:44px}
+@media(max-width:760px){.svp-shell nav .nav-bloco a:not(:first-child){margin-top:0}.svp-shell nav .nav-bloco{grid-template-columns:repeat(3,1fr)}}

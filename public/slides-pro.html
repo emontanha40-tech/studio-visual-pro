@@ -145,16 +145,18 @@
           <div><label class="lbl" for="sp-cor">Cor</label><input class="ctl" id="sp-cor" type="color" value="#2f6fe4"></div>
           <div><label class="lbl" for="sp-logo">Logo oficial</label><input class="ctl" id="sp-logo" type="file" accept="image/*">
           <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span></div>
-          <div><label class="lbl" for="sp-ref">Modelos de referência (PNG, JPG, WebP, PDF ou PPTX)</label><input class="ctl" id="sp-ref" type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.pptx">
-          <span class="muted">O motor interpreta a engenharia visual (identidade, composição, tipografia, paleta, espaçamentos, elementos e acabamento) e cria peças novas com essa linguagem; não copia o material.</span>
-          <p class="mt"><button type="button" class="btn" id="sp-ref-analisar" hidden>Interpretar modelos agora</button></p>
-          <div id="sp-ref-resultado" class="muted" role="status" aria-live="polite"></div></div>
+          
         </div>
       </div>
+      <p class="muted sp-nota">O motor escolhe estilo e disposição sozinho, seguindo o <a href="/cerebro">Cérebro</a>.</p>
+      <details class="sp-mais">
+        <summary>Ajustes manuais (opcional)</summary>
       <p class="lbl">Estilo</p>
       <div class="sp-presets" id="sp-presets" role="radiogroup" aria-label="Estilo"></div>
-      <details class="sp-mais">
-        <summary>Mais ajustes (público, duração, gráfica, aprovação)</summary>
+            <div class="form-grid"><div class="field full"><label class="lbl" for="sp-ref">Modelos de referência (PNG, JPG, WebP, PDF ou PPTX)</label><input class="ctl" id="sp-ref" type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.pptx">
+          <span class="muted">O motor interpreta a engenharia visual (identidade, composição, tipografia, paleta, espaçamentos, elementos e acabamento) e cria peças novas com essa linguagem; não copia o material.</span>
+          <p class="mt"><button type="button" class="btn" id="sp-ref-analisar" hidden>Interpretar modelos agora</button></p>
+          <div id="sp-ref-resultado" class="muted" role="status" aria-live="polite"></div></div></div>
         <div class="form-grid">
           <div class="field"><label class="lbl" for="sp-publico">Para quem é</label><input class="ctl" id="sp-publico" maxlength="200" placeholder="Ex.: jovens de 15 a 25 anos"></div>
           <div class="field"><label class="lbl" for="sp-duracao">Duração da fala (min)</label><input class="ctl" id="sp-duracao" type="number" min="5" max="90" value="20"></div>
