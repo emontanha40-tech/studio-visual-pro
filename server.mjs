@@ -27,7 +27,8 @@ import { CampaignQueue } from './src/queues/campaignQueue.ts';
 import { createMediaProvider } from './src/services/ai-media/index.ts';
 import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { statusTime, conversarCeo } from './src/time/time.mjs';
-import { salvarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
+import { salvarAnexo, carregarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
+import * as cerebro from './src/cerebro/cerebro.mjs';
 import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
 import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
 import { analisarModelo } from './src/slides-pro/referencia.mjs';
@@ -85,6 +86,8 @@ const routes = new Map([
   ['/revisao', ['public/revisao.html', 'text/html']],
   ['/clientes', ['public/clientes.html', 'text/html']],
   ['/clientes.mjs', ['public/clientes.mjs', 'text/javascript']],
+  ['/cerebro', ['public/cerebro.html', 'text/html']],
+  ['/cerebro.mjs', ['public/cerebro.mjs', 'text/javascript']],
   ['/revisao.mjs', ['public/revisao.mjs', 'text/javascript']],
   ['/time.mjs', ['public/time.mjs', 'text/javascript']],
   ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
@@ -616,6 +619,44 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         sendJson(res, 200, { ok: true, anexo: meta });
       } catch (e) {
         sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    // Cérebro (INTERNO): memória de estilo e regras da casa, aplicadas sozinhas em toda geração.
+    if (pathname === '/api/cerebro' || pathname.startsWith('/api/cerebro/')) {
+      try {
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
+        const dir = cerebro.dirCerebro(env);
+        const escopo = urlObj.searchParams.get('escopo') || 'tudo';
+        let m;
+        if (pathname === '/api/cerebro' && req.method === 'GET') { sendJson(res, 200, { ok: true, itens: await cerebro.listar({ dir }) }); return; }
+        if (pathname === '/api/cerebro/texto' && req.method === 'POST') { sendJson(res, 201, { ok: true, item: await cerebro.guardarTexto(await readJsonBody(req, 32 * 1024), { dir }) }); return; }
+        if (pathname === '/api/cerebro/referencia' && req.method === 'POST') {
+          if (analisandoModelo) { sendJson(res, 429, { erro: 'Já existe uma análise em andamento. Aguarde.' }); return; }
+          analisandoModelo = true;
+          try {
+            const nome = urlObj.searchParams.get('nome') || 'referencia';
+            const meta = await salvarAnexo(await readRawBody(req, 40 * 1024 * 1024), { nome, mime: String(req.headers['content-type'] || ''), papel: 'referencia' });
+            const r = await analisarModelo(meta.id, { visao: kitDeps.cerebroVisao || criarClientesVisao({ env, medidor: criarMedidor(env) }) });
+            const anexo = await carregarAnexo(meta.id);
+            const previa = anexo.previas[0] ? await readFile(anexo.previas[0]) : null;
+            sendJson(res, 201, { ok: true, item: await cerebro.guardarReferencia({ nome, perfil: r.perfil, previa, escopo }, { dir }), avisos: r.avisos });
+          } finally { analisandoModelo = false; }
+          return;
+        }
+        if ((m = pathname.match(/^\/api\/cerebro\/([a-f0-9]{16})\/previa$/)) && req.method === 'GET') {
+          const img = await readFile(path.join(dir, `${m[1]}.jpg`)).catch(() => null);
+          if (!img) { sendJson(res, 404, { erro: 'Sem miniatura.' }); return; }
+          res.writeHead(200, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600' }); res.end(img); return;
+        }
+        if ((m = pathname.match(/^\/api\/cerebro\/([a-f0-9]{16})$/)) && req.method === 'DELETE') {
+          const achou = await cerebro.remover(m[1], { dir });
+          sendJson(res, achou ? 200 : 404, achou ? { ok: true } : { erro: 'Item não encontrado.' }); return;
+        }
+        sendJson(res, 404, { erro: 'Não encontrado.' });
+      } catch (e) {
+        sendJson(res, e?.constructor?.name === 'OrcamentoEsgotado' ? 402 : 400, { erro: String(e?.message || e).slice(0, 300) });
       }
       return;
     }

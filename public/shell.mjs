@@ -1,23 +1,19 @@
-// Shell único do SVP: um link só e tudo a um toque. Menu em blocos visíveis: Criar (ação principal), Meu trabalho,
-// Equipe de IA e Ferramentas. O fluxo clássico continua disponível, recolhido.
-// Cada item: [ícone, nome, endereço, chave, descrição curta].
-const BLOCOS = [
-  ['Meu trabalho', [
-    ['✅', 'Revisar e aprovar', '/revisao', 'revisao', 'Conferir as peças geradas'],
-    ['👥', 'Clientes e projetos', '/clientes', 'clientes', 'Cadastros e briefings'],
-  ]],
-  ['Equipe de IA', [
-    ['💬', 'Chat do CEO', '/time#chat', 'chat', 'Pedir conversando'],
-    ['🤖', 'Agentes e CEO', '/time#agentes', 'agentes', 'Quem está trabalhando'],
-    ['✨', 'Time de IAs', '/time#ias', 'ias', 'Qual IA faz o quê'],
-  ]],
-  ['Ferramentas', [
-    ['🗂️', 'Kit em Lote', '/kit', 'kit', 'Várias peças de uma vez'],
-    ['🌐', 'Criador de Sites', '/website', 'website', 'Páginas e hotsites'],
-    ['🎨', 'Laboratório de Estilo', '/estilo', 'estilo', 'Testar visuais'],
-    ['📚', 'Acervo', '/classico#acervo', 'acervo', 'Referências internas'],
-    ['⚙️', 'Painel do servidor', `${location.protocol}//${location.hostname}:4197/`, 'painel', 'Situação dos serviços'],
-  ]],
+// Shell único do SVP: o mínimo de blocos na frente (Criar, Pedidos, Entregas, Cérebro). Configuração e ferramentas
+// trabalham nos bastidores e ficam recolhidas em "Mais". Cada item: [ícone, nome, endereço, chave, descrição curta].
+const PRINCIPAIS = [
+  ['📥', 'Pedidos', '/clientes', 'clientes', 'Link de briefing e respostas'],
+  ['✅', 'Entregas', '/revisao', 'revisao', 'Revisar, aprovar e baixar'],
+  ['🧠', 'Cérebro', '/cerebro', 'cerebro', 'Estilo e regras da casa'],
+];
+const MAIS = [
+  ['💬', 'Chat do CEO', '/time#chat', 'chat'],
+  ['🤖', 'Agentes e CEO', '/time#agentes', 'agentes'],
+  ['✨', 'Time de IAs', '/time#ias', 'ias'],
+  ['🗂️', 'Kit em Lote', '/kit', 'kit'],
+  ['🌐', 'Criador de Sites', '/website', 'website'],
+  ['🎨', 'Laboratório de Estilo', '/estilo', 'estilo'],
+  ['📚', 'Acervo', '/classico#acervo', 'acervo'],
+  ['⚙️', 'Painel do servidor', `${location.protocol}//${location.hostname}:4197/`, 'painel'],
 ];
 const CRIAR = ['＋', 'Criar arte e kit', '/', 'criar', 'Escreva a ideia e gere tudo'];
 const CLASSICO = [
@@ -27,7 +23,7 @@ const CLASSICO = [
   ['D', 'Produção', '/classico#delivery', 'delivery'],
 ];
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -46,14 +42,16 @@ const link = (dest, classe = '') => ([icone, nome, href, key, desc]) => {
   return { a, key };
 };
 const links = [link(nav, 'nav-criar')(CRIAR)];
-for (const [titulo, itens] of BLOCOS) {
-  const bloco = el('section', { class: 'nav-bloco' }, el('p', { class: 'nav-grupo' }, titulo));
-  links.push(...itens.map(link(bloco)));
-  nav.append(bloco);
-}
+const principais = el('section', { class: 'nav-bloco' });
+links.push(...PRINCIPAIS.map(link(principais)));
+nav.append(principais);
+const mais2 = el('details', { class: 'nav-classico nav-mais' }, el('summary', {}, 'Mais ferramentas'));
+links.push(...MAIS.map(link(mais2)));
+nav.append(mais2);
 const classico = el('details', { class: 'nav-classico' }, el('summary', {}, 'Fluxo clássico'));
 links.push(...CLASSICO.map(link(classico)));
 nav.append(classico);
+if (['kit', 'website', 'estilo', 'time'].includes(rota)) mais2.open = true;
 if (rota === 'home') classico.open = true;
 const brand = el('a', { class: 'brand', href: '/' }, 'SV', el('span', {}, 'P'), el('small', {}, 'STUDIO VISUAL PRO'));
 const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' }, '☰');
@@ -61,7 +59,7 @@ const aside = el('aside', { class: 'svp-shell' }, brand, toggle, nav,
   el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Uma ideia, todos os formatos'));
 // Celular: barra inferior ao alcance do polegar (o mesmo endereço se adapta; não há outro link).
 const barra = el('nav', { class: 'svp-barra', 'aria-label': 'Atalhos' });
-const BARRA = [['✅', 'Revisar', '/revisao', 'revisao'], ['👥', 'Clientes', '/clientes', 'clientes'], ['＋', 'Criar', '/', 'criar'], ['💬', 'Chat', '/time#chat', 'chat']];
+const BARRA = [['📥', 'Pedidos', '/clientes', 'clientes'], ['✅', 'Entregas', '/revisao', 'revisao'], ['＋', 'Criar', '/', 'criar'], ['🧠', 'Cérebro', '/cerebro', 'cerebro']];
 for (const [icone, nome, href, key] of BARRA) {
   const a = el('a', { href, ...(key === 'criar' ? { class: 'barra-criar' } : {}) }, el('b', { 'aria-hidden': 'true' }, icone), el('span', {}, nome));
   barra.append(a);

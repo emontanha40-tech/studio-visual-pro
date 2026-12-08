@@ -5,7 +5,7 @@ const anexos = []; // {id, nome, uso, tipo} | {nome, erro}
 let logoId = null;
 const refs = []; // modelos de referência enviados: { id, nome }
 let ultimaSemente = null;
-let preset = 'cinematico';
+let preset = ''; // vazio: o motor decide o estilo; só muda se a pessoa escolher nos ajustes manuais
 
 const USO = { midia: 'imagem/vídeo', audio: 'áudio → texto', texto: 'conteúdo', logo: 'logo' };
 const PRESETS_PADRAO = [
@@ -219,7 +219,7 @@ async function gerar(novaVersao = false) {
   const corpo = {
     tema, conteudo: $('sp-conteudo').value, publico: $('sp-publico').value, marca: $('sp-marca').value,
     boasVindas: $('sp-boas').value, cor: $('sp-cor').value, duracaoMin: Number($('sp-duracao').value) || 20,
-    anexos: [...anexos.filter((a) => a.id).map((a) => a.id), ...refs.map((m) => m.id)].slice(0, 12), preset, direcao: $('sp-direcao').value,
+    anexos: [...anexos.filter((a) => a.id).map((a) => a.id), ...refs.map((m) => m.id)].slice(0, 12), preset: preset || undefined, direcao: $('sp-direcao').value,
   };
   if (logoId) corpo.logo = logoId;
   const pecas = kitMarcadas();
