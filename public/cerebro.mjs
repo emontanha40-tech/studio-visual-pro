@@ -11,12 +11,12 @@ async function api(url, opcoes) {
 
 function cartao(i) {
   const li = document.createElement('li');
-  li.className = i.titulo === 'DNA da igreja' ? 'cb-item cb-dna' : 'cb-item';
+  li.className = ['DNA da igreja', 'Radar oficial'].includes(i.titulo) ? 'cb-item cb-dna' : 'cb-item';
   if (i.previa) { const img = document.createElement('img'); img.src = `/api/cerebro/${i.id}/previa`; img.alt = i.titulo; img.loading = 'lazy'; li.append(img); }
   const corpo = document.createElement('div');
   const t = document.createElement('strong'); t.textContent = i.titulo;
   const d = document.createElement('p');
-  d.textContent = i.tipo === 'texto' ? i.texto.slice(0, i.titulo === 'DNA da igreja' ? 2400 : 180) : [i.perfil?.identidade?.estilo, i.perfil?.identidade?.tom].filter(Boolean).join(' · ') || 'Estilo lido do arquivo';
+  d.textContent = i.tipo === 'texto' ? i.texto.slice(0, ['DNA da igreja', 'Radar oficial'].includes(i.titulo) ? 2400 : 180) : [i.perfil?.identidade?.estilo, i.perfil?.identidade?.tom].filter(Boolean).join(' · ') || 'Estilo lido do arquivo';
   const e = document.createElement('p'); e.textContent = `${i.tipo === 'texto' ? 'Regra' : 'Referência'} · vale para ${NOMES[i.escopo] || 'Tudo'}`;
   const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-secondary'; x.textContent = 'Esquecer';
   x.onclick = async () => {

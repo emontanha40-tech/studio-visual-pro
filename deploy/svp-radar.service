@@ -1,0 +1,10 @@
+[Unit]
+Description=SVP: radar diário da comunicação oficial (só títulos, datas e capas)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/workspaces/Projetos/maquina-edicao-ia/studio-visual-pro
+EnvironmentFile=/etc/svp-ia.env
+Environment=SVP_LEDGER_PATH=/home/ubuntu/.config/svp/orcamento-ia.jsonl SVP_RADAR_IA_MAX=3
+ExecStart=/usr/bin/env node scripts/svp-radar.mjs
+TimeoutStartSec=900
