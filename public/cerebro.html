@@ -20,6 +20,8 @@
     .cb-item div{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
     .cb-item p{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
     .cb-item button{align-self:flex-start;min-height:40px;margin-top:auto}
+    .cb-detetive{margin-top:18px}.cb-detetive button{width:auto}
+    .cb-dna{grid-column:1/-1}.cb-dna p{white-space:pre-wrap}
     @media(prefers-reduced-motion:reduce){.cb-item{transition:none}.cb-item:hover{transform:none}}
   </style>
 </head>
@@ -30,7 +32,7 @@
     <p class="muted">Guarde aqui só o que é bom: artes e slides que você admira, o padrão da igreja e prompts de que gostou. Toda criação nova segue isso sozinha, sem copiar.</p>
     <div class="cb-entradas">
       <section class="cb-card">
-        <h2>🖼️ Referência visual</h2>
+        <h2><i data-icone="referencia" data-tamanho="22"></i> Referência visual</h2>
         <p class="muted">Imagem, PDF ou PowerPoint. O motor lê cores, letra e composição. Não envie fotos de pessoas nem dados particulares.</p>
         <label for="cb-escopo-ref">Vale para</label>
         <select id="cb-escopo-ref"><option value="tudo">Tudo</option><option value="artes">Artes</option><option value="slides">Slides</option><option value="site">Sites</option></select>
@@ -39,7 +41,7 @@
         <p id="cb-status-ref" class="muted" role="status" aria-live="polite"></p>
       </section>
       <section class="cb-card">
-        <h2>📝 Regra ou prompt</h2>
+        <h2><i data-icone="regra" data-tamanho="22"></i> Regra, prompt ou legenda</h2>
         <label for="cb-titulo">Nome curto</label>
         <input id="cb-titulo" maxlength="80" placeholder="Ex.: Slides cinematográficos">
         <label for="cb-texto">Cole aqui o prompt ou escreva a regra</label>
@@ -50,6 +52,12 @@
         <p id="cb-status-txt" class="muted" role="status" aria-live="polite"></p>
       </section>
     </div>
+    <section class="cb-card cb-detetive">
+      <h2><i data-icone="cerebro" data-tamanho="22"></i> Detetive de estilo</h2>
+      <p class="muted">Cruza as artes e os textos guardados e escreve o DNA da igreja: voz, visual, temas, o que sempre e o que nunca fazer. Cole aqui no Cérebro legendas e convites que a igreja já publicou.</p>
+      <button type="button" class="btn btn-primary" id="cb-investigar">Descobrir o padrão da igreja</button>
+      <p id="cb-status-dna" class="muted" role="status" aria-live="polite"></p>
+    </section>
     <h2>O que o motor já sabe <small class="muted" id="cb-total"></small></h2>
     <p class="muted" id="cb-vazio" hidden>Ainda nada. Comece com 3 a 6 artes que representem o padrão que você quer.</p>
     <ul class="cb-lista" id="cb-lista"></ul>

@@ -1,27 +1,29 @@
 // Shell único do SVP: o mínimo de blocos na frente (Criar, Pedidos, Entregas, Cérebro). Configuração e ferramentas
 // trabalham nos bastidores e ficam recolhidas em "Mais". Cada item: [ícone, nome, endereço, chave, descrição curta].
 const PRINCIPAIS = [
-  ['📥', 'Pedidos', '/clientes', 'clientes', 'Link de briefing e respostas'],
-  ['✅', 'Entregas', '/revisao', 'revisao', 'Revisar, aprovar e baixar'],
-  ['🧠', 'Cérebro', '/cerebro', 'cerebro', 'Estilo e regras da casa'],
+  ['pedidos', 'Pedidos', '/clientes', 'clientes', 'Link de briefing e respostas'],
+  ['entregas', 'Entregas', '/revisao', 'revisao', 'Revisar, aprovar e baixar'],
+  ['cerebro', 'Cérebro', '/cerebro', 'cerebro', 'Estilo e regras da casa'],
 ];
 const MAIS = [
-  ['💬', 'Chat do CEO', '/time#chat', 'chat'],
-  ['🤖', 'Agentes e CEO', '/time#agentes', 'agentes'],
-  ['✨', 'Time de IAs', '/time#ias', 'ias'],
-  ['🗂️', 'Kit em Lote', '/kit', 'kit'],
-  ['🌐', 'Criador de Sites', '/website', 'website'],
-  ['🎨', 'Laboratório de Estilo', '/estilo', 'estilo'],
-  ['📚', 'Acervo', '/classico#acervo', 'acervo'],
-  ['⚙️', 'Painel do servidor', `${location.protocol}//${location.hostname}:4197/`, 'painel'],
+  ['chat', 'Chat do CEO', '/time#chat', 'chat'],
+  ['agentes', 'Agentes e CEO', '/time#agentes', 'agentes'],
+  ['ias', 'Time de IAs', '/time#ias', 'ias'],
+  ['lote', 'Kit em Lote', '/kit', 'kit'],
+  ['site', 'Criador de Sites', '/website', 'website'],
+  ['estilo', 'Laboratório de Estilo', '/estilo', 'estilo'],
+  ['acervo', 'Acervo', '/classico#acervo', 'acervo'],
+  ['painel', 'Painel do servidor', `${location.protocol}//${location.hostname}:4197/`, 'painel'],
 ];
-const CRIAR = ['＋', 'Criar arte e kit', '/', 'criar', 'Escreva a ideia e gere tudo'];
+const CRIAR = ['criar', 'Criar arte e kit', '/', 'criar', 'Escreva a ideia e gere tudo'];
 const CLASSICO = [
-  ['A', 'Briefing', '/classico#brief', 'brief'],
-  ['B', 'Direção criativa', '/classico#directions', 'directions'],
-  ['C', 'Aprovações', '/classico#approval', 'approval'],
-  ['D', 'Produção', '/classico#delivery', 'delivery'],
+  ['regra', 'Briefing', '/classico#brief', 'brief'],
+  ['regra', 'Direção criativa', '/classico#directions', 'directions'],
+  ['regra', 'Aprovações', '/classico#approval', 'approval'],
+  ['regra', 'Produção', '/classico#delivery', 'delivery'],
 ];
+import { aplicarIcones, svgIcone } from '/icones.mjs';
+
 const path = location.pathname.replace(/\/$/, '') || '/';
 const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
@@ -37,7 +39,7 @@ const nav = el('nav', { 'aria-label': 'Menu principal', id: 'svp-nav' });
 const link = (dest, classe = '') => ([icone, nome, href, key, desc]) => {
   const texto = el('span', { class: 'nav-texto' }, el('strong', {}, nome));
   if (desc) texto.append(el('small', {}, desc));
-  const a = el('a', { href, ...(classe ? { class: classe } : {}) }, el('b', { 'aria-hidden': 'true' }, icone), texto);
+  const a = el('a', { href, ...(classe ? { class: classe } : {}) }, el('b', { 'data-icone': icone }), texto);
   dest.append(a);
   return { a, key };
 };
@@ -54,22 +56,24 @@ nav.append(classico);
 if (['kit', 'website', 'estilo', 'time'].includes(rota)) mais2.open = true;
 if (rota === 'home') classico.open = true;
 const brand = el('a', { class: 'brand', href: '/' }, 'SV', el('span', {}, 'P'), el('small', {}, 'STUDIO VISUAL PRO'));
-const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' }, '☰');
+const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' });
+toggle.innerHTML = svgIcone('menu', 24);
 const aside = el('aside', { class: 'svp-shell' }, brand, toggle, nav,
   el('p', { class: 'aside-footer' }, 'Studio Visual Pro', el('br'), 'Uma ideia, todos os formatos'));
 // Celular: barra inferior ao alcance do polegar (o mesmo endereço se adapta; não há outro link).
 const barra = el('nav', { class: 'svp-barra', 'aria-label': 'Atalhos' });
-const BARRA = [['📥', 'Pedidos', '/clientes', 'clientes'], ['✅', 'Entregas', '/revisao', 'revisao'], ['＋', 'Criar', '/', 'criar'], ['🧠', 'Cérebro', '/cerebro', 'cerebro']];
+const BARRA = [['pedidos', 'Pedidos', '/clientes', 'clientes'], ['entregas', 'Entregas', '/revisao', 'revisao'], ['criar', 'Criar', '/', 'criar'], ['cerebro', 'Cérebro', '/cerebro', 'cerebro']];
 for (const [icone, nome, href, key] of BARRA) {
-  const a = el('a', { href, ...(key === 'criar' ? { class: 'barra-criar' } : {}) }, el('b', { 'aria-hidden': 'true' }, icone), el('span', {}, nome));
+  const a = el('a', { href, ...(key === 'criar' ? { class: 'barra-criar' } : {}) }, el('b', { 'data-icone': icone, 'data-tamanho': '22' }), el('span', {}, nome));
   barra.append(a);
   links.push({ a, key });
 }
-const mais = el('button', { type: 'button', 'aria-controls': 'svp-nav' }, el('b', { 'aria-hidden': 'true' }, '☰'), el('span', {}, 'Menu'));
+const mais = el('button', { type: 'button', 'aria-controls': 'svp-nav' }, el('b', { 'data-icone': 'menu', 'data-tamanho': '22' }), el('span', {}, 'Menu'));
 mais.addEventListener('click', (e) => { e.stopPropagation(); toggle.click(); });
 barra.append(mais);
 document.body.prepend(aside);
 document.body.append(barra);
+aplicarIcones();
 document.body.classList.add('has-shell');
 
 function ativar(key) {

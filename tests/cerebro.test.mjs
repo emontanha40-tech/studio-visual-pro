@@ -32,3 +32,15 @@ test('cérebro respeita o escopo e recusa texto vazio', async () => {
   assert.equal((await consultar(['site'], { dir })).regras, 1);
   await assert.rejects(guardarTexto({ texto: 'oi' }, { dir }), /pelo menos/);
 });
+
+test('detetive exige evidências, escreve o DNA e substitui o anterior', async () => {
+  const { descobrirPadrao, TITULO_DNA } = await import('../src/cerebro/detetive.mjs');
+  const dir = await temp();
+  const clientes = { gemini: async () => ({ texto: `VOZ: acolhedora e direta.\nVISUAL: luz quente e muito respiro.\nSEMPRE: convite claro.\nNUNCA: exagero.` }) };
+  const env = { SVP_REGRA_REFINO: 'gemini' };
+  await assert.rejects(descobrirPadrao({ env, dir, clientes }), /pelo menos 3/);
+  for (const t of ['Legenda de domingo, venha como está', 'Convite do culto jovem desta semana', 'Aviso de ação social no bairro']) await guardarTexto({ texto: t }, { dir });
+  await descobrirPadrao({ env, dir, clientes });
+  await descobrirPadrao({ env, dir, clientes });
+  assert.equal((await listar({ dir })).filter((i) => i.titulo === TITULO_DNA).length, 1);
+});

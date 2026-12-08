@@ -29,6 +29,7 @@ import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { statusTime, conversarCeo } from './src/time/time.mjs';
 import { salvarAnexo, carregarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
 import * as cerebro from './src/cerebro/cerebro.mjs';
+import { descobrirPadrao } from './src/cerebro/detetive.mjs';
 import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
 import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
 import { analisarModelo } from './src/slides-pro/referencia.mjs';
@@ -88,6 +89,7 @@ const routes = new Map([
   ['/clientes.mjs', ['public/clientes.mjs', 'text/javascript']],
   ['/cerebro', ['public/cerebro.html', 'text/html']],
   ['/cerebro.mjs', ['public/cerebro.mjs', 'text/javascript']],
+  ['/icones.mjs', ['public/icones.mjs', 'text/javascript']],
   ['/revisao.mjs', ['public/revisao.mjs', 'text/javascript']],
   ['/time.mjs', ['public/time.mjs', 'text/javascript']],
   ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
@@ -632,6 +634,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         let m;
         if (pathname === '/api/cerebro' && req.method === 'GET') { sendJson(res, 200, { ok: true, itens: await cerebro.listar({ dir }) }); return; }
         if (pathname === '/api/cerebro/texto' && req.method === 'POST') { sendJson(res, 201, { ok: true, item: await cerebro.guardarTexto(await readJsonBody(req, 32 * 1024), { dir }) }); return; }
+        if (pathname === '/api/cerebro/dna' && req.method === 'POST') { sendJson(res, 201, { ok: true, ...(await descobrirPadrao({ env, dir })) }); return; }
         if (pathname === '/api/cerebro/referencia' && req.method === 'POST') {
           if (analisandoModelo) { sendJson(res, 429, { erro: 'Já existe uma análise em andamento. Aguarde.' }); return; }
           analisandoModelo = true;

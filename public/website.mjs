@@ -18,7 +18,7 @@ document.getElementById('ws-mob').addEventListener('click', () => frame.classLis
 
 document.getElementById('ws-build').addEventListener('click', async () => {
   const st = document.getElementById('ws-status');
-  st.textContent = '⚙️ Gerando site no motor SVP + QA Visual...';
+  st.textContent = 'Gerando site no motor SVP + QA Visual...';
   const mods = [...document.querySelectorAll('.ws-chip.on')].map((c) => c.dataset.m);
   const payload = {
     slug: document.getElementById('ws-slug').value.trim() || 'connect-oficial',
@@ -45,11 +45,11 @@ document.getElementById('ws-build').addEventListener('click', async () => {
       const url = `/api/website/preview/${d.slug}/index.html?t=${Date.now()}`;
       frame.src = url;
       document.getElementById('ws-open').href = url;
-      st.textContent = `✅ Site "${d.slug}" gerado e auditado no modelo ${selectedTpl}!`;
+      st.textContent = `Site "${d.slug}" gerado e auditado no modelo ${selectedTpl}!`;
     } else {
-      st.textContent = `⚠️ Falha: ${d.erro || JSON.stringify(d)}`;
+      st.textContent = `Falha: ${d.erro || JSON.stringify(d)}`;
     }
   } catch (e) {
-    st.textContent = `❌ Erro de conexão: ${e.message}`;
+    st.textContent = `Erro de conexão: ${e.message}`;
   }
 });

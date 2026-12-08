@@ -4,8 +4,8 @@ import { validateBrandTokens, contrastRatio } from '/brandTokens.mjs';
 const $ = (id) => document.getElementById(id);
 
 export function badgeFor(result) {
-  if (result.status === 'approved') return { text: '✔ approved', bg: '#166534', fg: '#f0fdf4' };
-  return { text: '⚠ qa_warning', bg: '#b45309', fg: '#fffbeb' };
+  if (result.status === 'approved') return { text: 'approved', bg: '#166534', fg: '#f0fdf4' };
+  return { text: 'qa_warning', bg: '#b45309', fg: '#fffbeb' };
 }
 
 function selectTab(name) {
@@ -52,7 +52,7 @@ function updateContrast() {
   const el = $('fine-contrast');
   if (!el) return;
   const r = previewContrast(briefState?.tokens, $('fine-color').value);
-  el.textContent = `Contraste do botão: ${r.ratio.toFixed(2)}:1 ${r.ok ? '✔ WCAG AA' : '✖ abaixo de AA'}${r.corrected ? ' (texto do botão ajustado automaticamente)' : ''}`;
+  el.textContent = `Contraste do botão: ${r.ratio.toFixed(2)}:1 ${r.ok ? 'WCAG AA' : 'abaixo de AA'}${r.corrected ? ' (texto do botão ajustado automaticamente)' : ''}`;
 }
 
 /** Recalcula, no cliente, o contraste do botão com a cor primária escolhida (mesmo validador WCAG AA do servidor). */
