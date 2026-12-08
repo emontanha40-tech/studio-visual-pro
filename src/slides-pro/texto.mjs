@@ -41,10 +41,11 @@ export function quebrarLinhas(t, pt, bold, w, charSpacing = 0) {
       if (medir(tenta, pt, bold, charSpacing) <= w) { linha = tenta; continue; }
       if (linha) out.push(linha);
       linha = palavra;
-      while (medir(linha, pt, bold, charSpacing) > w && linha.length > 1) {
+      // Palavra maior que a caixa (último recurso; quem chama deve antes reduzir o corpo): parte com hífen.
+      while (medir(linha, pt, bold, charSpacing) > w && linha.length > 2) {
         let k = linha.length - 1;
-        while (k > 1 && medir(linha.slice(0, k), pt, bold, charSpacing) > w) k--;
-        out.push(linha.slice(0, k)); linha = linha.slice(k);
+        while (k > 2 && medir(linha.slice(0, k) + '-', pt, bold, charSpacing) > w) k--;
+        out.push(linha.slice(0, k) + '-'); linha = linha.slice(k);
       }
     }
     out.push(linha);
@@ -65,3 +66,71 @@ export function caber(t, { w, h, max, min = 10, bold = false, ls = 1, charSpacin
 
 /** Altura (pol.) que um texto ocupa com corpo `pt` na largura `w`. */
 export const alturaTexto = (t, pt, bold, w, ls = 1) => quebrarLinhas(t, pt, bold, w * 0.97).length * pt * ALTURA_LINHA * ls / 72;
+
+// ---------- Regras permanentes de texto das peças (todas as peças, todos os projetos) ----------
+// 1. Nunca repetir a mesma informação na mesma peça (data, local, subtítulo).
+// 2. Nunca quebrar palavra no meio: primeiro reduz o corpo até a maior palavra caber; só no limite mínimo parte com hífen.
+// 3. Nunca cortar texto no meio da palavra: se não couber nem no corpo mínimo, encurta em palavra inteira com reticências
+//    e marca `cortado` (o QA visual reprova a peça para revisão).
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Remove itens vazios ou repetidos (um contido no outro). O 1º item (título) é protegido; entre os demais fica o mais completo. */
+export function semRepeticao(itens) {
+  const v = itens.map((t) => String(t || '').trim());
+  const vivo = v.map((t) => Boolean(norm(t)));
+  for (let j = 1; j < v.length; j++) {
+    if (!vivo[j]) continue;
+    for (let i = 0; i < j; i++) {
+      if (!vivo[i]) continue;
+      const a = norm(v[i]), b = norm(v[j]);
+      if (a.includes(b)) { vivo[j] = false; break; }
+      if (b.includes(a) && i > 0) vivo[i] = false;
+    }
+  }
+  return v.map((t, k) => (vivo[k] ? t : ''));
+}
+
+/** Tira de `texto` um trecho que a peça já mostra (ex.: a marca no começo do local), com o separador. */
+export function tirarRepetido(texto, jaMostrados = []) {
+  let t = String(texto || '');
+  for (const j of jaMostrados) {
+    const v = String(j || '').trim();
+    if (v.length < 3 || norm(v) === norm(t)) continue;
+    const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t.replace(new RegExp(`(^|[·•|,;—–-]\\s*)${esc}\\s*[—–,:·•-]?\\s*`, 'i'), '$1').replace(/^[\s·•|,;—–-]+|[\s·•|,;—–-]+$/g, '').replace(/([·•|])\s*([·•|])/g, '$1');
+  }
+  return t.trim();
+}
+
+/** Encurta em palavra inteira (com reticências) para no máximo n caracteres. */
+export function cortarEmPalavra(t, n) {
+  const s = String(t || '').trim();
+  if (s.length <= n) return s;
+  const corte = s.slice(0, Math.max(1, n - 1)).replace(/\s+\S*$/, '').replace(/[\s,;:.\-–—·]+$/, '');
+  return (corte || s.slice(0, n - 1)) + '…';
+}
+
+/**
+ * Ajusta um texto a uma caixa em pixels: maior corpo entre `max` e `min` em que todas as palavras cabem inteiras
+ * e o texto cabe em `maxLinhas`. `fator` compensa fontes mais largas que o Arial medido (Inter ≈ 1,06).
+ * Devolve { corpo, linhas: string[], cortado }.
+ */
+export function ajustarTexto(t, { largura, max, min = 10, maxLinhas = 3, bold = false, fator = 1.06 }) {
+  const texto = String(t || '').replace(/\s+/g, ' ').trim();
+  if (!texto) return { corpo: max, linhas: [], cortado: false };
+  const w = largura / 72 / fator;
+  const maiorPalavra = texto.split(' ').reduce((m, p) => (p.length > m.length ? p : m), '');
+  for (let px = Math.floor(max); px >= min; px -= px > 40 ? 2 : 1) {
+    if (medir(maiorPalavra, px, bold) > w) continue;
+    const linhas = quebrarLinhas(texto, px, bold, w);
+    if (linhas.length <= maxLinhas) return { corpo: px, linhas, cortado: false };
+  }
+  const px = Math.floor(min);
+  const linhas = quebrarLinhas(texto, px, bold, w);
+  if (linhas.length <= maxLinhas) return { corpo: px, linhas, cortado: false };
+  const cabe = linhas.slice(0, maxLinhas);
+  let ultima = cabe.at(-1).replace(/-$/, '');
+  while (ultima && medir(ultima + '…', px, bold) > w) ultima = ultima.replace(/\s*\S+$/, '');
+  cabe[cabe.length - 1] = cortarEmPalavra(ultima || cabe.at(-1), ultima.length + 1).replace(/…?$/, '…');
+  return { corpo: px, linhas: cabe, cortado: true };
+}

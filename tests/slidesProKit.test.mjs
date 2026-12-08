@@ -34,7 +34,8 @@ test('kit local: só as peças marcadas, mesma mensagem do roteiro, data só se 
   const k = kitLocal(b, ROTEIRO);
   assert.deepEqual(Object.keys(k.pecas).sort(), ['decision', 'feed', 'invitation']);
   assert.equal(k.pecas.feed.titulo, 'Retiro de jovens');
-  assert.equal(k.pecas.invitation.apoio[0], 'Sábado, 13/12 às 19h');
+  // Regra permanente: data e local têm bloco próprio na peça; não se repetem no apoio.
+  assert.ok(!k.pecas.invitation.apoio.some((a) => a.includes('13/12')));
   assert.equal(k.pecas.invitation.subtitulo, 'Três dias para recomeçar.');
   assert.equal(k.pecas.decision.titulo, 'Minha decisão');
   assert.match(k.cronograma[0].quando, /12\/12/);
@@ -108,4 +109,28 @@ test('gerarApresentacao com kit: ZIP traz apresentação, especificações, iden
   assert.ok(nomes.some((n) => n.startsWith('apresentacao/') && n.endsWith('.pptx')));
   assert.ok(nomes.some((n) => n.startsWith('apresentacao/') && n.endsWith('.html')));
   assert.match(r.promptBase, /Atue como/i);
+});
+
+test('regras de texto: sem repetição, palavra inteira, corte só em palavra', async () => {
+  const { semRepeticao, ajustarTexto, cortarEmPalavra, quebrarLinhas } = await import('../src/slides-pro/texto.mjs');
+  assert.deepEqual(semRepeticao(['Esperança Viva', '15/03 · Rua das Flores', '15/03 · Rua das Flores, 100']), ['Esperança Viva', '', '15/03 · Rua das Flores, 100']);
+  assert.deepEqual(semRepeticao(['Título', 'Título']), ['Título', '']);
+  const a = ajustarTexto('Série Esperança Viva — evangelismo de 4 semanas', { largura: 400, max: 90, min: 30, maxLinhas: 3, bold: true });
+  assert.ok(a.linhas.every((l) => !/-$/.test(l)), 'nenhuma palavra partida');
+  assert.ok(a.linhas.join(' ').includes('evangelismo'));
+  assert.equal(cortarEmPalavra('Rua das Flores, 100 — Centro', 20), 'Rua das Flores…');
+  assert.ok(quebrarLinhas('anticonstitucionalissimamente', 40, false, 2).every((l, i, v) => i === v.length - 1 || l.endsWith('-')), 'último recurso parte com hífen');
+});
+
+test('peças SVG: data/local uma vez só, rodapé inteiro (sem corte no meio da palavra)', async () => {
+  const { renderPieceSVG } = await import('../src/kit/render.mjs');
+  const { buildIdentity } = await import('../src/kit/identity.mjs');
+  const { KIT_PIECES } = await import('../src/kit/catalog.mjs');
+  const id = buildIdentity({ marca: 'Igreja Central', data: 'Sábado, 15/03 às 19h30', local: 'Rua das Flores, 100 — Centro' });
+  id.headlines = { ...id.headlines, hero: 'Esperança Viva', subtitulo: 'Sábado, 15/03 às 19h30', cta_principal: 'Participe' };
+  for (const pid of ['feed', 'whatsapp', 'story', 'screen']) {
+    const svg = renderPieceSVG(KIT_PIECES.find((p) => p.id === pid), id);
+    assert.equal(svg.split('15/03').length - 1, 1, `${pid}: data aparece uma vez`);
+    assert.ok(svg.includes('Centro'), `${pid}: local inteiro`);
+  }
 });

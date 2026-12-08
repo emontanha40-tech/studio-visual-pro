@@ -106,6 +106,7 @@ export async function chamar(clientes, nomes, args, valida) {
         return { provedor: nome, valor: valida(txt) };
       } catch (e) {
         erros.push(`${nome}: ${String(e.message || e).slice(0, 300)}`);
+        if (/orçamento de tokens/i.test(String(e.message))) return { provedor: null, erros }; // teto da geração: para tudo
         if (/HTTP (401|403|404)|abort|timeout/i.test(String(e.message))) break;
       }
     }
@@ -155,10 +156,10 @@ export function promptBaseLocal(b, roteiro) {
   ].filter(Boolean).join('\n');
 }
 
-export async function planejar(briefing, anexos, { env = process.env, fetchImpl = globalThis.fetch, clientes, preset } = {}) {
+export async function planejar(briefing, anexos, { env = process.env, fetchImpl = globalThis.fetch, clientes, preset, medidor = null } = {}) {
   const regras = await carregarRegras();
   const disp = clientes ? Object.fromEntries(Object.keys(clientes).map((k) => [k, true])) : provedoresDisponiveis(env);
-  clientes ||= criarClientes({ env, fetchImpl });
+  clientes ||= criarClientes({ env, fetchImpl, medidor });
   const presetId = preset || briefing.preset;
   const midias = midiasDe(anexos);
   const rastro = { refino: null, roteiro: null, avisos: [] };
@@ -231,12 +232,16 @@ const palavras = (s, n) => s.split(/\s+/).slice(0, n).join(' ').replace(/[,.;:!?
 
 // Título curto: até 6 palavras, cortando em pausa natural; nunca termina em artigo/preposição.
 const SOLTAS = /^(a|o|as|os|um|uma|de|da|do|das|dos|em|no|na|nos|nas|para|pra|com|e|ou|que|por|ao|à)$/i;
+// Também não termina em pronome ou verbo de ligação solto ("Cada culto tem", "Semana 1: Você"): aceita até 2 palavras
+// a mais para chegar a uma pausa natural.
+const PENDENTES = /^(voc[eê]s?|eu|ele|ela|n[oó]s|eles|elas|tem|t[eê]m|[eé]|s[aã]o|est[aá]|est[aã]o|vai|v[aã]o|h[aá]|ter|ser|foi|era|pode|podem)$/i;
 function curtoNatural(f, n) {
   const ws = f.replace(/[.;:!?]+$/, '').split(/\s+/);
-  const corte = ws.findIndex((w, k) => k >= 2 && k < n && /[,;:]$/.test(w));
+  if (ws.length <= n) return ws.join(' ').replace(/[,;:]$/, '');
+  const corte = ws.findIndex((w, k) => k >= 2 && k < n + 2 && (/[,;:]$/.test(w) || /^[—–]$/.test(ws[k + 1] || '')));
   let out = ws.slice(0, corte >= 0 ? corte + 1 : n);
-  while (out.length > 1 && SOLTAS.test(out.at(-1))) out.pop();
-  return out.join(' ').replace(/[,;:]$/, '');
+  while (out.length > 1 && (SOLTAS.test(out.at(-1)) || PENDENTES.test(out.at(-1).replace(/[,;:]$/, '')))) out.pop();
+  return out.join(' ').replace(/[,;:—–-]$/, '').trim();
 }
 
 export function roteiroLocal(b, anexos = []) {

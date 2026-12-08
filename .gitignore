@@ -15,3 +15,5 @@ public/published/
 # Gerador de Slides PRO: anexos e apresentações de clientes (dados privados)
 output/slides-pro/
 output/slides-pro-artifact/
+output/homologacao/
+homologacao.log

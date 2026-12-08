@@ -53,6 +53,40 @@ export function clienteMcp({ env = process.env, fetchImpl = globalThis.fetch } =
 }
 const textoDe = (conteudo) => conteudo.filter((c) => c.type === 'text').map((c) => c.text).join('');
 
+// ---------- orçamento e consumo (por geração) ----------
+// Teto de tokens por geração (SVP_ORCAMENTO_TOKENS, padrão 200 mil). Custo em US$ só se o preço estiver configurado
+// no servidor (SVP_PRECO_<PROVEDOR>_IN / _OUT, US$ por 1 milhão de tokens): preço muda, então não fica no código.
+export const estimarTokens = (t) => Math.ceil(String(t || '').length / 4);
+export class OrcamentoEsgotado extends Error {}
+export function criarMedidor(env = process.env) {
+  const teto = Math.max(0, Number(env.SVP_ORCAMENTO_TOKENS || 200000));
+  const chamadas = [];
+  const total = () => chamadas.reduce((a, c) => a + c.entrada + c.saida, 0);
+  return {
+    teto,
+    total,
+    /** Lança OrcamentoEsgotado se a chamada prevista passa do teto. */
+    reservar(previsto, etapa) { if (total() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total()} de ${teto}) na etapa ${etapa || '?'}`); },
+    registrar({ provedor, etapa = 'geral', entrada = 0, saida = 0, estimado = false, imagens = 0 }) { chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens }); },
+    resumo() {
+      const porEtapa = {};
+      let custo = 0, custoConhecido = chamadas.length > 0;
+      for (const c of chamadas) {
+        const e = (porEtapa[c.etapa] ||= { chamadas: 0, entrada: 0, saida: 0, provedores: [] });
+        e.chamadas++; e.entrada += c.entrada; e.saida += c.saida; if (!e.provedores.includes(c.provedor)) e.provedores.push(c.provedor);
+        const pin = Number(env[`SVP_PRECO_${String(c.provedor).toUpperCase()}_IN`]), pout = Number(env[`SVP_PRECO_${String(c.provedor).toUpperCase()}_OUT`]);
+        if (Number.isFinite(pin) && Number.isFinite(pout) && pin >= 0 && pout >= 0) custo += (c.entrada * pin + c.saida * pout) / 1e6; else custoConhecido = false;
+      }
+      return {
+        chamadas: chamadas.length, tokensEntrada: chamadas.reduce((a, c) => a + c.entrada, 0), tokensSaida: chamadas.reduce((a, c) => a + c.saida, 0),
+        teto, estimado: chamadas.some((c) => c.estimado), porEtapa,
+        custoUSD: custoConhecido ? Math.round(custo * 10000) / 10000 : null,
+        custoObs: custoConhecido ? 'calculado com os preços configurados no servidor' : chamadas.length ? 'configure SVP_PRECO_<PROVEDOR>_IN/_OUT para ver o custo em US$' : 'nenhuma chamada paga',
+      };
+    },
+  };
+}
+
 // ---------- texto ----------
 export function provedoresTexto(env = process.env) {
   const p = {};
@@ -63,11 +97,11 @@ export function provedoresTexto(env = process.env) {
   return p;
 }
 
-export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.fetch, medidor = null } = {}) {
   const sinal = () => AbortSignal.timeout(TIMEOUT(env));
   const falha = async (r, nome) => { throw new Error(`${nome} falhou (HTTP ${r.status}): ${(await r.text().catch(() => '')).slice(0, 200)}`); };
   const mcp = mcpConfigurado(env) ? clienteMcp({ env, fetchImpl }) : null;
-  return {
+  const brutos = {
     // Hub de IAs: a etapa pede o melhor modelo para a tarefa ("refino" ou "roteiro"); o hub escolhe e cruza.
     ...(mcp ? { ceo: async ({ system, user, json, etapa }) => textoDe(await mcp.chamar(env.SVP_IA_MCP_TOOL_TEXTO || 'gerar_texto', { system, prompt: user, json: !!json, etapa: etapa || 'geral', origem: 'studio-visual-pro' })) } : {}),
     anthropic: async ({ system, user }) => {
@@ -78,7 +112,7 @@ export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.f
       });
       if (!r.ok) await falha(r, 'Claude');
       const d = await r.json();
-      return d.content?.find((c) => c.type === 'text')?.text || '';
+      return { texto: d.content?.find((c) => c.type === 'text')?.text || '', uso: d.usage && { entrada: d.usage.input_tokens || 0, saida: d.usage.output_tokens || 0 } };
     },
     gemini: async ({ system, user, json }) => {
       const model = env.SLIDES_PRO_GEMINI_MODEL || 'gemini-2.5-flash';
@@ -93,7 +127,7 @@ export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.f
       });
       if (!r.ok) await falha(r, 'Gemini');
       const d = await r.json();
-      return d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      return { texto: d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '', uso: d.usageMetadata && { entrada: d.usageMetadata.promptTokenCount || 0, saida: d.usageMetadata.candidatesTokenCount || 0 } };
     },
     openai: async ({ system, user, json }) => {
       const r = await fetchImpl('https://api.openai.com/v1/chat/completions', {
@@ -106,9 +140,69 @@ export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.f
         }),
       });
       if (!r.ok) await falha(r, 'OpenAI');
-      return (await r.json()).choices?.[0]?.message?.content || '';
+      const d = await r.json();
+      return { texto: d.choices?.[0]?.message?.content || '', uso: d.usage && { entrada: d.usage.prompt_tokens || 0, saida: d.usage.completion_tokens || 0 } };
     },
   };
+  // Cada cliente passa pelo medidor: reserva antes (teto por geração), registra o uso real depois (ou estimado).
+  return Object.fromEntries(Object.entries(brutos).map(([nome, fn]) => [nome, async (args) => {
+    const previsto = estimarTokens(args.system) + estimarTokens(args.user);
+    medidor?.reservar(previsto, args.etapa);
+    const r = await fn(args);
+    const texto = typeof r === 'string' ? r : r.texto;
+    const uso = typeof r === 'object' && r.uso;
+    medidor?.registrar({ provedor: nome, etapa: args.etapa, entrada: uso ? uso.entrada : previsto, saida: uso ? uso.saida : estimarTokens(texto), estimado: !uso });
+    return texto;
+  }]));
+}
+
+// ---------- visão (QA visual das peças) ----------
+// Mesmas chaves do servidor; regra "qa" decide a ordem. Imagens já reduzidas (JPEG ≤ 768 px) para conter o custo.
+export function provedoresVisao(env = process.env) {
+  const p = {};
+  if (has(env.GEMINI_API_KEY)) p.gemini = true;
+  if (has(env.ANTHROPIC_API_KEY)) p.anthropic = true;
+  return p;
+}
+export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.fetch, medidor = null } = {}) {
+  const sinal = () => AbortSignal.timeout(TIMEOUT(env));
+  const POR_IMAGEM = 1600; // estimativa conservadora de tokens por imagem até 768 px
+  const medir = async (nome, args, fn) => {
+    const previsto = estimarTokens(args.system) + estimarTokens(args.user) + POR_IMAGEM * args.imagens.length;
+    medidor?.reservar(previsto, args.etapa || 'qa');
+    const { texto, uso } = await fn();
+    medidor?.registrar({ provedor: nome, etapa: args.etapa || 'qa', entrada: uso?.entrada ?? previsto, saida: uso?.saida ?? estimarTokens(texto), estimado: !uso, imagens: args.imagens.length });
+    return texto;
+  };
+  const c = {};
+  if (has(env.GEMINI_API_KEY)) c.gemini = (args) => medir('gemini', args, async () => {
+    const model = env.SVP_QA_GEMINI_MODEL || env.SLIDES_PRO_GEMINI_MODEL || 'gemini-2.5-flash';
+    const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST', signal: sinal(), headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: args.system }] },
+        contents: [{ role: 'user', parts: [{ text: args.user }, ...args.imagens.map((im) => ({ inline_data: { mime_type: im.mime, data: im.base64 } }))] }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+      }),
+    });
+    if (!r.ok) throw new Error(`Gemini visão falhou (HTTP ${r.status})`);
+    const d = await r.json();
+    return { texto: d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '', uso: d.usageMetadata && { entrada: d.usageMetadata.promptTokenCount || 0, saida: d.usageMetadata.candidatesTokenCount || 0 } };
+  });
+  if (has(env.ANTHROPIC_API_KEY)) c.anthropic = (args) => medir('anthropic', args, async () => {
+    const r = await fetchImpl('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: sinal(),
+      headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: env.SVP_QA_ANTHROPIC_MODEL || env.SLIDES_PRO_ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 2000, system: args.system,
+        messages: [{ role: 'user', content: [...args.imagens.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } })), { type: 'text', text: args.user }] }],
+      }),
+    });
+    if (!r.ok) throw new Error(`Claude visão falhou (HTTP ${r.status})`);
+    const d = await r.json();
+    return { texto: d.content?.find((x) => x.type === 'text')?.text || '', uso: d.usage && { entrada: d.usage.input_tokens || 0, saida: d.usage.output_tokens || 0 } };
+  });
+  return c;
 }
 
 // ---------- imagens (fundos cinematográficos) ----------

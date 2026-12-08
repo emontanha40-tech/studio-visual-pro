@@ -20,14 +20,15 @@ import { extractStyleFromImage } from './src/style-lab/imageExtractor.mjs';
 import { extractStyleFromVideo } from './src/style-lab/videoExtractor.mjs';
 import { generateCampaignPiece, publishedFile, PUBLISHED_DIR } from './src/brand/campaignService.mjs';
 import { pathToFileURL } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { CampaignQueue } from './src/queues/campaignQueue.ts';
 import { createMediaProvider } from './src/services/ai-media/index.ts';
 import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { statusTime, conversarCeo } from './src/time/time.mjs';
-import { salvarAnexo, MAX_UPLOAD_BYTES } from './src/slides-pro/media.mjs';
-import { provedoresDisponiveis } from './src/slides-pro/planner.mjs';
-import { provedoresImagem, provedoresAudio, limiteImagens } from './src/slides-pro/ia.mjs';
+import { salvarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
+import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
+import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao } from './src/slides-pro/ia.mjs';
+import { lerProducao, resumoProducao, decidir, refinar, entrega, caminhoVersao } from './src/slides-pro/producao.mjs';
 import { PRESETS as SLIDES_PRESETS } from './src/slides-pro/presets.mjs';
 import { PECAS_KIT as SLIDES_PECAS_KIT } from './src/slides-pro/schema.mjs';
 import { especificacao as especificacaoKit } from './src/slides-pro/kit.mjs';
@@ -78,6 +79,8 @@ const routes = new Map([
   ['/slides-pro', ['public/slides-pro.html', 'text/html']],
   ['/slides-pro.mjs', ['public/slides-pro.mjs', 'text/javascript']],
   ['/time', ['public/time.html', 'text/html']],
+  ['/revisao', ['public/revisao.html', 'text/html']],
+  ['/revisao.mjs', ['public/revisao.mjs', 'text/javascript']],
   ['/time.mjs', ['public/time.mjs', 'text/javascript']],
   ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
 ]);
@@ -625,6 +628,70 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         slidesProOcupado = false;
       }
       return;
+    }
+    // ---------- Revisão e aprovação humana por peça (src/slides-pro/producao.mjs) ----------
+    if (req.method === 'GET' && pathname === '/api/slides-pro/revisoes') {
+      const raiz = kitDeps.slidesDir || SLIDES_DIR;
+      const lista = [];
+      for (const nome of existsSync(raiz) ? await readdir(raiz) : []) {
+        if (!/^[a-f0-9]{24}$/.test(nome)) continue;
+        const st = await lerProducao(path.join(raiz, nome)).catch(() => null);
+        if (st) lista.push({ id: nome, marca: st.marca, nome: st.nome, criadoEm: st.criadoEm, pecas: Object.keys(st.pecas).length, pendentes: resumoProducao(st).pendencias.length });
+      }
+      lista.sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+      sendJson(res, 200, { ok: true, revisoes: lista.slice(0, 30) });
+      return;
+    }
+    {
+      const m = pathname.match(/^\/api\/slides-pro\/([a-f0-9]{24})\/(revisao|entrega|pecas\/([a-z-]{2,20})\/(decisao|refinar|v\/(\d{1,3})\/([A-Za-z0-9._-]{1,120})))$/);
+      if (m) {
+        const dirG = path.join(kitDeps.slidesDir || SLIDES_DIR, m[1]);
+        try {
+          if (req.method === 'GET' && m[2] === 'revisao') {
+            const st = await lerProducao(dirG);
+            if (!st) { sendJson(res, 404, { erro: 'Esta geração não tem revisão (gere o kit de novo).' }); return; }
+            sendJson(res, 200, { ok: true, id: m[1], ia: { texto: Object.keys(provedoresDisponiveis(env)).length > 0, visao: env.SVP_QA_IA === '1' && Object.keys(provedoresVisao(env)).length > 0 }, ...resumoProducao(st) });
+            return;
+          }
+          if (req.method === 'GET' && m[2] === 'entrega') {
+            const r = await entrega(dirG);
+            res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${r.nome.replace(/[^A-Za-z0-9.-]/g, '')}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            res.end(r.zip);
+            return;
+          }
+          if (req.method === 'GET' && m[5]) {
+            const file = caminhoVersao(dirG, m[3], m[5], m[6]);
+            if (!file || !existsSync(file)) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return; }
+            const ext = path.extname(file).toLowerCase();
+            const tipo = { '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8' }[ext] || 'application/octet-stream';
+            res.writeHead(200, { 'Content-Type': tipo, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+              ...(ext === '.html' || ext === '.svg' ? { 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; sandbox allow-scripts" } : {}) });
+            res.end(await readFile(file));
+            return;
+          }
+          if (req.method === 'POST' && m[4] === 'decisao') {
+            const body = await readJsonBody(req, 16 * 1024);
+            sendJson(res, 200, { ok: true, id: m[1], ...(await decidir(dirG, m[3], body)) });
+            return;
+          }
+          if (req.method === 'POST' && m[4] === 'refinar') {
+            if (slidesProOcupado) { sendJson(res, 429, { erro: 'O servidor está gerando outro kit. Tente em alguns segundos.' }); return; }
+            slidesProOcupado = true;
+            try {
+              const body = await readJsonBody(req, 32 * 1024);
+              const disp = kitDeps.refinoClientes ? Object.fromEntries(Object.keys(kitDeps.refinoClientes).map((k) => [k, true])) : provedoresDisponiveis(env);
+              const medidor = criarMedidor(env);
+              const clientesKit = Object.keys(disp).length ? (kitDeps.refinoClientes || criarClientes({ env, fetchImpl: kitDeps.fetchImpl, medidor })) : null;
+              const r = await refinar(dirG, m[3], body, { env, fetchImpl: kitDeps.fetchImpl, medidor, clientesKit, dispKit: disp, motion: kitDeps.motion, kitBuilder: kitDeps.kitBuilder });
+              sendJson(res, 200, { ok: true, id: m[1], consumoRefino: medidor.resumo(), ...r });
+            } finally { slidesProOcupado = false; }
+            return;
+          }
+        } catch (e) {
+          sendJson(res, e.status || 400, { erro: String(e?.message || e).slice(0, 400) });
+          return;
+        }
+      }
     }
     {
       const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.(pptx|html|zip))$/);

@@ -43,7 +43,8 @@ export const AGENTES = [
   { id: 'produtor-pecas', nome: 'Produtor de peças', atividade: null, papel: 'Gera feed, story, WhatsApp, telão, impressos com sangria e ambientação na identidade.', codigo: 'src/kit/batch.mjs' },
   { id: 'produtor-movimento', nome: 'Produtor de movimento', atividade: null, papel: 'Telão animado em loop, teaser de 60 s e temporizador de 2 min.', codigo: 'src/kit/motion.mjs' },
   { id: 'auditor', nome: 'Auditor de honestidade', atividade: null, papel: 'Recusa números e datas que o cliente não deu, cópia de outra palestra e logo gerada por IA.', codigo: 'src/slides-pro/kit.mjs' },
-  { id: 'qa-visual', nome: 'QA visual', atividade: 'qa', papel: 'Confere contraste, corte e legibilidade das peças de campanha.', codigo: 'src/agents/qaReviewerAgent.ts' },
+  { id: 'qa-visual', nome: 'QA visual', atividade: 'qa', papel: 'Mede cada peça do kit (área segura, colisão, corpo, repetição) e, com orçamento, pede nota de diretor de arte à IA de visão; corrige o que sabe e nunca libera sozinho.', codigo: 'src/kit/qa.mjs · src/agents/qaReviewerAgent.ts' },
+  { id: 'revisao-humana', nome: 'Revisão e aprovação', atividade: null, papel: 'Versões por peça, comparação, refino pedido pela equipe e entrega só com aprovação registrada (versão, responsável e data).', codigo: 'src/slides-pro/producao.mjs' },
   { id: 'produtor-midia', nome: 'Produtor de mídia', atividade: 'imagem', papel: 'Chama os modelos de imagem e vídeo da fal.ai dentro do orçamento.', codigo: 'src/agents/mediaProducerAgent.ts' },
 ];
 

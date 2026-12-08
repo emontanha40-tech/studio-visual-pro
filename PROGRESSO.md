@@ -204,3 +204,22 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Feito: PR #4 aberto (sem merge); `scripts/homologacao.sh` sobe a branch ao lado da produção (cópia separada, porta 4180, só IP do Tailscale), testado no container com Tailscale simulado; diagnóstico completo e teste real (série de evangelismo, 12 peças em 2 min 16 s, sem IA) em `docs/HOMOLOGACAO-SVP.md`.
 - Defeitos encontrados (não corrigidos, aguardando avaliação): conteúdo fraco sem IA, headline = tema bruto, data repetida no convite, quebra de palavra sem hífen, rodapé cortado em feed/WhatsApp.
 - Próximo passo: rodar o script no servidor, homologar com IA ligada e decidir as correções.
+
+## Homologação — rodada 2: motor corrigido, QA visual, aprovação humana, IA com orçamento (2026-12-08)
+- Objetivo: corrigir os defeitos como regras permanentes; integrar o QA visual ao kit com ciclo de refinamento; aprovação humana por peça; IA real com controle de custo; mapear o Assessor Studio.
+- Mudanças:
+  - novos `src/kit/qa.mjs`, `src/slides-pro/producao.mjs`, `public/revisao.{html,mjs}`, `docs/ASSESSOR-STUDIO-INTEGRACAO.md` e `tests/producaoKit.test.mjs`;
+  - regras de texto em `texto.mjs`, aplicadas em `render.mjs`/`print.mjs`;
+  - `batch.mjs` com opção `qa` e `entries`;
+  - `ia.mjs` com medidor de tokens e clientes de visão;
+  - `kit.mjs` com título criativo e refino por peça;
+  - rotas de revisão em `server.mjs`; item 5 no menu;
+  - `homologacao.sh` isola os dados e copia só as chaves de IA.
+- Verificações: `npm run check` ok; 171/171 testes. Demo "Esperança Viva" refeita: 128 s, 12/12 peças sem bloqueio no QA. Revisão testada no Chromium, desktop e 390 px.
+- Limitações:
+  - sem IA real nesta sessão (sem chaves no container);
+  - aprovação sem login;
+  - um layout por formato;
+  - impressos em RGB;
+  - link de homologação depende do servidor (Tailscale).
+- Próximo passo: rodar `COM_IA=1 bash scripts/homologacao.sh` no servidor, gerar a série com IA e aprovar as peças em `/revisao`.

@@ -16,7 +16,9 @@ import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
 import { escreverWeb, fontesDe } from './web.mjs';
-import { transcreverAudio, gerarImagem, limiteImagens } from './ia.mjs';
+import { transcreverAudio, gerarImagem, limiteImagens, criarMedidor } from './ia.mjs';
+import { iniciarProducao } from './producao.mjs';
+import { textoDoCliente } from './planner.mjs';
 
 const run = promisify(execFile);
 const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'apresentacao';
@@ -57,6 +59,10 @@ async function transcrever(a, deps, avisos) {
 export async function gerarApresentacao(entrada, deps = {}) {
   const b = BriefingSchema.parse(entrada);
   const env = deps.env || process.env;
+  const inicio = Date.now();
+  const medidor = deps.medidor || criarMedidor(env); // teto de tokens e consumo desta geração
+  const tempos = {};
+  const marcar = (etapa, t0) => { tempos[etapa] = Math.round((Date.now() - t0) / 100) / 10; };
   const semente = b.semente ?? Number.parseInt(randomBytes(4).toString('hex'), 16) % 1e9;
   const avisos = [];
   const brutos = await Promise.all(b.anexos.map(carregarAnexo));
@@ -69,7 +75,9 @@ export async function gerarApresentacao(entrada, deps = {}) {
     roteiro = RoteiroSchema.parse(deps.roteiro);
     rastro = { refino: null, roteiro: 'fornecido', avisos: [] };
   } else {
-    ({ roteiro, rastro, refinado } = await planejar(b, anexos, { ...deps, env, preset: b.preset }));
+    const t0 = Date.now();
+    ({ roteiro, rastro, refinado } = await planejar(b, anexos, { ...deps, env, preset: b.preset, medidor }));
+    marcar('roteiro', t0);
   }
   rastro.avisos.unshift(...avisos);
   const promptBase = refinado || promptBaseLocal(b, roteiro); // modelo base 1: sempre entregue, para conferir e reaproveitar
@@ -115,12 +123,15 @@ export async function gerarApresentacao(entrada, deps = {}) {
   await writeFile(path.join(dir, 'prompt-base.txt'), promptBase);
 
   // Kit de comunicação: mesma mensagem (prompt base + roteiro), mesma identidade (paleta, logo oficial, foto do cliente).
-  let arquivoKit = null, kitResumo = null;
+  let arquivoKit = null, kitResumo = null, revisao = null;
   if (b.kit.pecas.length) {
     try {
       const disp = deps.roteiro && !deps.clientes ? {} : deps.clientes ? Object.fromEntries(Object.keys(deps.clientes).map((k) => [k, true])) : provedoresDisponiveis(env);
-      const clientes = Object.keys(disp).length ? (deps.clientes || criarClientes({ env, fetchImpl: deps.fetchImpl })) : null;
+      const clientes = Object.keys(disp).length ? (deps.clientes || criarClientes({ env, fetchImpl: deps.fetchImpl, medidor })) : null;
+      let t0 = Date.now();
       const { textos, rastro: rk } = await planejarKit(b, roteiro, promptBase, anexos, { clientes, env, disp });
+      marcar('textos_kit', t0);
+      t0 = Date.now();
       rastro.avisos.push(...rk.avisos);
       const marca = b.marca || roteiro.marca || b.tema;
       const hex = (v) => '#' + String(v).replace('#', '');
@@ -144,21 +155,21 @@ export async function gerarApresentacao(entrada, deps = {}) {
         try {
           const t = tx('telao-animado');
           const r = await mov.renderTelaoAnimado({ cores, marca, titulo: t.titulo || base.slogan, subtitulo: t.subtitulo || '', logoUri, foto: fotoCliente, semente });
-          movimento.push({ name: 'projecao/telao-animado-1920x1080.html', data: r.html }, { name: 'projecao/telao-animado-1920x1080.mp4', data: r.mp4 });
+          movimento.push({ id: 'telao-animado', name: 'projecao/telao-animado-1920x1080.html', data: r.html }, { id: 'telao-animado', name: 'projecao/telao-animado-1920x1080.mp4', data: r.mp4 });
         } catch (e) { rastro.avisos.push('Telão animado não gerado: ' + String(e.message || e).slice(0, 160)); }
       }
       if (b.kit.pecas.includes('timer')) {
         try {
           const t = tx('timer');
           const r = await mov.renderTemporizador({ cores, marca, titulo: t.titulo || 'Começamos em', subtitulo: t.subtitulo || base.slogan, logoUri, foto: fotoCliente, semente, segundos: 120 });
-          movimento.push({ name: 'video/temporizador-2min-1920x1080.html', data: r.html }, { name: 'video/temporizador-2min-1920x1080.mp4', data: r.mp4 });
+          movimento.push({ id: 'timer', name: 'video/temporizador-2min-1920x1080.html', data: r.html }, { id: 'timer', name: 'video/temporizador-2min-1920x1080.mp4', data: r.mp4 });
         } catch (e) { rastro.avisos.push('Temporizador não gerado: ' + String(e.message || e).slice(0, 160)); }
       }
       if (b.kit.pecas.includes('teaser')) {
         try {
           const t = tx('teaser');
           const mp4 = await mov.renderTeaser({ ...base, beneficios: t.apoio || [], cta: t.cta || '', fotoCliente }, '16:9');
-          movimento.push({ name: 'video/teaser-60s-16x9.mp4', data: mp4 });
+          movimento.push({ id: 'teaser', name: 'video/teaser-60s-16x9.mp4', data: mp4 });
         } catch (e) { rastro.avisos.push('Teaser não gerado: ' + String(e.message || e).slice(0, 160)); }
       }
       const extras = [
@@ -170,12 +181,32 @@ export async function gerarApresentacao(entrada, deps = {}) {
         { name: 'brand/identidade.html', data: guiaIdentidadeHtml({ marca, paleta: P, logoUri, direcao: b.direcao || roteiro.direcao, promptBase }) },
         ...(logoUri ? [{ name: 'brand/logo-oficial.png', data: await readFile(logoAnexo.logo) }] : []),
       ];
+      marcar('movimento', t0);
+      t0 = Date.now();
       const estaticas = b.kit.pecas.filter((id) => !PECAS_MOVIMENTO.includes(id));
+      // Peças estáticas com o ciclo de QA de geometria ligado (gerar → avaliar → corrigir → reavaliar).
       const r = estaticas.length
-        ? await (deps.kitBuilder || buildKit)({ ...base, pieces: estaticas, extras }, { photoResolver: async () => fotoCliente })
-        : { zip: createZip([...extras, { name: 'manifesto.json', data: JSON.stringify({ gerado_em: new Date().toISOString(), marca, pecas: [], movimento: movimento.map((m) => m.name) }, null, 2) }]), manifest: { pecas: [] } };
+        ? await (deps.kitBuilder || buildKit)({ ...base, pieces: estaticas, extras }, { photoResolver: async () => fotoCliente, qa: {} })
+        : { zip: createZip([...extras, { name: 'manifesto.json', data: JSON.stringify({ gerado_em: new Date().toISOString(), marca, pecas: [], movimento: movimento.map((m) => m.name) }, null, 2) }]), manifest: { pecas: [] }, entries: [] };
+      marcar('pecas', t0);
       arquivoKit = `${nome}-kit.zip`;
-      await writeFile(path.join(dir, arquivoKit), r.zip);
+      let zipKit = r.zip;
+      if (r.entries) {
+        // Produção com versões: QA por IA (se ligado, com teto), correção automática e PROVA aguardando aprovação humana.
+        t0 = Date.now();
+        const porId = {};
+        for (const m of movimento) (porId[m.id] ||= []).push({ name: m.name, data: m.data });
+        const prod = await iniciarProducao({
+          dir, nome, marca, semente, textos, extras: extras.filter((e) => !movimento.some((m) => m.name === e.name)), lote: { entries: r.entries, manifest: r.manifest },
+          movimento: Object.entries(porId).map(([id, arquivos]) => ({ id, arquivos })),
+          base: { ...base, fotoCliente: undefined }, fotoPath: foto?.imagem || null,
+          contexto: { promptBase, tema: b.tema, marca, textoCliente: [textoDoCliente(b, anexos), b.kit.data, b.kit.local, b.kit.whatsapp].join('\n').slice(0, 20000) },
+        }, { env, fetchImpl: deps.fetchImpl, medidor, motion: deps.motion, kitBuilder: deps.kitBuilder, clientesKit: clientes, dispKit: disp, clientesVisao: deps.clientesVisao });
+        zipKit = prod.zip;
+        marcar('qa_e_versoes', t0);
+        revisao = Object.fromEntries(Object.entries(prod.estado.pecas).map(([id, p]) => { const v = p.versoes.at(-1); return [id, { versoes: p.versoes.length, qa: v.qa.status, nota: v.qa.nota }]; }));
+      }
+      await writeFile(path.join(dir, arquivoKit), zipKit);
       await writeFile(path.join(dir, 'kit-especificacoes.md'), especMd);
       kitResumo = { pecas: b.kit.pecas, provedor: rk.provedor, arquivos: r.manifest.pecas.length + movimento.length };
     } catch (e) {
@@ -183,7 +214,8 @@ export async function gerarApresentacao(entrada, deps = {}) {
     }
   }
   const resumo = {
-    id, arquivo, arquivoWeb, arquivoKit, kit: kitResumo, semente, preset: preset || 'cinematico', bytes: pptx.length, criadoEm: new Date().toISOString(),
+    id, arquivo, arquivoWeb, arquivoKit, kit: kitResumo, revisao, semente,
+    consumo: medidor.resumo(), tempos: { ...tempos, total: Math.round((Date.now() - inicio) / 100) / 10 }, preset: preset || 'cinematico', bytes: pptx.length, criadoEm: new Date().toISOString(),
     provedores: { refino: rastro.refino, roteiro: rastro.roteiro }, promptBase: promptBase.slice(0, 8000), imagensIa: rastro.imagens || 0, avisos: rastro.avisos,
     slides: roteiro.slides.map((s, k) => ({ tipo: s.tipo, titulo: s.titulo || s.frase || s.chamada || s.numero, cena: plano[k].cena, transicao: plano[k].transicao })),
   };

@@ -1,5 +1,6 @@
 import { escapeXML } from '../engine.mjs';
 import { CONSTITUTION_CSS, CONSTITUTION_JS, constitutionShell } from '../engine/design-constitution.mjs';
+import { ajustarTexto, semRepeticao, cortarEmPalavra, tirarRepetido } from '../slides-pro/texto.mjs';
 
 const px = (n) => Math.round(n * 100) / 100;
 
@@ -10,14 +11,17 @@ function wrap(text, maxChars, maxLines) {
     if (lines[i] && (lines[i] + ' ' + w).length > maxChars) lines.push(w);
     else lines[i] = (lines[i] + ' ' + w).trim();
   }
-  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/.{0,1}$/, '…'); }
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = cortarEmPalavra(lines[maxLines - 1] + ' …', maxChars); }
   return lines;
 }
 const par = (y) => (y < 0.33 ? 'xMidYMin slice' : y > 0.66 ? 'xMidYMax slice' : 'xMidYMid slice');
 const photoUri = (photo) => (photo ? `data:${photo.mime};base64,${photo.bytes.toString('base64')}` : null);
 
-/** Peça estática em SVG, determinística: todo texto vem do briefing, nunca de imagem gerada. */
-export function renderPieceSVG(piece, identity, photo = null) {
+/**
+ * Peça estática em SVG, determinística: todo texto vem do briefing, nunca de imagem gerada.
+ * `ajuste.escala` (< 1) é a correção do ciclo de QA: reduz a tipografia quando a avaliação acusa colisão ou estouro.
+ */
+export function renderPieceSVG(piece, identity, photo = null, ajuste = {}) {
   const { width: W, height: H } = piece;
   const c = identity.kit.colors;
   const font = identity.kit.typography.display;
@@ -66,33 +70,50 @@ ${titleSvg}
 <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="28" fill="${c.surface}" fill-opacity=".92" stroke="${c.primary}" stroke-width="3"/>
 <text x="${cx}" y="${boxY + 52}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="700" font-size="20" letter-spacing="4" fill="${c.accent}">COMEÇAMOS EM BREVE</text>
 <text x="${cx}" y="${boxY + 148}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="800" font-size="96" letter-spacing="6" fill="${c.text}">05:00</text>
-<text x="${cx}" y="${Math.round(y1 - 36)}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="600" font-size="28" fill="${c.muted}">${escapeXML((ev || identity.headlines.subtitulo).slice(0, 64))}</text>
+<text x="${cx}" y="${Math.round(y1 - 36)}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="600" font-size="28" fill="${c.muted}">${escapeXML(cortarEmPalavra(ev || identity.headlines.subtitulo, 64))}</text>
 </svg>\n`;
   }
 
+  // Regras permanentes: sem repetição na peça, palavras inteiras, nada cortado no meio, tudo dentro da área segura.
+  const k = Math.max(0.5, Math.min(1, Number(ajuste.escala) || 1));
   const wide = W / H > 1.3;
-  const size = Math.round(Math.min(cw / (wide ? 14 : 9.5), H / (wide ? 9 : 14)));
-  const maxChars = Math.max(10, Math.floor(cw / (size * 0.56)));
-  const lines = wrap(identity.headlines.hero, maxChars, 5);
+  const sizeMax = Math.round(Math.min(cw / (wide ? 14 : 9.5), H / (wide ? 9 : 14)) * k);
+  const evBruto = [identity.evento.data, tirarRepetido(identity.evento.local, [identity.marca])].filter(Boolean).join('  •  ');
+  const [heroTxt, subTxt, evTxt] = semRepeticao([identity.headlines.hero, piece.id === 'slide-capa' ? '' : identity.headlines.subtitulo, evBruto]);
+  const T = ajustarTexto(heroTxt, { largura: cw, max: sizeMax, min: Math.round(sizeMax * 0.55), maxLinhas: wide ? 3 : 4, bold: true });
+  const size = T.corpo;
   const lh = size * 1.15;
-  const blockH = lines.length * lh;
-  const ty = piece.id === 'story' ? y0 + (y1 - y0) * 0.38 : y0 + (y1 - y0 - blockH) / 2;
-  const subSize = Math.round(size * 0.38);
-  const subLines = piece.id === 'slide-capa' ? [] : wrap(identity.headlines.subtitulo, Math.floor(cw / (subSize * 0.56)), 3);
-  const sub = subLines.map((l, i) => `<text x="${px(x0)}" y="${px(ty + blockH + subSize * 1.4 + i * subSize * 1.35)}" font-family="${escapeXML(font)}" font-size="${subSize}" fill="${c.muted}">${escapeXML(l)}</text>`).join('');
-  const title = lines.map((l, i) => `<text x="${px(x0)}" y="${px(ty + size + i * lh)}" font-family="${escapeXML(font)}" font-weight="${identity.kit.typography.weightDisplay}" font-size="${size}" fill="${c.text}">${escapeXML(l)}</text>`).join('');
-  const rule = `<rect x="${px(x0)}" y="${px(ty - size * 0.5)}" width="${px(size * 1.6)}" height="${Math.max(4, Math.round(size * 0.08))}" fill="${c.accent}"/>`;
-  const lg = identity.logo_oficial; // logo oficial do cliente (como enviada) no lugar do nome em texto
-  const marca = lg
-    ? (() => { const h = Math.round(size * 0.9), w = Math.round(h * (lg.w / lg.h)); return `<image href="${lg.uri}" x="${px(x0)}" y="${px(y0 - size * 0.45)}" width="${Math.min(w, Math.round(cw * 0.5))}" height="${h}" preserveAspectRatio="xMinYMid meet"/>`; })()
-    : `<text x="${px(x0)}" y="${px(y0 + size * 0.3)}" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(size * 0.32)}" letter-spacing="4" fill="${c.accent}">${escapeXML(identity.marca.toUpperCase().slice(0, 24))}</text>`;
-  const ev = [identity.evento.data, identity.evento.local].filter(Boolean).join('  •  ');
-  const evSize = Math.round(size * 0.34);
-  const evento = ev ? `<text x="${px(x0)}" y="${px(y1 - evSize * 0.2)}" font-family="${escapeXML(font)}" font-weight="700" font-size="${evSize}" fill="${c.text}">${escapeXML(ev.slice(0, Math.floor(cw / (evSize * 0.55))))}</text>` : '';
-  const cta = piece.id === 'banner' || piece.id === 'whatsapp' || piece.id === 'feed'
-    ? (() => { const bw = Math.min(cw, size * 9), bh = size * 0.9, by = y1 - bh - (ev ? evSize * 1.8 : 0);
-      return `<rect x="${px(x0)}" y="${px(by)}" width="${px(bw)}" height="${px(bh)}" rx="${px(bh / 2)}" fill="${c.primary}"/><text x="${px(x0 + bw / 2)}" y="${px(by + bh * 0.65)}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(size * 0.36)}" fill="${c.onPrimary}">${escapeXML(identity.headlines.cta_principal)}</text>`; })()
+  const blockH = T.linhas.length * lh;
+  const subMax = Math.round(sizeMax * 0.38);
+  const S = ajustarTexto(subTxt, { largura: cw, max: subMax, min: Math.max(14, Math.round(subMax * 0.7)), maxLinhas: 3 });
+  const subSize = S.corpo;
+  const subH = S.linhas.length ? subSize * 1.4 + (S.linhas.length - 1) * subSize * 1.35 + subSize * 0.3 : 0;
+  const evMax = Math.round(sizeMax * 0.34);
+  const E = ajustarTexto(evTxt, { largura: cw, max: evMax, min: Math.max(14, Math.round(evMax * 0.75)), maxLinhas: 2, bold: true });
+  const evSize = E.corpo;
+  const evTopo = E.linhas.length ? y1 - evSize * 0.2 - (E.linhas.length - 1) * evSize * 1.25 - evSize : y1;
+  const evento = E.linhas.map((l, i) => `<text x="${px(x0)}" y="${px(evTopo + evSize + i * evSize * 1.25)}" font-family="${escapeXML(font)}" font-weight="700" font-size="${evSize}" fill="${c.text}">${escapeXML(l)}</text>`).join('');
+  const temCta = (piece.id === 'banner' || piece.id === 'whatsapp' || piece.id === 'feed') && identity.headlines.cta_principal;
+  const bh = sizeMax * 0.9, bw = Math.min(cw, sizeMax * 9);
+  const by = (E.linhas.length ? evTopo - evSize * 0.6 : y1) - bh;
+  const C = temCta ? ajustarTexto(identity.headlines.cta_principal, { largura: bw - bh, max: Math.round(sizeMax * 0.36), min: Math.max(14, Math.round(sizeMax * 0.26)), maxLinhas: 1, bold: true }) : null;
+  const cta = temCta
+    ? `<rect x="${px(x0)}" y="${px(by)}" width="${px(bw)}" height="${px(bh)}" rx="${px(bh / 2)}" fill="${c.primary}"/><text x="${px(x0 + bw / 2)}" y="${px(by + bh / 2 + C.corpo * 0.36)}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="800" font-size="${C.corpo}" fill="${c.onPrimary}">${escapeXML(C.linhas[0] || '')}</text>`
     : '';
+  const topo = y0 + sizeMax * 0.9; // abaixo da marca
+  const base = (temCta ? by : E.linhas.length ? evTopo : y1) - sizeMax * 0.4;
+  const stackH = blockH + subH;
+  const ty = piece.id === 'story'
+    ? Math.max(topo, Math.min(y0 + (y1 - y0) * 0.38, base - stackH))
+    : Math.max(topo, topo + (base - topo - stackH) / 2);
+  const sub = S.linhas.map((l, i) => `<text x="${px(x0)}" y="${px(ty + blockH + subSize * 1.4 + i * subSize * 1.35)}" font-family="${escapeXML(font)}" font-size="${subSize}" fill="${c.muted}">${escapeXML(l)}</text>`).join('');
+  const title = T.linhas.map((l, i) => `<text x="${px(x0)}" y="${px(ty + size + i * lh)}" font-family="${escapeXML(font)}" font-weight="${identity.kit.typography.weightDisplay}" font-size="${size}" fill="${c.text}">${escapeXML(l)}</text>`).join('');
+  const rule = `<rect x="${px(x0)}" y="${px(ty - size * 0.2)}" width="${px(size * 1.6)}" height="${Math.max(4, Math.round(size * 0.08))}" fill="${c.accent}"/>`;
+  const lg = identity.logo_oficial; // logo oficial do cliente (como enviada) no lugar do nome em texto
+  const marcaH = Math.round(sizeMax * 0.6);
+  const marca = lg
+    ? (() => { const w = Math.round(marcaH * (lg.w / lg.h)); return `<image href="${lg.uri}" x="${px(x0)}" y="${px(y0)}" width="${Math.min(w, Math.round(cw * 0.5))}" height="${marcaH}" preserveAspectRatio="xMinYMid meet"/>`; })()
+    : `<text x="${px(x0)}" y="${px(y0 + sizeMax * 0.32)}" font-family="${escapeXML(font)}" font-weight="800" font-size="${Math.round(sizeMax * 0.32)}" letter-spacing="4" fill="${c.accent}">${escapeXML(cortarEmPalavra(identity.marca.toUpperCase(), 24))}</text>`;
   return `${head}${bg}${marca}${rule}${title}${sub}${cta}${evento}</svg>\n`;
 }
 

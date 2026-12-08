@@ -15,6 +15,16 @@ bash scripts/homologacao.sh          # sem IA (custo zero)
 # COM_IA=1 bash scripts/homologacao.sh   # copia o .env da produção: IA real e paga
 ```
 
+**Com IA (rodada 2):** `COM_IA=1 bash scripts/homologacao.sh`.
+- Da produção vêm **só** as chaves de IA (Claude, Gemini, GPT, fal.ai, hub MCP), nunca banco, pastas ou portas. O `.env` da cópia é criado com permissão 600.
+- Os dados da homologação ficam em `data/homologacao.db` e `output/homologacao/` dentro da própria cópia.
+- Tetos padrão:
+  - 200 mil tokens por geração;
+  - QA por IA em até 24 peças;
+  - 1 rodada de correção automática;
+  - fundos por IA desligados (`SLIDES_PRO_IMAGENS_MAX=0`).
+- Todos os tetos podem ser trocados por variável.
+
 O script confere o Node e o FFmpeg, instala as dependências e o Chromium, roda `npm run check` e sobe na **porta 4180**, só no IP do Tailscale. No fim, imprime os links: `http://<IP-Tailscale>:4180/` (Criar), `/time` (Suporte) e `/classico`. A produção continua na 4173. Para parar, use `kill <PID>`, que o script também imprime. O script foi testado neste container, com o Tailscale simulado.
 
 ## 2. Inventário do motor criativo
@@ -141,3 +151,66 @@ Outros módulos ativos que não estão ligados a este fluxo: Criador de Sites (`
 | Hub do Assessor Studio | Contrato e ferramentas (`gerar_texto`, `listar_agentes`, chat) | Média |
 
 **Realista para o meio-dia:** uma versão de demonstração assistida, com IA ligada e os defeitos 3 a 5 corrigidos, operada pela equipe e com revisão humana de cada kit. **Comercial e nacional exigem ainda:** login e isolamento por cliente, aprovação por versão e o ciclo de QA visual. São várias fatias de trabalho, não horas.
+
+## 5. Rodada 2: correções, QA visual, aprovação humana e IA com orçamento
+
+### O que mudou (sem reconstruir a arquitetura)
+
+| Pedido | Entrega | Onde |
+|---|---|---|
+| Duplicação de data e local | Regra permanente: a mesma informação aparece uma vez por peça; o local não repete a marca | `texto.mjs` (`semRepeticao`, `tirarRepetido`), `render.mjs`, `print.mjs`, `kit.mjs` |
+| Quebra de palavra | Corpo reduz até a maior palavra caber; nos impressos saiu o `overflow-wrap:anywhere`; partir palavra só com hífen, como último recurso | `texto.mjs` (`ajustarTexto`, `quebrarLinhas`), `print.mjs` |
+| Rodapé cortado | Rodapé em até 2 linhas, palavra inteira, empilhado dentro da área segura; o `slice` foi removido | `render.mjs` |
+| Margens e transbordamento | QA mede cada texto no Chromium: área segura, sobreposição, estouro; corrige a tipografia e reavalia | `qa.mjs`, `batch.mjs` |
+| Copy genérica | Texto vazio não cai mais no padrão da identidade; tema cru não vira headline; CTA vira verbo; apoio usa frases inteiras do cliente | `batch.mjs`, `kit.mjs`, `planner.mjs` |
+| IA real e títulos criativos | Prompt do kit exige headline criativa e proíbe repetição; validação recusa título igual ao tema descritivo ou à marca; refino por peça com a IA da regra "kit" | `kit.mjs` (`PROMPT_KIT`, `tituloCru`, `refinarTextoPeca`) |
+| Custo e tokens | Teto por geração, uso real por chamada, custo em US$ com preço configurado, tempo por etapa | `ia.mjs` (`criarMedidor`), `index.mjs` |
+| Credenciais | A homologação copia só as chaves de IA (arquivo 600); banco e pastas próprios; nenhuma chave na tela, nos logs ou nas respostas | `scripts/homologacao.sh` |
+| QA visual no fluxo do kit | Geometria (sempre) e crítica por IA de visão (opcional, com teto) nos 8 critérios; correção automática; nada é liberado pelo QA | `qa.mjs`, `producao.mjs` |
+| Aprovação humana | `/revisao`: aprovar, reprovar, refinar, nova versão, comparar; registro de versão, hash, responsável e data; entrega só com tudo aprovado | `producao.mjs`, `public/revisao.*`, `server.mjs` |
+| Assessor Studio | Mapa de integração e reaproveitamento | `docs/ASSESSOR-STUDIO-INTEGRACAO.md` |
+
+### Teste real de novo: "Esperança Viva" (mesmo briefing, sem IA neste ambiente)
+
+- **Tempo:**
+  - **128 s** no total (antes, 136 s);
+  - vídeos: 121 s;
+  - peças estáticas com QA: 4,3 s;
+  - versões e prova: 2,5 s.
+- **Custo:** zero; nenhuma chamada paga, porque este ambiente não tem chaves.
+- **QA de geometria:** 12/12 peças sem bloqueio na versão final.
+  - Na primeira passada, o convite foi reprovado pelo próprio QA: "Igreja Vida Nova" aparecia como marca e de novo dentro do local.
+  - Isso virou a regra `tirarRepetido`. Depois dela, o convite passou.
+- **Antes e depois:**
+  - feed e WhatsApp sem rodapé cortado;
+  - convite sem data e local duplicados;
+  - wind banner sem "evangelism/o";
+  - título "Série Esperança Viva" com o subtítulo "Evangelismo de 4 semanas";
+  - CTA "Participe" no lugar de "Próximo passo".
+- **Revisão no navegador:**
+  - aprovar, refinar e comparar a v1 com a v2 funcionou;
+  - entrega devolveu 409 enquanto faltavam aprovações;
+  - nenhum erro no console;
+  - sem estouro lateral em 390 px.
+
+### Testes automatizados
+
+- `npm run check`: ok.
+- **171/171** testes. Os 6 novos são:
+  - regras de texto;
+  - data e local uma vez só nas peças SVG;
+  - ciclo completo com IA simulada: QA acha defeito, IA reescreve, v2 automática, aprovação, entrega e invalidação após refino;
+  - geometria;
+  - medidor de tokens;
+  - rotas.
+- Estes testes não são homologação humana.
+
+### Limites reais (continuam)
+
+- **IA real não foi executada nesta sessão:** o container não tem chaves. A validação com IA acontece no servidor, com `COM_IA=1`.
+  - Pelo STATUS_ATUAL, a produção tem `ANTHROPIC_API_KEY` e `FAL_KEY`. Então Claude faz textos e QA visual, e o Gemini entra se `GEMINI_API_KEY` existir.
+- **Aprovação sem login:** o responsável é o nome declarado. Clientes externos exigem autenticação e isolamento por organização (AGENTS.md).
+- **Layout:** ainda um por formato. "Nova versão" de peça estática muda a copy (com IA), não a composição.
+- **Peças sem foto** continuam só com formas. Story ainda tem área vazia.
+- **Impressos** em RGB, sem CMYK/ICC. Backdrop e wind com gabarito provisório.
+- **QA dos vídeos:** é por um quadro (aos 4 s), não pelo vídeo inteiro.

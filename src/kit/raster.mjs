@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 const FONTS = [['Inter', 'Inter-Variable.woff2', '100 900'], ['Lora', 'Lora-Variable.woff2', '400 700']];
 export const RETINA = 2;
 
-async function fontCss() {
+export async function fontCss() {
   const faces = await Promise.all(FONTS.map(async ([family, file, weights]) => {
     const bytes = await readFile(new URL(`../../assets/fonts/${file}`, import.meta.url));
     return `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${bytes.toString('base64')}) format('woff2');font-weight:${weights}}`;

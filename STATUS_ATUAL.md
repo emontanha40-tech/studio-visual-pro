@@ -99,3 +99,16 @@
 - Concluído: 12 peças (inclui telão animado, teaser 60 s e temporizador 2 min) com modelos crus e atalhos de um clique; área Suporte (`/time`) com agentes/CEO, time de IAs com regra por atividade e chat do CEO (também na tela Criar). Ver `docs/TIME-SVP.md` e `docs/KIT-SLIDES-PRO.md`.
 - Falta: conectar o hub do Assessor Studio (CEO e agentes), IA real no servidor, homologação humana e reinício do serviço.
 
+
+## Homologação rodada 2 (2026-12-08)
+- Feito:
+  - regras permanentes de texto: sem repetição, palavra inteira, sem corte, área segura;
+  - QA visual no kit: geometria sempre; IA de visão com `SVP_QA_IA=1` e teto;
+  - ciclo de correção automática;
+  - `/revisao` com aprovação por peça, versões, comparação e entrega só com tudo aprovado;
+  - medidor de tokens e custo;
+  - homologação isolada.
+- Pendente:
+  - rodar com IA no servidor (`COM_IA=1`);
+  - homologação humana das peças;
+  - login/isolamento antes de clientes externos.

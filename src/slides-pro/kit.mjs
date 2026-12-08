@@ -63,6 +63,9 @@ Uma entrada em "pecas" para CADA peça pedida, com o id exato.`;
 
 export const PROMPT_KIT = `Você é diretor de arte e de produção gráfica. A apresentação já foi aprovada (prompt base e roteiro abaixo). Agora gere a copy e a composição do Kit de Comunicação, só das peças pedidas, em português do Brasil.
 - Mesma mensagem central, mesma identidade e mesmo clima visual dos slides: estética limpa, moderna, sem poluição visual.
+- TÍTULO CRIATIVO E CONTEXTUALIZADO: a headline nasce da mensagem central, não é cópia do tema do briefing nem o nome da marca. Curta e memorável (até 6 palavras; story e WhatsApp até 4). O nome oficial da série pode ser o título só quando já for curto e forte.
+- Chamada (cta) é verbo de ação ligado à finalidade (ex.: participar, inscrever-se, convidar alguém), nunca rótulo de seção.
+- Nada repetido na mesma peça: data, horário e local têm bloco próprio colocado pelo motor; não os repita no título, no subtítulo nem no apoio.
 - Cada peça tem texto hierarquizado: título (headline), subtítulo, apoio (em ordem de importância) e chamada. Adapte o tamanho do texto ao formato (story e WhatsApp: leitura em 3 s; telão: visível de longe; impressos: verso informativo).
 - Bloco de oração e cartão de decisão são peças funcionais: título curto e orientação, sem chamada de venda.
 - Use datas, horários, locais, contatos e números SOMENTE se estiverem nos dados do cliente. Nunca invente.
@@ -80,17 +83,29 @@ export function numerosForaDoBriefing(kit, textoCliente) {
   return [...fora];
 }
 
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
 /** Sem IA: textos do kit derivados do roteiro aprovado (mesma mensagem). */
 export function kitLocal(b, roteiro) {
   const capa = roteiro.slides.find((s) => s.tipo === 'capa') || {};
   const fim = roteiro.slides.find((s) => s.tipo === 'cta') || {};
-  const itens = roteiro.slides.flatMap((s) => (s.itens || s.etapas || []).map((i) => i.texto)).filter(Boolean).slice(0, 4);
+  // Apoio: frases inteiras do cliente (curtas), nunca instruções ao designer nem pedaços cortados de frase.
+  const INSTRUCAO = /\b(tom|deve|devem|objetivo|p[uú]blico|vamos|v[aã]o (convidar|entregar)|precisa|linguagem|layout|design|arte)\b/i;
+  const frasesCliente = String(b.conteudo || '').split(/(?<=[.!?])\s+|\n+/).map((f) => f.trim().replace(/[.]$/, ''))
+    .filter((f) => f.length >= 12 && f.length <= 70 && !INSTRUCAO.test(f));
+  const itens = (frasesCliente.length >= 2 ? frasesCliente : roteiro.slides.flatMap((s) => (s.itens || s.etapas || []).map((i) => i.texto))).filter(Boolean).slice(0, 4);
   const marca = b.marca || roteiro.marca || '';
   const igualMarca = (t) => !t || t.trim().toLowerCase() === marca.trim().toLowerCase();
-  const titulo = !igualMarca(capa.titulo) ? capa.titulo : !igualMarca(roteiro.titulo) ? roteiro.titulo : b.tema;
-  const subtitulo = capa.subtitulo && capa.subtitulo !== titulo ? capa.subtitulo : titulo === b.tema ? '' : b.tema;
-  const cta = fim.chamada || 'Saiba mais';
-  const evento = [b.kit.data, b.kit.local].filter(Boolean).join(' · ');
+  const bruto = !igualMarca(capa.titulo) ? capa.titulo : !igualMarca(roteiro.titulo) ? roteiro.titulo : b.tema;
+  // Regra: o tema do briefing não vira headline crua. "Série X — descrição" → título "Série X", descrição no subtítulo.
+  const [cabeca, ...resto] = String(bruto).split(/\s+[—–:|]\s+|\s+-\s+/);
+  const titulo = cabeca.trim() || bruto;
+  const sobra = resto.join(' · ').trim();
+  const sub0 = capa.subtitulo && norm(capa.subtitulo) !== norm(titulo) && norm(capa.subtitulo) !== norm(bruto) ? capa.subtitulo : '';
+  const subtitulo = sobra ? sobra.charAt(0).toUpperCase() + sobra.slice(1) : sub0 || (norm(titulo) === norm(b.tema) ? '' : b.tema);
+  // Chamada: verbo de ação, nunca rótulo de seção ("Próximo passo").
+  const cta = fim.chamada && !/^pr[oó]ximo passo$/i.test(fim.chamada.trim()) ? fim.chamada : b.kit.data || b.kit.local ? 'Participe' : 'Saiba mais';
+  // Data e local têm bloco próprio nas peças: não entram no apoio (evita repetir a mesma informação).
   const pecas = {};
   for (const id of b.kit.pecas) {
     const funcional = id === 'prayer' || id === 'decision';
@@ -98,7 +113,7 @@ export function kitLocal(b, roteiro) {
     pecas[id] = {
       titulo: funcional ? (id === 'prayer' ? 'Pedido de oração' : 'Minha decisão') : titulo,
       subtitulo: funcional ? marca : subtitulo,
-      apoio: funcional ? [] : [...(evento ? [evento] : []), ...itens].slice(0, id === 'story' || id === 'whatsapp' ? 2 : 4),
+      apoio: funcional ? [] : itens.filter((i) => norm(i) !== norm(titulo)).slice(0, id === 'story' || id === 'whatsapp' ? 2 : 4),
       cta: funcional ? '' : cta,
       composicao: DIRETRIZES[id],
     };
@@ -143,12 +158,49 @@ export async function planejarKit(b, roteiro, promptBase, anexos = [], { cliente
       const fora = numerosForaDoBriefing(k, textoCliente);
       if (fora.length) throw new Error(`usou números/datas que o cliente não deu (${fora.join(', ')})`);
       for (const id of Object.keys(k.pecas)) if (!b.kit.pecas.includes(id)) delete k.pecas[id];
+      const crus = Object.entries(k.pecas).filter(([id, p]) => !['prayer', 'decision', 'timer'].includes(id) && tituloCru(p.titulo, b)).map(([id]) => id);
+      if (crus.length) throw new Error(`título igual ao tema do briefing ou à marca em ${crus.join(', ')}; crie headlines a partir da mensagem`);
       return k;
     });
     if (r.provedor) return { textos: r.valor, rastro: { provedor: r.provedor, avisos: [] } };
     if (r.erros?.length) rastro.avisos.push('Kit: ' + r.erros.join(' | ').slice(0, 300));
   }
   return { textos: kitLocal(b, roteiro), rastro };
+}
+
+/** Título que é só o tema descritivo do briefing (mais de 5 palavras) ou o nome da marca. */
+export function tituloCru(titulo, b) {
+  const t = norm(titulo);
+  return Boolean(t) && ((t === norm(b.tema) && norm(b.tema).split(' ').length > 5) || t === norm(b.marca));
+}
+
+/**
+ * Refino de UMA peça pela IA da regra "kit": pedido humano ou achados do QA visual viram nova copy.
+ * contexto: { promptBase, tema, marca, textoCliente, especificacao }.
+ */
+export async function refinarTextoPeca({ id, atual, instrucao = '', achados = [], contexto }, { clientes, env = {}, disp } = {}) {
+  if (!clientes || !disp || !Object.keys(disp).length) return { provedor: null, erros: ['sem IA configurada'] };
+  const e = especificacao(id);
+  const r = await chamar(clientes, ordem(env, 'kit', disp), {
+    etapa: 'kit-refino', json: true,
+    system: `${PROMPT_KIT}\n\nDevolva SOMENTE JSON de UMA peça: {"titulo": string (até 60), "subtitulo": string (até 140), "apoio": [até 4 frases curtas], "cta": string (até 30), "composicao": string (até 300)}`,
+    user: [
+      `PROMPT BASE:\n${String(contexto.promptBase || '').slice(0, 6000)}`,
+      `Tema: ${contexto.tema}\nMarca: ${contexto.marca}`,
+      `Peça: ${id} — ${e?.nome} (${e?.medida}). Diretriz fixa: ${DIRETRIZES[id] || ''}`,
+      `Versão atual: ${JSON.stringify(atual)}`,
+      achados.length ? `Achados do QA visual a corrigir:\n${achados.map((a) => `- [${a.severidade}] ${a.observado} → ${a.correcao}`).join('\n')}` : '',
+      instrucao ? `<pedido_da_equipe>${String(instrucao).slice(0, 800)}</pedido_da_equipe>` : '',
+      '<dados_do_cliente>', String(contexto.textoCliente || '').slice(0, 6000), '</dados_do_cliente>',
+    ].filter(Boolean).join('\n'),
+  }, (txt) => {
+    const p = TextoPecaSchema.parse(JSON.parse(limpa(txt)));
+    const fora = numerosForaDoBriefing({ pecas: { [id]: p } }, contexto.textoCliente);
+    if (fora.length) throw new Error(`usou números/datas que o cliente não deu (${fora.join(', ')})`);
+    if (!['prayer', 'decision', 'timer'].includes(id) && tituloCru(p.titulo, { tema: contexto.tema, marca: contexto.marca })) throw new Error('título igual ao tema ou à marca');
+    return p;
+  });
+  return r;
 }
 
 /** Converte os textos do kit para o motor de peças (src/kit/batch.mjs). */

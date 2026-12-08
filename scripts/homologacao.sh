@@ -22,7 +22,20 @@ echo "== 3/5 Verificação"
 npm run check >/dev/null && echo "npm run check: ok"
 
 echo "== 4/5 Configuração"
-if [ "${COM_IA:-0}" = "1" ] && [ -f "$PROD/.env" ]; then cp "$PROD/.env" .env; echo "IA: usando o .env da produção (chamadas reais)."; else echo "IA: desligada (modo local, sem custo). Para ligar: COM_IA=1 bash scripts/homologacao.sh"; fi
+# Isolamento: da produção vêm SÓ as chaves de IA (nunca banco, pastas ou portas). Arquivo legível só pelo usuário.
+CHAVES='^(ANTHROPIC_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|FAL_KEY|SVP_IA_MCP_URL|SVP_IA_MCP_TOKEN|SVP_IA_MCP_TOOL_[A-Z]+|SLIDES_PRO_[A-Z_]*MODEL|SVP_PRECO_[A-Z]+_(IN|OUT)|SVP_REGRA_[A-Z]+)='
+if [ "${COM_IA:-0}" = "1" ] && [ -f "$PROD/.env" ]; then
+  ( umask 077; grep -E "$CHAVES" "$PROD/.env" > .env || true )
+  echo "IA: ligada com as chaves da produção ($(grep -cE '_KEY=|MCP_URL=' .env || true) chave(s); valores não exibidos). Chamadas reais e pagas."
+  export SVP_QA_IA="${SVP_QA_IA:-1}" SVP_ORCAMENTO_TOKENS="${SVP_ORCAMENTO_TOKENS:-200000}" SVP_QA_IA_MAX="${SVP_QA_IA_MAX:-24}" SVP_QA_TENTATIVAS="${SVP_QA_TENTATIVAS:-1}" SLIDES_PRO_IMAGENS_MAX="${SLIDES_PRO_IMAGENS_MAX:-0}"
+  echo "Teto por geração: ${SVP_ORCAMENTO_TOKENS} tokens · QA por IA em até ${SVP_QA_IA_MAX} peças · ${SVP_QA_TENTATIVAS} rodada(s) de correção · fundos por IA: ${SLIDES_PRO_IMAGENS_MAX}."
+else
+  rm -f .env
+  echo "IA: desligada (modo local, sem custo). Para ligar: COM_IA=1 bash scripts/homologacao.sh"
+fi
+# Dados da homologação ficam nesta cópia (nunca no banco ou nas pastas da produção).
+mkdir -p data output/homologacao
+export STUDIO_DB_PATH="$PWD/data/homologacao.db" SLIDES_PRO_DIR="$PWD/output/homologacao"
 TS="$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)"
 IP="$("$TS" ip -4 2>/dev/null | head -1 || true)"
 NOME="$("$TS" status --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).Self.DNSName.replace(/\.$/,""))}catch{}})' || true)"
@@ -40,6 +53,8 @@ if curl -fsS "http://$IP:$PORTA/api/time" >/dev/null; then
   [ -n "$NOME" ] && echo "  Pelo nome:         http://$NOME:$PORTA/"
   echo "  Suporte e time:    http://$IP:$PORTA/time"
   echo "  Fluxo clássico:    http://$IP:$PORTA/classico"
+  echo "  Revisão/aprovação: http://$IP:$PORTA/revisao"
+  curl -fsS "http://$IP:$PORTA/api/slides-pro/status" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.log("  IAs de texto ativas: "+(Object.keys(j.provedores).join(", ")||"nenhuma (modo local)"))})' || true
   echo "Para parar: kill $PID"
 else
   echo "Falhou ao subir; veja homologacao.log"; kill "$PID" 2>/dev/null || true; exit 1
