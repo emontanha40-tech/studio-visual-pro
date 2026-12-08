@@ -12,7 +12,8 @@ import { varrer } from './src/clientes/varredura.mjs';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const ESTATICOS = { '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const CAB = { 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
+const HSTS = String(process.env.SVP_PORTAL_URL || '').startsWith('https://') ? { 'strict-transport-security': 'max-age=31536000' } : {};
+const CAB = { ...HSTS, 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
 
 function limitador(max, janelaMs) {
   const m = new Map();
@@ -58,6 +59,7 @@ export function criarPortal({ store, env = process.env } = {}) {
         const [arq, tipo] = ESTATICOS[pathname];
         res.writeHead(200, { ...CAB, 'content-type': `${tipo}; charset=utf-8` }); return res.end(fs.readFileSync(path.join(RAIZ, arq)));
       }
+      if (req.method === 'GET' && pathname === '/saude') return json(res, 200, { ok: true });
       let m;
       if (req.method === 'GET' && (m = pathname.match(/^\/b\/([A-Za-z0-9_-]{1,80})$/))) {
         res.writeHead(200, { ...CAB, 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(RAIZ, 'portal/b.html')));

@@ -273,3 +273,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Feito: `src/clientes/varredura.mjs` (ClamAV ou comando compatível; resultados limpo/infectado/nao_verificado), colunas de varredura em `anexos` (com migração), infectado apagado e bloqueado, modo `SVP_ANTIVIRUS_OBRIGATORIO=1`, aviso na lista da equipe. Doc em `docs/PORTAL-BRIEFING-CLIENTE.md`.
 - Verificação: `npm run check` ok; suíte 191/191 (motores simulados por scripts; ClamAV real NÃO instalado neste container).
 - Pendente: instalar ClamAV + freshclam no Lightsail (com autorização), conferir os agentes de segurança do MCP no levantamento do Assessor-Studio, fatia 5.
+
+## Portal de briefing — fatia 5: preparo da exposição pública (2026-12-08)
+- Feito (só código e documentação; NADA exposto): `src/clientes/backup.mjs` + `scripts/svp-backup.mjs` (backup consistente do banco e dos anexos, manifesto com SHA-256, restauração em pasta temporária com integrity_check, contagens e conferência de cada anexo; detecta corrupção), `/saude` e HSTS (quando `SVP_PORTAL_URL` é https) no portal, `docs/PORTAL-EXPOSICAO.md` (variáveis, Cloudflare Tunnel ou Caddy, systemd, smoke test, reversão), `docs/AUDITORIA-PORTAL.md` (escopo para a auditoria independente).
+- Verificação: `npm run check` ok; testes do cliente 12/12 (inclui backup+restauração e corrupção detectada).
+- Pendente (bloqueia abrir ao público): domínio; ClamAV instalado/atualizado e ligado; rotina de backup agendada em destino cifrado e primeiro teste no servidor; auditoria independente; política de retenção/LGPD; autorização do proprietário para o túnel/proxy.

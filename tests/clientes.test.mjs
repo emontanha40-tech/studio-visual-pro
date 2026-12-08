@@ -274,3 +274,26 @@ test('varredura de anexos: limpo, infectado (apagado e bloqueado), indisponível
   assert.equal((await m.up()).status, 503, 'obrigatório com falha do motor: remove e recusa');
   assert.equal(m.store.listarAnexos(m.p.id).length, 0);
 });
+
+test('backup: copia banco e anexos, restaura em pasta temporária e detecta corrupção', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { fazerBackup, verificarBackup } = await import('../src/clientes/backup.mjs');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-bk-'));
+  const dbPath = path.join(raiz, 'studio.db');
+  const store = abrirClientes(dbPath);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  const c = store.criarCliente({ nome: 'Cliente Backup' }); const p = store.criarProjeto(c.id, 'Projeto Backup');
+  const { token } = store.gerarLink(p.id);
+  store.salvarBriefingDoCliente(token, { briefing: { tema: 'Tema' }, aceite: true });
+  store.adicionarAnexo(token, { nome: 'a.png', dados: png });
+  const { dir, manifesto } = fazerBackup({ dbPath, dirAnexos: path.join(raiz, 'anexos-clientes'), destino: path.join(raiz, 'bk') });
+  assert.deepEqual(manifesto.contagens, { clientes: 1, projetos: 1, briefings: 1, anexos: 1 });
+  const v = verificarBackup(dir);
+  assert.equal(v.ok, true, v.falhas.join(';'));
+  const alvo = Object.keys(manifesto.arquivos).find((k) => k.startsWith('anexos-clientes'));
+  fs.appendFileSync(path.join(dir, alvo), 'corrompido');
+  const ruim = verificarBackup(dir);
+  assert.equal(ruim.ok, false);
+  assert.ok(ruim.falhas.some((f) => /hash diferente/.test(f)));
+  store.close();
+});
