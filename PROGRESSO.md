@@ -387,3 +387,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Identidade própria, trava de design e detetive de estilo (2026-12-08)
 - Pedido do dono. Ícones próprios (`public/icones.mjs`), sem emojis; removidos os cartões de estilo e a disposição manual; paleta única. Regras em `docs/REGRAS-DESIGN-SVP.md`, travadas por `tests/designRegras.test.mjs`. `src/cerebro/detetive.mjs`: escreve o "DNA da igreja" só com o material que o dono guardou (não busca redes sociais; não perfila pessoas). 227/227. Detetive ainda sem teste com IA real.
+
+## Dossiê IASD Brasil e radar diário (2026-12-08)
+- Missão do dono. Pesquisa por 3 agentes em fontes públicas: `docs/DOSSIE-IASD-BRASIL.md`. `src/radar/` + `scripts/svp-radar.mjs` + timer de usuário `svp-radar` (6h de Brasília): títulos, datas e capas de noticias/downloads; até 3 capas lidas por IA por dia; sem baixar kits (Backblaze proíbe robôs), sem redes sociais. Resultado vira o item "Radar oficial" no Cérebro, atrás do material da igreja. 229/229.

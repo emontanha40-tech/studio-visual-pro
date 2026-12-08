@@ -18,7 +18,7 @@ Regras:
 Devolva só o texto do DNA.`;
 
 export function reunirEvidencias(itens) {
-  return itens.filter((i) => i.titulo !== TITULO_DNA).slice(0, 30).map((i) => (i.tipo === 'referencia'
+  return itens.filter((i) => i.titulo !== TITULO_DNA && !/^(Radar oficial|Oficial IASD)/.test(i.titulo)).slice(0, 30).map((i) => (i.tipo === 'referencia'
     ? `[arte] ${[i.perfil.identidade?.estilo, i.perfil.identidade?.tom, i.perfil.composicao?.estrutura, i.perfil.tipografia?.titulo, (i.perfil.paleta || []).slice(0, 4).map((c) => c.hex).join(' ')].filter(Boolean).join(' · ')}`
     : `[texto] ${i.titulo}: ${i.texto}`).replace(/<\/?[a-z_]+>/gi, ' ').slice(0, 600));
 }

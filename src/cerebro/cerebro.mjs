@@ -83,7 +83,8 @@ const semTags = (s) => String(s).replace(/<\/?[a-z_]+>/gi, ' ');
 export async function consultar(usos = ['artes', 'slides'], { dir = dirCerebro() } = {}) {
   const itens = (await listar({ dir })).filter((i) => i.escopo === 'tudo' || usos.includes(i.escopo));
   const refs = itens.filter((i) => i.tipo === 'referencia').slice(0, MAX_PERFIS);
-  const textos = itens.filter((i) => i.tipo === 'texto');
+  const externo = (i) => (/^(Radar oficial|Oficial IASD)/.test(i.titulo) ? 1 : 0);
+  const textos = itens.filter((i) => i.tipo === 'texto').sort((a, b) => externo(a) - externo(b));
   const perfil = refs.length ? refs.map((r) => PERFIL.parse(r.perfil)).reduce((a, p) => unirPerfis(a, p)) : null;
   let sobra = MAX_BLOCO;
   const linhas = [];
