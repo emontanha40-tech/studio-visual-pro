@@ -81,7 +81,7 @@ async function makeHtml(identity, scenes, photo, format) {
   const { x, y } = identity.focal.hero;
   const image = photo?.bytes.length <= MAX_PHOTO_BYTES && ['image/jpeg', 'image/png'].includes(photo.mime)
     ? `url(${dataUrl(photo.mime, photo.bytes)})` : 'none';
-  const logo = dataUrl('image/svg+xml', identity.logo_svg);
+  const logo = identity.logo_oficial?.uri || dataUrl('image/svg+xml', identity.logo_svg);
   return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
     ${fonts.join('\n')}
     *{box-sizing:border-box}
@@ -119,9 +119,12 @@ export async function renderTeaser(input, format) {
 
   const { width, height } = TEASER_FORMATS[format];
   const identity = buildIdentity(input);
+  // Slides PRO → Kit: textos da peça "teaser", logo oficial e foto do cliente (sem banco de imagens fora do tema).
+  if (input.textos?.teaser) identity.headlines = { ...identity.headlines, ...input.textos.teaser };
+  if (input.logoOficial?.uri) identity.logo_oficial = input.logoOficial;
   const timing = resolveTeaserTiming(identity, teaserScenes(input, identity));
   const scenes = timing.scenes;
-  const photo = await resolvePhoto({ nicho: identity.nicho });
+  const photo = input.fotoCliente !== undefined ? input.fotoCliente : await resolvePhoto({ nicho: identity.nicho });
   const html = await makeHtml(identity, scenes, photo, format);
   const dir = await mkdtemp(path.join(tmpdir(), 'studio-teaser-'));
   try {

@@ -119,7 +119,11 @@ textarea.ctl{height:auto;min-height:92px;padding:12px 14px;resize:vertical;line-
 .kit-history-actions .btn{padding:10px 16px;min-height:42px;font-size:13px;text-decoration:none}
 
 .svp-shell nav .nav-grupo{font-size:9px;letter-spacing:1.5px;color:#a3b4b7;margin:28px 0 4px}
-.svp-shell nav a:first-child{font-weight:700;color:#fff}
+.svp-shell nav .nav-grupo:first-child{margin-top:10px}
+.svp-shell nav .nav-grupo+a{font-weight:700;color:#fff}
+.svp-shell .nav-sub{margin:0 0 4px 14px;border-left:1px solid #35505a;padding-left:10px}
+.svp-shell .nav-sub a{font-size:13px;padding:8px 0;border-bottom:0}
 .svp-shell .nav-classico{margin-top:14px;color:#a3b4b7;font-size:13px}
 .svp-shell .nav-classico summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .svp-shell .nav-classico a{font-size:13px;padding:10px 0}
+@media(min-width:761px){aside.svp-shell{display:flex;flex-direction:column}aside.svp-shell nav{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}aside.svp-shell .aside-label{margin-top:28px}aside.svp-shell .aside-footer{position:static;margin:16px 0 0}}

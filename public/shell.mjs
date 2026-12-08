@@ -1,8 +1,19 @@
 // Shell único do SVP: mesma sidebar em /, /website, /showcase e /kit.
-// O fluxo novo (apresentação + kit, modelo base 1) é a entrada do SVP. As ferramentas anteriores continuam
-// disponíveis e seguem trabalhando por trás (motor de peças, identidade, acervo), agrupadas como secundárias.
+// Menu em blocos: SVP (criar o kit visual, com os sub-blocos de trabalho) e SUPORTE (agentes, time de IAs e
+// chat do CEO). As ferramentas anteriores continuam disponíveis e trabalham por trás, agrupadas como secundárias.
 const ITENS = [
-  ['★', 'Criar apresentação e kit', '/', 'criar'],
+  ['★', 'Criar kit visual PRO', '/', 'criar'],
+];
+const SUB_SVP = [
+  ['1', 'Sua ideia', '/#passo-ideia', 'passo-ideia'],
+  ['2', 'Peças (modelos crus)', '/#passo-pecas', 'passo-pecas'],
+  ['3', 'Identidade', '/#passo-identidade', 'passo-identidade'],
+  ['4', 'Gerar e baixar', '/#passo-gerar', 'passo-gerar'],
+];
+const SUPORTE = [
+  ['◎', 'Agentes e CEO', '/time#agentes', 'agentes'],
+  ['◇', 'Time de IAs', '/time#ias', 'ias'],
+  ['💬', 'Chat do CEO', '/time#chat', 'chat'],
 ];
 const FERRAMENTAS = [
   ['01', 'Criador de Sites', '/website', 'website'],
@@ -17,7 +28,7 @@ const CLASSICO = [
   ['D', 'Produção', '/classico#delivery', 'delivery'],
 ];
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/': 'criar', '/slides-pro': 'criar', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -33,7 +44,13 @@ const link = (dest) => ([n, label, href, key]) => {
   dest.append(a);
   return { a, key };
 };
+nav.append(el('p', { class: 'nav-grupo' }, 'SVP · KIT VISUAL'));
 const links = ITENS.map(link(nav));
+const sub = el('div', { class: 'nav-sub' });
+links.push(...SUB_SVP.map(link(sub)));
+nav.append(sub);
+nav.append(el('p', { class: 'nav-grupo' }, 'SUPORTE'));
+links.push(...SUPORTE.map(link(nav)));
 nav.append(el('p', { class: 'nav-grupo' }, 'FERRAMENTAS DO ESTÚDIO'));
 links.push(...FERRAMENTAS.map(link(nav)));
 const classico = el('details', { class: 'nav-classico' }, el('summary', {}, 'Fluxo clássico'));
@@ -65,6 +82,11 @@ if (rota === 'home') {
     if (v) ativar(v.target.id);
   }, { rootMargin: '-10% 0px -70% 0px' });
   ids.forEach((id) => { const s = document.getElementById(id); if (s) obs.observe(s); });
+} else if (rota === 'criar' || rota === 'time') {
+  const ids = rota === 'criar' ? ['criar', ...SUB_SVP.map((x) => x[3])] : SUPORTE.map((x) => x[3]);
+  const doHash = () => ativar(ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : ids[0]);
+  doHash();
+  addEventListener('hashchange', doHash);
 } else {
   ativar(rota);
 }

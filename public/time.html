@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Studio Visual Pro · Suporte e time</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .tm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+    .tm-card{border:1px solid #e4e4e7;border-radius:14px;padding:14px 16px;background:#fff;display:grid;gap:6px;align-content:start}
+    .tm-card b{font-size:15px}.tm-card p{margin:0;font-size:13px;color:#4b5563}
+    .tm-card code{font-size:11px;color:#64748b}
+    .tm-sel{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#eef2f1;color:#3f4f53;width:max-content}
+    .tm-sel.on{background:#dcfce7;color:#14532d}.tm-sel.off{background:#f1f5f9;color:#64748b}
+    .tm-sel::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+    .tm-ceo{border:2px solid #0f766e}
+    table.tm-regras{width:100%;border-collapse:collapse;font-size:14px}
+    .tm-regras th,.tm-regras td{text-align:left;padding:10px 8px;border-bottom:1px solid #e4e4e7;vertical-align:top}
+    .tm-regras td small{display:block;color:#64748b;font-size:12px;margin-top:2px}
+    .tm-ordem{display:flex;flex-wrap:wrap;gap:4px}.tm-ordem span{font-size:12px;padding:2px 8px;border-radius:999px;background:#f1f5f9}
+    .tm-ordem span.ativa{background:#0f766e;color:#fff}
+    .tm-tabela{overflow-x:auto}
+    .tm-aviso{font-size:13px;padding:10px 14px;border-radius:10px;background:#fff7ed;color:#7c2d12}
+  </style>
+</head>
+<body>
+  <main class="kit">
+    <header>
+      <div>
+        <p class="eyebrow">SUPORTE · TIME DO SVP</p>
+        <h1>O time que trabalha no seu kit</h1>
+        <p class="lead">Agentes, IAs e o CEO que coordena todos. Converse com o CEO para mudar ou acrescentar algo: ele prepara a alteração e você aplica no kit com um clique.</p>
+      </div>
+    </header>
+
+    <section class="card" id="agentes">
+      <h2>Agentes e CEO</h2>
+      <p class="muted">Do Assessor Studio (pelo hub MCP) e os agentes que já trabalham dentro do SVP.</p>
+      <div id="tm-hub"></div>
+      <h3>Agentes do SVP</h3>
+      <div class="tm-grid" id="tm-agentes"><p class="muted">Carregando…</p></div>
+    </section>
+
+    <section class="card" id="ias">
+      <h2>Time de IAs e regra de uso</h2>
+      <p class="muted">Quais IAs estão no projeto e quem faz cada atividade. A primeira IA ativa da lista trabalha; as outras ficam de reserva. A regra vale para todo o motor (prompt base, roteiro, kit, chat).</p>
+      <div class="tm-grid" id="tm-ias"></div>
+      <h3>Regra: qual IA para cada atividade</h3>
+      <div class="tm-tabela"><table class="tm-regras"><thead><tr><th>Atividade</th><th>Ordem (1ª ativa trabalha)</th><th>Agora</th></tr></thead><tbody id="tm-regras"></tbody></table></div>
+    </section>
+
+    <section class="card" id="chat">
+      <h2>Chat do CEO</h2>
+      <p class="muted">As alterações que o CEO preparar vão para o kit aberto em <a href="/">Criar kit visual</a>.</p>
+      <div id="tm-chat"></div>
+      <p id="tm-pendente" class="muted" role="status"></p>
+    </section>
+  </main>
+  <script type="module" src="/shell.mjs"></script>
+  <script type="module" src="/time.mjs"></script>
+</body>
+</html>

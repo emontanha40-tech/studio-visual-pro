@@ -42,6 +42,7 @@ export function clienteMcp({ env = process.env, fetchImpl = globalThis.fetch } =
   const iniciar = () => (pronto ||= rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'studio-visual-pro', version: '0.2' } })
     .then(() => rpc('notifications/initialized', {}, true)));
   return {
+    async listarFerramentas() { await iniciar(); return (await rpc('tools/list', {}))?.tools || []; },
     async chamar(ferramenta, args) {
       await iniciar();
       const res = await rpc('tools/call', { name: ferramenta, arguments: args });

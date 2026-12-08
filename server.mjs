@@ -24,6 +24,7 @@ import { readFile } from 'node:fs/promises';
 import { CampaignQueue } from './src/queues/campaignQueue.ts';
 import { createMediaProvider } from './src/services/ai-media/index.ts';
 import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
+import { statusTime, conversarCeo } from './src/time/time.mjs';
 import { salvarAnexo, MAX_UPLOAD_BYTES } from './src/slides-pro/media.mjs';
 import { provedoresDisponiveis } from './src/slides-pro/planner.mjs';
 import { provedoresImagem, provedoresAudio, limiteImagens } from './src/slides-pro/ia.mjs';
@@ -76,6 +77,9 @@ const routes = new Map([
   ['/acervo.mjs', ['public/acervo.mjs', 'text/javascript']],
   ['/slides-pro', ['public/slides-pro.html', 'text/html']],
   ['/slides-pro.mjs', ['public/slides-pro.mjs', 'text/javascript']],
+  ['/time', ['public/time.html', 'text/html']],
+  ['/time.mjs', ['public/time.mjs', 'text/javascript']],
+  ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
 ]);
 
 function sendJson(res, status, payload) {
@@ -167,6 +171,7 @@ export function getProvidersStatus(env = process.env) {
 export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {}, env = process.env } = {}) {
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
   let slidesProOcupado = false; // um lote por vez: vídeo + IA pesam no servidor
+  let ceoOcupado = 0; // no máximo 3 conversas com o CEO ao mesmo tempo
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
   let activeStyleStore = styleStore ?? null;
@@ -584,6 +589,23 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       } catch (e) {
         sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
       }
+      return;
+    }
+    // Área de Suporte: time de IAs (com a regra de uso), agentes do SVP, hub do Assessor Studio e chat do CEO.
+    if (req.method === 'GET' && pathname === '/api/time') {
+      sendJson(res, 200, { ok: true, ...(await statusTime({ env, fetchImpl: kitDeps.fetchImpl })) });
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/ceo/chat') {
+      if (ceoOcupado >= 3) { sendJson(res, 429, { erro: 'O CEO está respondendo outras mensagens. Tente em alguns segundos.' }); return; }
+      ceoOcupado++;
+      try {
+        const body = await readJsonBody(req, 64 * 1024);
+        const r = await conversarCeo({ mensagens: Array.isArray(body.mensagens) ? body.mensagens : [], briefing: body.briefing && typeof body.briefing === 'object' ? body.briefing : {} }, { env, fetchImpl: kitDeps.fetchImpl, clientes: kitDeps.ceoClientes });
+        sendJson(res, 200, { ok: true, ...r });
+      } catch (e) {
+        sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      } finally { ceoOcupado--; }
       return;
     }
     if (req.method === 'POST' && pathname === '/api/slides-pro/gerar') {

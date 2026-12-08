@@ -63,7 +63,9 @@ export const RoteiroSchema = z.object({
 });
 
 // Kit de comunicação (mesma engenharia dos slides): peças do catálogo src/kit/catalog.mjs.
-export const PECAS_KIT = ['feed', 'story', 'whatsapp', 'screen', 'invitation', 'prayer', 'decision', 'backdrop', 'wind'];
+export const PECAS_KIT = ['feed', 'story', 'whatsapp', 'screen', 'telao-animado', 'teaser', 'timer', 'invitation', 'prayer', 'decision', 'backdrop', 'wind'];
+// Peças em movimento (src/kit/motion.mjs e src/kit/teaser.mjs): não estão no catálogo estático do kit.
+export const PECAS_MOVIMENTO = ['telao-animado', 'teaser', 'timer'];
 const livre = (n) => z.string().trim().max(n).default('');
 export const KitBriefingSchema = z.object({
   pecas: z.array(z.enum(PECAS_KIT)).max(PECAS_KIT.length).default([]),

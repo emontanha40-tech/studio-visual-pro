@@ -41,6 +41,25 @@
     .sp-n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0f766e;color:#fff;font-size:15px;margin-right:8px;vertical-align:2px}
     .sp-fixo{margin:0 0 12px;color:#1f2937}
     .sp-pacotes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.sp-pacotes .btn{min-height:44px}
+    .sp-grupo{margin:16px 0 6px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4b5563}
+    .sp-modelos .sp-linha-m{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+    .sp-modelo{position:relative;display:flex;flex-direction:column;gap:8px;border:1.5px solid #d6dedc;border-radius:14px;padding:10px;background:#fff;cursor:pointer;transition:border-color .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1),transform .2s cubic-bezier(.16,1,.3,1)}
+    .sp-modelo:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,27,51,.08)}
+    .sp-modelo input{position:absolute;opacity:0;width:1px;height:1px}
+    .sp-modelo .wire{display:grid;place-items:center;height:120px;background:#f3f5f7;border-radius:10px}
+    .sp-modelo .wire svg{max-width:100%;max-height:112px;height:auto}
+    .sp-modelo b{font-size:14px;line-height:1.25}.sp-modelo small{font-size:12px;color:#5b6670;line-height:1.35}
+    .sp-modelo:has(input:checked){border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.18)}
+    .sp-modelo:has(input:checked)::after{content:"✓";position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#0f766e;color:#fff;display:grid;place-items:center;font-weight:700}
+    .sp-modelo:has(input:focus-visible){outline:3px solid #0f766e;outline-offset:2px}
+    .sp-modelo.fixo{cursor:default;border-style:dashed}
+    @media (prefers-reduced-motion:reduce){.sp-modelo{transition:none}.sp-modelo:hover{transform:none}}
+    section[id^=passo-]{scroll-margin-top:16px}
+    .sp-ceo-btn{position:fixed;right:20px;bottom:20px;z-index:40;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:#0f766e;color:#fff;font:600 15px system-ui;box-shadow:0 12px 30px rgba(15,118,110,.35);cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1)}
+    .sp-ceo-btn:hover{transform:translateY(-2px)}
+    .sp-ceo{position:fixed;right:20px;bottom:84px;z-index:41;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow:auto;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid #e4e4e7;border-radius:18px;padding:16px;box-shadow:0 24px 60px rgba(15,27,51,.18)}
+    .sp-ceo-topo{display:flex;justify-content:space-between;align-items:center}
+    @media (max-width:520px){.sp-ceo{right:12px;left:12px;width:auto;bottom:80px}.sp-ceo-btn{right:12px;bottom:12px}}
     .sp-chips{display:flex;flex-wrap:wrap;gap:8px}
     .sp-chips label{cursor:pointer}.sp-chips input{position:absolute;opacity:0;width:1px;height:1px}
     .sp-chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid #d6dedc;border-radius:999px;background:#fff;font-size:14px;transition:all .2s cubic-bezier(.16,1,.3,1)}
@@ -66,7 +85,7 @@
       </div>
     </header>
 
-    <section class="card">
+    <section class="card" id="passo-ideia">
       <h2><span class="sp-n">1</span> Sua ideia</h2>
       <div class="form-grid">
         <div class="field full">
@@ -93,27 +112,18 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="passo-pecas">
       <h2><span class="sp-n">2</span> O que você quer receber</h2>
-      <p class="sp-fixo">✓ Apresentação (PowerPoint + web) sempre vem. Some mais com um toque:</p>
+      <p class="sp-fixo">Cada cartão é o <b>modelo cru</b> da peça: mostra o que ela é e onde cada coisa fica. Toque para incluir; tudo sai com a mesma identidade da apresentação.</p>
       <div class="sp-pacotes" role="group" aria-label="Atalhos">
         <button type="button" class="btn btn-secondary" data-pacote="feed,story,whatsapp">Redes sociais</button>
-        <button type="button" class="btn btn-secondary" data-pacote="feed,story,whatsapp,screen,invitation,prayer,decision,backdrop,wind">Evento completo</button>
+        <button type="button" class="btn btn-secondary" data-pacote="feed,story,whatsapp,screen,telao-animado,teaser,timer">Culto / série</button>
+        <button type="button" class="btn btn-secondary" data-pacote="feed,story,whatsapp,screen,telao-animado,teaser,timer,invitation,prayer,decision,backdrop,wind">Kit completo</button>
         <button type="button" class="btn btn-secondary" data-pacote="">Limpar</button>
       </div>
       <fieldset class="sp-kit" id="sp-kit">
-        <legend class="sr-only">Peças do kit</legend>
-        <div class="sp-chips">
-          <label><input type="checkbox" value="feed"><span>Feed</span></label>
-          <label><input type="checkbox" value="story"><span>Story</span></label>
-          <label><input type="checkbox" value="whatsapp"><span>WhatsApp</span></label>
-          <label><input type="checkbox" value="screen"><span>Telão</span></label>
-          <label><input type="checkbox" value="invitation"><span>Convite</span></label>
-          <label><input type="checkbox" value="prayer"><span>Bloco de oração</span></label>
-          <label><input type="checkbox" value="decision"><span>Cartão de decisão</span></label>
-          <label><input type="checkbox" value="backdrop"><span>Backdrop</span></label>
-          <label><input type="checkbox" value="wind"><span>Wind banner</span></label>
-        </div>
+        <legend class="sr-only">Peças do kit (modelos crus)</legend>
+        <div class="sp-modelos" id="sp-modelos"></div>
       </fieldset>
       <div class="form-grid" id="sp-kit-campos" hidden>
         <div class="field"><label class="lbl" for="sp-k-data">Data e horário</label><input class="ctl" id="sp-k-data" maxlength="80" placeholder="Ex.: Sábado, 13/12 às 19h"></div>
@@ -123,7 +133,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="passo-identidade">
       <h2><span class="sp-n">3</span> Identidade <small class="muted">(opcional)</small></h2>
       <div class="form-grid">
         <div class="field">
@@ -153,7 +163,7 @@
       </details>
     </section>
 
-    <section class="card ai-card">
+    <section class="card ai-card" id="passo-gerar">
       <h2><span class="sp-n">4</span> Gerar</h2>
       <div class="row">
         <button type="button" id="sp-gerar" class="btn btn-primary sp-gerar">Gerar</button>
@@ -177,6 +187,12 @@
       </div>
     </section>
   </main>
+  <button type="button" class="sp-ceo-btn" id="sp-ceo-abrir" aria-controls="sp-ceo" aria-expanded="false">💬 Falar com o CEO</button>
+  <div class="sp-ceo" id="sp-ceo" role="dialog" aria-modal="false" aria-label="Chat do CEO" hidden>
+    <div class="sp-ceo-topo"><b>CEO do SVP</b><button type="button" class="sp-x" id="sp-ceo-fechar" aria-label="Fechar chat">×</button></div>
+    <p class="muted sp-nota">Peça mudanças no kit. O CEO prepara e você aplica com um clique.</p>
+    <div id="sp-ceo-chat"></div>
+  </div>
   <script type="module" src="/shell.mjs"></script>
   <script type="module" src="/slides-pro.mjs"></script>
 </body>

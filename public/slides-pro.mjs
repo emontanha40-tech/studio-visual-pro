@@ -1,4 +1,5 @@
 // Tela 09 · Gerador de Slides PRO
+import { montarChat, CSS_CHAT } from '/ceo-chat.mjs';
 const $ = (id) => document.getElementById(id);
 const anexos = []; // {id, nome, uso, tipo} | {nome, erro}
 let logoId = null;
@@ -104,7 +105,9 @@ $('sp-logo').addEventListener('change', async (e) => {
 });
 
 // ---- Presets ----
+let PRESETS_ATUAIS = [];
 function desenharPresets(lista) {
+  PRESETS_ATUAIS = lista;
   const box = $('sp-presets');
   box.replaceChildren(...lista.map((p) => {
     const b = document.createElement('button');
@@ -118,6 +121,52 @@ function desenharPresets(lista) {
   }));
 }
 desenharPresets(PRESETS_PADRAO);
+
+// ---- Kit de comunicação: modelos crus (o esqueleto de cada peça, na proporção real) ----
+// Formas em % da peça: [tipo, x, y, w, h, rótulo]. Tipos: f=foto/cena, t=título, s=texto, b=botão, l=logo, c=círculo, x=linhas de escrita.
+const MODELOS = [
+  ['Apresentação', [['apresentacao', 'Slides (PowerPoint + web)', '1920×1080 · sempre incluída', 16 / 9, [['f', 0, 0, 100, 100, ''], ['l', 6, 8, 14, 8, 'logo'], ['t', 20, 40, 60, 14, 'TÍTULO'], ['s', 30, 58, 40, 6, 'subtítulo']]]]],
+  ['Redes sociais', [
+    ['feed', 'Feed', '1080×1350 · 4:5', 4 / 5, [['f', 0, 0, 100, 55, 'cena'], ['l', 6, 5, 22, 5, 'logo'], ['t', 6, 60, 80, 12, 'TÍTULO'], ['s', 6, 75, 60, 5, 'apoio'], ['b', 6, 85, 50, 7, 'chamada']]],
+    ['story', 'Story', '1080×1920 · 9:16', 9 / 16, [['f', 0, 0, 100, 50, 'cena'], ['t', 8, 54, 84, 12, 'TÍTULO'], ['s', 8, 68, 70, 5, 'apoio'], ['b', 8, 78, 60, 5, 'chamada']]],
+    ['whatsapp', 'WhatsApp', '1080×1080 · 1:1', 1, [['f', 0, 0, 100, 100, ''], ['l', 8, 8, 24, 7, 'logo'], ['t', 8, 40, 84, 16, 'TÍTULO'], ['b', 8, 78, 50, 9, 'chamada']]],
+  ]],
+  ['Telão e vídeo', [
+    ['screen', 'Telão (imagem)', '1920×1080 · overscan 10%', 16 / 9, [['f', 0, 0, 100, 100, ''], ['t', 15, 36, 70, 18, 'TÍTULO'], ['s', 30, 60, 40, 7, 'subtítulo']]],
+    ['telao-animado', 'Telão animado', 'HTML em loop + MP4 · fundo flutuante', 16 / 9, [['f', 0, 0, 100, 100, ''], ['c', 12, 18, 22, 38, ''], ['c', 70, 50, 20, 36, ''], ['t', 22, 38, 56, 18, 'SÉRIE'], ['s', 34, 62, 32, 6, '∞ loop']]],
+    ['teaser', 'Teaser 60 s', 'MP4 16:9 · 6 cenas de 10 s', 16 / 9, [['f', 0, 0, 100, 100, ''], ['s', 4, 6, 92, 10, '1 · 2 · 3 · 4 · 5 · 6'], ['t', 10, 36, 60, 18, 'CENA'], ['s', 10, 62, 40, 7, '▶ 0:60']]],
+    ['timer', 'Temporizador 2 min', 'MP4 + HTML · 1920×1080', 16 / 9, [['f', 0, 0, 100, 100, ''], ['s', 34, 20, 32, 7, 'começamos em'], ['t', 26, 34, 48, 30, '2:00'], ['s', 36, 70, 28, 6, 'tema']]],
+  ]],
+  ['Impressos', [
+    ['invitation', 'Convite frente e verso', 'PDF com sangria e corte', 2 / 3, [['f', 0, 0, 100, 60, 'frente'], ['t', 8, 64, 84, 12, 'TÍTULO'], ['s', 8, 80, 70, 5, 'data · local']]],
+    ['prayer', 'Bloco de oração', 'PDF · área de escrita', 2 / 3, [['l', 8, 5, 30, 6, 'logo'], ['t', 8, 14, 70, 8, 'PEDIDO'], ['x', 8, 28, 84, 64, '']]],
+    ['decision', 'Cartão de decisão', 'PDF · campos', 3 / 2, [['l', 5, 8, 18, 12, 'logo'], ['t', 26, 8, 50, 14, 'DECISÃO'], ['x', 5, 34, 90, 58, '']]],
+  ]],
+  ['Ambientação', [
+    ['backdrop', 'Backdrop', 'PDF · gabarito provisório', 2, [['f', 0, 0, 100, 100, ''], ['l', 6, 8, 12, 14, 'logo'], ['l', 82, 8, 12, 14, 'logo'], ['t', 25, 38, 50, 22, 'TÍTULO']]],
+    ['wind', 'Wind banner', 'PDF · vertical', 1 / 3.5, [['f', 0, 0, 100, 100, ''], ['l', 15, 4, 70, 8, 'logo'], ['t', 10, 34, 80, 16, 'TÍTULO'], ['s', 10, 78, 80, 14, 'livre']]],
+  ]],
+];
+function wire(r, formas) {
+  const W = r >= 1 ? 160 : Math.round(112 * r), H = r >= 1 ? Math.round(160 / r) : 112;
+  const px = (v, t) => (v / 100) * t;
+  const el = formas.map(([k, x, y, w, h, rot]) => {
+    const X = px(x, W), Y = px(y, H), w2 = px(w, W), h2 = px(h, H);
+    const txt = rot ? `<text x="${X + w2 / 2}" y="${Y + h2 / 2 + 3}" text-anchor="middle" font-size="${Math.max(6, Math.min(10, h2 * 0.55))}" fill="${k === 'f' ? '#6b7a86' : k === 't' ? '#fff' : '#334155'}" font-family="system-ui" font-weight="${k === 't' ? 700 : 500}">${rot}</text>` : '';
+    if (k === 'f') return `<rect x="${X}" y="${Y}" width="${w2}" height="${h2}" fill="#cfd8df"/><path d="M${X} ${Y + h2}L${X + w2 * 0.35} ${Y + h2 * 0.55}L${X + w2 * 0.6} ${Y + h2 * 0.8}L${X + w2 * 0.8} ${Y + h2 * 0.62}L${X + w2} ${Y + h2}Z" fill="#b8c4cd"/>${txt}`;
+    if (k === 't') return `<rect x="${X}" y="${Y}" width="${w2}" height="${h2}" rx="2" fill="#0f766e"/>${txt}`;
+    if (k === 'b') return `<rect x="${X}" y="${Y}" width="${w2}" height="${h2}" rx="${h2 / 2}" fill="#fff" stroke="#0f766e"/>${txt}`;
+    if (k === 'l') return `<rect x="${X}" y="${Y}" width="${w2}" height="${h2}" rx="2" fill="none" stroke="#475569" stroke-dasharray="2 2"/>${txt}`;
+    if (k === 'c') return `<circle cx="${X + w2 / 2}" cy="${Y + h2 / 2}" r="${Math.min(w2, h2) / 2}" fill="#0f766e" opacity=".22"/>`;
+    if (k === 'x') return Array.from({ length: 6 }, (_, i) => `<line x1="${X}" x2="${X + w2}" y1="${Y + (i + 1) * h2 / 7}" y2="${Y + (i + 1) * h2 / 7}" stroke="#94a3b8"/>`).join('');
+    return `<rect x="${X}" y="${Y}" width="${w2}" height="${h2}" rx="2" fill="#e2e8f0"/>${txt}`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="3" fill="#e8edf0" stroke="#94a3b8"/>${el}</svg>`;
+}
+$('sp-modelos').innerHTML = MODELOS.map(([grupo, itens]) => `<p class="sp-grupo">${grupo}</p><div class="sp-linha-m">${itens.map(([id, nome, med, r, formas]) =>
+  id === 'apresentacao'
+    ? `<div class="sp-modelo fixo"><span class="wire">${wire(r, formas)}</span><b>${nome}</b><small>${med}</small></div>`
+    : `<label class="sp-modelo"><input type="checkbox" value="${id}"><span class="wire">${wire(r, formas)}</span><b>${nome}</b><small>${med}</small></label>`).join('')}</div>`).join('');
 
 // ---- Kit de comunicação ----
 const kitMarcadas = () => [...document.querySelectorAll('#sp-kit input:checked')].map((i) => i.value);
@@ -202,3 +251,36 @@ fetch('/api/slides-pro/status').then((r) => r.json()).then((j) => {
     ? `IAs ativas no servidor: ${ativos.join(', ')} · ${extra}. O resultado é sempre validado pelas regras do SVP.`
     : 'Nenhuma IA configurada no servidor: será usado o roteirizador local (cenas e animações completas, texto menos refinado; áudios não são transcritos).';
 }).catch(() => { $('sp-modo').textContent = ''; });
+
+// ---- Chat do CEO: lê o briefing atual e aplica as alterações que ele preparar ----
+const CAMPOS = { tema: 'sp-tema', conteudo: 'sp-conteudo', marca: 'sp-marca', publico: 'sp-publico', direcao: 'sp-direcao', data: 'sp-k-data', local: 'sp-k-local', whatsapp: 'sp-k-whats', responsavel: 'sp-k-resp', prazo: 'sp-k-prazo', grafica: 'sp-k-grafica', refinamentos: 'sp-k-ref' };
+function briefingAtual() {
+  const b = Object.fromEntries(Object.entries(CAMPOS).map(([k, id]) => [k, $(id).value]));
+  return { ...b, conteudo: b.conteudo.slice(0, 3000), preset, pecas: kitMarcadas(), anexos: anexos.length, logo: Boolean(logoId) };
+}
+function aplicarAlteracoes(alt = {}) {
+  for (const [k, id] of Object.entries(CAMPOS)) if (typeof alt[k] === 'string') $(id).value = alt[k];
+  if (Array.isArray(alt.pecas)) document.querySelectorAll('#sp-kit input').forEach((i) => { i.checked = alt.pecas.includes(i.value); });
+  if (alt.preset && document.querySelector('.sp-preset')) {
+    preset = alt.preset;
+    document.querySelectorAll('.sp-preset').forEach((x, k) => x.setAttribute('aria-checked', String((PRESETS_ATUAIS[k]?.id) === preset)));
+  }
+  atualizarKit(); guardarBriefing();
+  $('sp-status').textContent = 'Alterações do CEO aplicadas. Confira e toque em Gerar.';
+}
+let tGuardar;
+function guardarBriefing() { clearTimeout(tGuardar); tGuardar = setTimeout(() => { try { localStorage.setItem('svp:briefing-atual', JSON.stringify(briefingAtual())); } catch { /* sem armazenamento */ } }, 300); }
+document.querySelector('main').addEventListener('input', guardarBriefing);
+document.querySelector('main').addEventListener('change', guardarBriefing);
+document.head.append(Object.assign(document.createElement('style'), { textContent: CSS_CHAT }));
+montarChat($('sp-ceo-chat'), { obterBriefing: briefingAtual, aplicar: aplicarAlteracoes });
+const abrirCeo = (abrir) => { $('sp-ceo').hidden = !abrir; $('sp-ceo-abrir').setAttribute('aria-expanded', String(abrir)); if (abrir) $('sp-ceo').querySelector('textarea')?.focus(); };
+$('sp-ceo-abrir').onclick = () => abrirCeo($('sp-ceo').hidden);
+$('sp-ceo-fechar').onclick = () => { abrirCeo(false); $('sp-ceo-abrir').focus(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sp-ceo').hidden) { abrirCeo(false); $('sp-ceo-abrir').focus(); } });
+// Alterações enviadas pelo chat da área de Suporte (/time)
+try {
+  const pend = localStorage.getItem('svp:alteracoes-pendentes');
+  if (pend) { localStorage.removeItem('svp:alteracoes-pendentes'); aplicarAlteracoes(JSON.parse(pend)); }
+} catch { /* ignora */ }
+guardarBriefing();

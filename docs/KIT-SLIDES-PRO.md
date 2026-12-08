@@ -25,6 +25,13 @@ Caminho mínimo: escrever o tema, tocar no atalho e apertar Enter (ou "Gerar"). 
 | decision | Cartão de decisão | PDF + PNG |
 | backdrop | Backdrop (gabarito provisório) | PDF + PNG |
 | wind | Wind banner (gabarito provisório) | PDF + PNG |
+| telao-animado | Telão animado (slide da série em movimento) | HTML em loop infinito + MP4 24 s (loop perfeito de 8 s) |
+| teaser | Teaser 60 s (16:9) | MP4 1280×720, 6 cenas |
+| timer | Temporizador 2 min | MP4 1920×1080 (termina em 0:00) + HTML que conta sozinho |
+
+**Modelos crus:** na tela, cada peça aparece como um cartão com o esqueleto (proporção real, onde ficam cena, logo, título, apoio, chamada). Tocar no cartão inclui a peça. Atalhos: "Redes sociais", "Culto / série" (redes + telão + telão animado + teaser + temporizador) e "Kit completo" (as 12).
+
+**Peças em movimento** (`src/kit/motion.mjs`): a mesma cena animada (cores da apresentação, logo oficial, foto do cliente em Ken Burns, luzes e partículas flutuando, curva `cubic-bezier(0.16,1,0.3,1)`) vira o telão animado e o fundo do temporizador. O fundo é gravado em meia resolução e ampliado (é todo desfocado); título, logo e relógio entram nítidos por cima. Todas as animações têm período de 8 s: o loop fecha sem salto. Exigem Chromium e FFmpeg com libx264 no servidor; sem eles, a peça vira aviso e o resto do kit sai. Tempo medido neste container: telão ≈ 40 s, temporizador ≈ 90 s.
 
 ## Saída por peça (`kit/ESPECIFICACOES.md`)
 

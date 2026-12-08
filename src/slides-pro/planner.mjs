@@ -1,5 +1,6 @@
 // Refino (IA 1) + Roteiro (IA 2) do Gerador de Slides PRO. Qualquer provedor configurado no servidor serve;
 // a saída é sempre validada pelo esquema. Sem IA: roteirizador local (honesto: marcado como "local").
+import { ordemDaRegra } from '../time/time.mjs';
 import { readFile } from 'node:fs/promises';
 import { RoteiroSchema, ICONES } from './schema.mjs';
 import { habilidadesTxt, presetDe } from './presets.mjs';
@@ -33,10 +34,11 @@ export const provedoresDisponiveis = provedoresTexto;
 export const criarClientes = criarClientesTexto;
 
 // Ordem: refino prefere Gemini (como no fluxo original), roteiro prefere Claude. Ajustável por env.
+// A ordem das IAs vem da REGRA do time (src/time/time.mjs: refino, roteiro, kit…). Variáveis antigas continuam valendo.
 export function ordem(env, etapa, disp) {
-  const pad = etapa === 'refino' ? 'ceo,gemini,anthropic,openai' : 'ceo,anthropic,openai,gemini';
-  const lista = String(env[etapa === 'refino' ? 'SLIDES_PRO_REFINO' : 'SLIDES_PRO_ROTEIRO'] || pad).split(',').map((s) => s.trim());
-  return lista.filter((n) => disp[n]);
+  const antiga = { refino: 'SLIDES_PRO_REFINO', roteiro: 'SLIDES_PRO_ROTEIRO' }[etapa];
+  if (antiga && env[antiga]) return String(env[antiga]).split(',').map((s) => s.trim()).filter((n) => disp[n]);
+  return ordemDaRegra(etapa, disp, env);
 }
 
 export const textoDoCliente = (b, anexos) => [b.tema, b.conteudo, b.marca, b.boasVindas, b.publico, ...anexos.map((a) => a.texto || '')].join('\n');

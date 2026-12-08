@@ -31,12 +31,21 @@ export const DIRETRIZES = {
   prayer: 'Layout funcional e espaçoso para escrita à mão: cabeçalho com a marca, linhas amplas, nada de fundo escuro na área de escrita.',
   decision: 'Cartão funcional: título curto, campos de nome, contato e decisão com linhas amplas; identidade discreta no topo.',
   backdrop: 'Grande escala: marca e título legíveis a 10 m; poucos elementos; logo repetível em área de foto; prova provisória em 1:10.',
+  'telao-animado': 'Imagem da série que fica no telão entre os momentos: título enorme no centro, fundo em movimento lento (luzes, partículas, foto do cliente em Ken Burns), sem nada que pisque; loop perfeito.',
+  teaser: 'Vídeo de 60 s em 6 cenas de 10 s: gancho, tema, diferencial, quando e onde, convite, chamada. Uma ideia por cena, leitura em 3 s, sem áudio obrigatório.',
+  timer: 'Contagem regressiva de 2 min antes de começar: relógio enorme no centro, rótulo curto acima ("Começamos em"), tema abaixo, mesmo fundo animado do telão.',
   wind: 'Vertical estreito: marca no topo (visível acima das pessoas), título curto no meio, nada essencial nos 30 cm inferiores.',
 };
 
 const cor = (p) => (p.category === 'impressos' ? 'Impresso: arquivo entregue em RGB com sangria e marcas de corte; converter para CMYK com o perfil da gráfica antes de imprimir.' : 'Tela: RGB (sRGB).');
+const MOVIMENTO = {
+  'telao-animado': { nome: 'Telão animado (slide da série em movimento)', medida: '1920 × 1080 px, 16:9, margem de overscan 10%', saida: 'HTML em loop infinito (abrir no navegador, F para tela cheia) + MP4 H.264 de 24 s (loop perfeito de 8 s)' },
+  teaser: { nome: 'Teaser de 60 s', medida: '1280 × 720 px, 16:9, 24 fps', saida: 'MP4 H.264, 60 s, sem áudio (trilha fica com a equipe de mídia)' },
+  timer: { nome: 'Temporizador de 2 min', medida: '1920 × 1080 px, 16:9, 24 fps', saida: 'MP4 H.264 de 2:01 (termina em 0:00) + HTML que conta sozinho (clique reinicia)' },
+};
 /** Especificação técnica de cada peça (do catálogo), para o documento do kit. */
 export function especificacao(id) {
+  if (MOVIMENTO[id]) return { id, categoria: 'movimento', ...MOVIMENTO[id], zona_segura: 'margem segura de 10% nas bordas', cor: 'Tela: RGB (sRGB).' };
   const p = KIT_PIECES.find((x) => x.id === id);
   if (!p) return null;
   if (p.format === 'print') {
@@ -85,6 +94,7 @@ export function kitLocal(b, roteiro) {
   const pecas = {};
   for (const id of b.kit.pecas) {
     const funcional = id === 'prayer' || id === 'decision';
+    if (id === 'timer') { pecas[id] = { titulo: 'Começamos em', subtitulo: titulo, apoio: [], cta: '', composicao: DIRETRIZES[id] }; continue; }
     pecas[id] = {
       titulo: funcional ? (id === 'prayer' ? 'Pedido de oração' : 'Minha decisão') : titulo,
       subtitulo: funcional ? marca : subtitulo,
@@ -112,7 +122,7 @@ export async function planejarKit(b, roteiro, promptBase, anexos = [], { cliente
   const rastro = { provedor: 'local', avisos: [] };
   if (clientes && disp) {
     const pecas = b.kit.pecas.map((id) => `- ${id}: ${especificacao(id).nome} (${especificacao(id).medida}). Diretriz: ${DIRETRIZES[id]}`).join('\n');
-    const r = await chamar(clientes, ordem(env, 'roteiro', disp), {
+    const r = await chamar(clientes, ordem(env, 'kit', disp), {
       etapa: 'kit', json: true, system: `${PROMPT_KIT}\n\n${ESQUEMA_KIT}`,
       user: [
         `PROMPT BASE:\n${promptBase}`,

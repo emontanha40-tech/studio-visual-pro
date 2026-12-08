@@ -5,10 +5,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { BriefingSchema, RoteiroSchema } from './schema.mjs';
+import { BriefingSchema, RoteiroSchema, PECAS_MOVIMENTO } from './schema.mjs';
 import { carregarAnexo, SLIDES_DIR, variante, salvarImagemIa } from './media.mjs';
 import { planejar, midiasDe, promptBaseLocal, provedoresDisponiveis, criarClientes } from './planner.mjs';
 import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } from './kit.mjs';
+import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
+import { renderTeaser } from '../kit/teaser.mjs';
+import { createZip } from '../kit/zip.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
@@ -126,25 +129,55 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const foto = anexos.find((a) => a.uso === 'midia' && a.tipo === 'imagem' && a.w > a.h && a.imagem);
       const especMd = especificacoesMd(b, textos, { marca });
       const capa = roteiro.slides.find((x) => x.tipo === 'capa') || {};
-      const r = await (deps.kitBuilder || buildKit)({
-        pieces: b.kit.pecas, marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema,
-        cores: { bg: hex(P.tinta), surface: hex(P.marinho), primary: hex(P.destaque), accent: hex(P.destaqueClaro), text: '#ffffff', muted: hex(P.textoClaro) },
-        data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp,
-        textos: textosParaMotor(textos),
-        logoOficial: logo && logoUri ? { uri: logoUri, w: logo.w, h: logo.h } : null,
-        extras: [
-          { name: `apresentacao/${arquivo}`, data: pptx }, { name: `apresentacao/${arquivoWeb}`, data: html },
-          { name: 'apresentacao/prompt-base.txt', data: promptBase },
-          { name: 'kit/ESPECIFICACOES.md', data: especMd },
-          { name: 'kit/kit.json', data: JSON.stringify({ briefing_kit: b.kit, textos }, null, 2) },
-          { name: 'brand/identidade.html', data: guiaIdentidadeHtml({ marca, paleta: P, logoUri, direcao: b.direcao || roteiro.direcao, promptBase }) },
-          ...(logoUri ? [{ name: 'brand/logo-oficial.png', data: await readFile(logoAnexo.logo) }] : []),
-        ],
-      }, { photoResolver: foto ? async () => ({ bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' }) : async () => null }); // sem foto do cliente: nada de banco de imagens fora do tema
+      const cores = { bg: hex(P.tinta), surface: hex(P.marinho), primary: hex(P.destaque), accent: hex(P.destaqueClaro), text: '#ffffff', muted: hex(P.textoClaro) };
+      const logoOficial = logo && logoUri ? { uri: logoUri, w: logo.w, h: logo.h } : null;
+      const fotoCliente = foto ? { bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
+      const base = {
+        marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema, cores,
+        data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp, textos: textosParaMotor(textos), logoOficial,
+      };
+      // Peças em movimento: cada uma isolada (falha vira aviso, o resto do kit sai).
+      const movimento = [];
+      const mov = deps.motion || { renderTelaoAnimado, renderTemporizador, renderTeaser };
+      const tx = (id) => textos.pecas[id] || {};
+      if (b.kit.pecas.includes('telao-animado')) {
+        try {
+          const t = tx('telao-animado');
+          const r = await mov.renderTelaoAnimado({ cores, marca, titulo: t.titulo || base.slogan, subtitulo: t.subtitulo || '', logoUri, foto: fotoCliente, semente });
+          movimento.push({ name: 'projecao/telao-animado-1920x1080.html', data: r.html }, { name: 'projecao/telao-animado-1920x1080.mp4', data: r.mp4 });
+        } catch (e) { rastro.avisos.push('Telão animado não gerado: ' + String(e.message || e).slice(0, 160)); }
+      }
+      if (b.kit.pecas.includes('timer')) {
+        try {
+          const t = tx('timer');
+          const r = await mov.renderTemporizador({ cores, marca, titulo: t.titulo || 'Começamos em', subtitulo: t.subtitulo || base.slogan, logoUri, foto: fotoCliente, semente, segundos: 120 });
+          movimento.push({ name: 'video/temporizador-2min-1920x1080.html', data: r.html }, { name: 'video/temporizador-2min-1920x1080.mp4', data: r.mp4 });
+        } catch (e) { rastro.avisos.push('Temporizador não gerado: ' + String(e.message || e).slice(0, 160)); }
+      }
+      if (b.kit.pecas.includes('teaser')) {
+        try {
+          const t = tx('teaser');
+          const mp4 = await mov.renderTeaser({ ...base, beneficios: t.apoio || [], cta: t.cta || '', fotoCliente }, '16:9');
+          movimento.push({ name: 'video/teaser-60s-16x9.mp4', data: mp4 });
+        } catch (e) { rastro.avisos.push('Teaser não gerado: ' + String(e.message || e).slice(0, 160)); }
+      }
+      const extras = [
+        { name: `apresentacao/${arquivo}`, data: pptx }, { name: `apresentacao/${arquivoWeb}`, data: html },
+        { name: 'apresentacao/prompt-base.txt', data: promptBase },
+        ...movimento,
+        { name: 'kit/ESPECIFICACOES.md', data: especMd },
+        { name: 'kit/kit.json', data: JSON.stringify({ briefing_kit: b.kit, textos }, null, 2) },
+        { name: 'brand/identidade.html', data: guiaIdentidadeHtml({ marca, paleta: P, logoUri, direcao: b.direcao || roteiro.direcao, promptBase }) },
+        ...(logoUri ? [{ name: 'brand/logo-oficial.png', data: await readFile(logoAnexo.logo) }] : []),
+      ];
+      const estaticas = b.kit.pecas.filter((id) => !PECAS_MOVIMENTO.includes(id));
+      const r = estaticas.length
+        ? await (deps.kitBuilder || buildKit)({ ...base, pieces: estaticas, extras }, { photoResolver: async () => fotoCliente })
+        : { zip: createZip([...extras, { name: 'manifesto.json', data: JSON.stringify({ gerado_em: new Date().toISOString(), marca, pecas: [], movimento: movimento.map((m) => m.name) }, null, 2) }]), manifest: { pecas: [] } };
       arquivoKit = `${nome}-kit.zip`;
       await writeFile(path.join(dir, arquivoKit), r.zip);
       await writeFile(path.join(dir, 'kit-especificacoes.md'), especMd);
-      kitResumo = { pecas: b.kit.pecas, provedor: rk.provedor, arquivos: r.manifest.pecas.length };
+      kitResumo = { pecas: b.kit.pecas, provedor: rk.provedor, arquivos: r.manifest.pecas.length + movimento.length };
     } catch (e) {
       rastro.avisos.push('Kit não gerado: ' + String(e.message || e).slice(0, 200));
     }

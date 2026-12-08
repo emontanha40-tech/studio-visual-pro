@@ -94,3 +94,8 @@
 ## Entrada única do SVP + Kit multiformato (2026-12-08)
 - Concluído: `/` agora é "Criar apresentação e kit" (tema → atalho de peças → Gerar). Um ZIP com PowerPoint, web animada, prompt base, peças digitais/impressas/ambientação, especificações (a/b/c), cronograma, checklist e guia de identidade. Fluxo antigo preservado em `/classico`. Detalhes: `docs/KIT-SLIDES-PRO.md`, `docs/MODELO-BASE-1-SLIDES-PRO.md`.
 - Falta: homologação humana (iPhone, PowerPoint, gráfica), IA configurada no servidor, kit no artefato do navegador, reinício do serviço após revisão.
+
+## Kit visual PRO + Suporte (2026-12-08)
+- Concluído: 12 peças (inclui telão animado, teaser 60 s e temporizador 2 min) com modelos crus e atalhos de um clique; área Suporte (`/time`) com agentes/CEO, time de IAs com regra por atividade e chat do CEO (também na tela Criar). Ver `docs/TIME-SVP.md` e `docs/KIT-SLIDES-PRO.md`.
+- Falta: conectar o hub do Assessor Studio (CEO e agentes), IA real no servidor, homologação humana e reinício do serviço.
+
