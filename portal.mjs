@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrirClientes } from './src/clientes/store.mjs';
+import { abrirClientes, MAX_ANEXO_BYTES } from './src/clientes/store.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 const ESTATICOS = { '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
@@ -22,6 +22,15 @@ function limitador(max, janelaMs) {
   };
 }
 const json = (res, status, obj) => { res.writeHead(status, { ...CAB, 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+function corpoBinario(req, max) {
+  return new Promise((ok, falha) => {
+    if (Number(req.headers['content-length']) > max) { falha(Object.assign(new Error('Arquivo grande demais.'), { status: 413 })); req.resume(); return; }
+    const partes = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > max) { falha(Object.assign(new Error('Arquivo grande demais.'), { status: 413 })); req.destroy(); return; } partes.push(c); });
+    req.on('end', () => ok(Buffer.concat(partes)));
+    req.on('error', falha);
+  });
+}
 function corpo(req, max = 32 * 1024) {
   return new Promise((ok, falha) => {
     let raw = '', n = 0;
@@ -36,6 +45,7 @@ export function criarPortal({ store, env = process.env } = {}) {
   const porIp = limitador(Number(env.SVP_PORTAL_REQ_MIN) || 90, 60_000);
   const invalidos = limitador(15, 60_000); // tentativas com token inexistente, por IP
   const gravacoes = limitador(10, 60_000); // gravações por token
+  const envios = limitador(30, 60_000); // arquivos por token
   const srv = http.createServer(async (req, res) => {
     try {
       const ip = (env.SVP_PORTAL_TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress || '?'; // atrás de proxy próprio: último salto do X-Forwarded-For
@@ -49,11 +59,20 @@ export function criarPortal({ store, env = process.env } = {}) {
       if (req.method === 'GET' && (m = pathname.match(/^\/b\/([A-Za-z0-9_-]{1,80})$/))) {
         res.writeHead(200, { ...CAB, 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(RAIZ, 'portal/b.html')));
       }
+      if ((m = pathname.match(/^\/api\/b\/([A-Za-z0-9_-]{1,80})\/anexos(?:\/(\d{1,9})\/remover)?$/)) && req.method === 'POST') {
+        const token = m[1];
+        if (!st.porToken(token)) { if (!invalidos(ip)) return json(res, 429, { erro: 'Muitas tentativas. Aguarde um minuto.' }); req.resume(); return json(res, 404, { erro: 'Link inválido ou expirado. Peça um novo link à equipe.' }); }
+        if (!envios(token)) { req.resume(); return json(res, 429, { erro: 'Muitos envios. Aguarde um minuto.' }); }
+        if (m[2]) { st.removerAnexoDoCliente(token, m[2]); return json(res, 200, { ok: true }); }
+        const nome = decodeURIComponent(String(req.headers['x-nome-arquivo'] || 'arquivo')).slice(0, 200);
+        const a = st.adicionarAnexo(token, { nome, dados: await corpoBinario(req, MAX_ANEXO_BYTES) });
+        return json(res, 200, { ok: true, anexo: a });
+      }
       if ((m = pathname.match(/^\/api\/b\/([A-Za-z0-9_-]{1,80})$/))) {
         const token = m[1];
         const v = st.porToken(token);
         if (!v) { if (!invalidos(ip)) return json(res, 429, { erro: 'Muitas tentativas. Aguarde um minuto.' }); return json(res, 404, { erro: 'Link inválido ou expirado. Peça um novo link à equipe.' }); }
-        if (req.method === 'GET') return json(res, 200, { ok: true, projeto: v.titulo, editavel: v.editavel, cadastro: v.cadastro, briefing: v.briefing });
+        if (req.method === 'GET') return json(res, 200, { ok: true, projeto: v.titulo, editavel: v.editavel, cadastro: v.cadastro, anexos: v.anexos, briefing: v.briefing });
         if (req.method === 'POST') {
           if (!gravacoes(token)) return json(res, 429, { erro: 'Muitos envios. Aguarde um minuto.' });
           const r = st.salvarBriefingDoCliente(token, await corpo(req));

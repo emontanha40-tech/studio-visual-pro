@@ -2,6 +2,30 @@
 const $ = (s) => document.querySelector(s);
 const token = location.pathname.split('/').pop();
 const msg = (t, ok = false) => { const m = $('#msg'); m.textContent = t; m.hidden = !t; m.classList.toggle('ok', ok); };
+const MB = 1048576;
+let editavel = true;
+function lista(anexos) {
+  const ul = $('#lista-arq'); ul.replaceChildren();
+  for (const a of anexos) {
+    const li = document.createElement('li'); const t = document.createElement('span'); t.textContent = `${a.nome} · ${(a.tamanho / MB).toFixed(1)} MB`; li.append(t);
+    if (editavel) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Remover'; b.setAttribute('aria-label', `Remover ${a.nome}`);
+      b.addEventListener('click', async () => { await fetch(`/api/b/${encodeURIComponent(token)}/anexos/${a.id}/remover`, { method: 'POST' }); await recarregarAnexos(); }); li.append(b); }
+    ul.append(li);
+  }
+}
+async function recarregarAnexos() { const j = await (await fetch(`/api/b/${encodeURIComponent(token)}`)).json(); lista(j.anexos || []); }
+$('#arq').addEventListener('change', async (e) => {
+  const am = $('#arq-msg'); const erros = [];
+  for (const f of [...e.target.files]) {
+    am.textContent = `Enviando ${f.name}…`;
+    try {
+      const r = await fetch(`/api/b/${encodeURIComponent(token)}/anexos`, { method: 'POST', headers: { 'x-nome-arquivo': encodeURIComponent(f.name), 'content-type': 'application/octet-stream' }, body: f });
+      if (!r.ok) erros.push(`${f.name}: ${(await r.json().catch(() => ({}))).erro || 'não enviado'}`);
+    } catch { erros.push(`${f.name}: sem conexão`); }
+  }
+  e.target.value = ''; am.textContent = erros.length ? erros.join(' · ') : 'Arquivos enviados.';
+  await recarregarAnexos();
+});
 async function carregar() {
   const r = await fetch(`/api/b/${encodeURIComponent(token)}`);
   const j = await r.json().catch(() => ({}));
@@ -13,6 +37,7 @@ async function carregar() {
   if (j.cadastro.documentoPreenchido) f.elements.documento.placeholder = 'Já informado (deixe em branco para manter)';
   for (const [k, v] of Object.entries(j.briefing?.dados || {})) if (f.elements[k]) f.elements[k].value = v;
   if (j.cadastro.aceito) f.elements.aceite.checked = true;
+  editavel = j.editavel; lista(j.anexos || []);
   if (!j.editavel) { for (const e of f.elements) e.disabled = true; msg('Este projeto já está em produção. Para alterar algo, fale com a equipe.'); }
   else if (j.briefing) msg(`Último envio: versão ${j.briefing.versao}. Você pode ajustar e enviar de novo.`, true);
 }

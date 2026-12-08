@@ -150,3 +150,48 @@ test('briefing do cliente vira pré-preenchimento do Slides PRO, sem gerar nada'
   assert.equal((await fetch(`${base}/api/projetos/999/prefill`)).status, 404);
   assert.equal((await fetch(`${base}/`)).status, 200);
 });
+
+test('anexos do cliente: magic bytes, limites, isolamento e download seguro', async (t) => {
+  const { criarPortal } = await import('../portal.mjs');
+  const { detectarTipo, MAX_ANEXOS } = await import('../src/clientes/store.mjs');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40)]);
+  const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(20)]);
+  const pdf = Buffer.from('%PDF-1.7\n' + 'x'.repeat(40));
+  assert.deepEqual([png, jpg, webp, pdf].map((b) => detectarTipo(b)?.mime), ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);
+  assert.equal(detectarTipo(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')), null, 'SVG não é permitido');
+  assert.equal(detectarTipo(Buffer.from('MZ' + 'x'.repeat(60))), null, 'executável com extensão falsa');
+
+  const store = abrirClientes(':memory:');
+  const c = store.criarCliente({ nome: 'Cli' });
+  const p = store.criarProjeto(c.id, 'Proj');
+  const { token } = store.gerarLink(p.id);
+  const portal = criarPortal({ store, env: {} });
+  await new Promise((r) => portal.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => portal.close(r)));
+  const base = `http://127.0.0.1:${portal.address().port}`;
+  const up = (buf, nome = 'logo.png') => fetch(`${base}/api/b/${token}/anexos`, { method: 'POST', headers: { 'x-nome-arquivo': encodeURIComponent(nome), 'content-type': 'application/octet-stream' }, body: buf });
+  const fake = await up(Buffer.from('MZ' + 'x'.repeat(60)), 'foto.png');
+  assert.equal(fake.status, 415, 'extensão png com conteúdo de executável é barrada');
+  assert.equal((await up(Buffer.alloc(0))).status, 400);
+  const ok = await (await up(png, '../../etc/passwd.png')).json();
+  assert.match(ok.anexo.nome, /passwd\.png$/);
+  assert.ok(!ok.anexo.nome.includes('/'));
+  assert.equal((await up(pdf, 'arte.pdf')).status, 200);
+  for (let i = 0; i < MAX_ANEXOS - 2; i++) assert.equal((await up(jpg, `f${i}.jpg`)).status, 200);
+  assert.equal((await up(webp, 'extra.webp')).status, 409, 'limite de arquivos por briefing');
+  const lista = await (await fetch(`${base}/api/b/${token}`)).json();
+  assert.equal(lista.anexos.length, MAX_ANEXOS);
+  await fetch(`${base}/api/b/${token}/anexos/${lista.anexos[0].id}/remover`, { method: 'POST' });
+  assert.equal(store.listarAnexos(p.id).length, MAX_ANEXOS - 1);
+  assert.equal((await up(webp, 'cabe.webp')).status, 200);
+  assert.equal((await fetch(`${base}/api/b/${'a'.repeat(43)}/anexos`, { method: 'POST', body: png })).status, 404);
+
+  const a = store.listarAnexos(p.id).find((x) => x.tipo === 'application/pdf');
+  const server = createServer({ env: { STUDIO_DB_PATH: ':memory:' } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/projetos/1/anexos/1`)).status, 404);
+  const lido = store.lerAnexo(p.id, a.id);
+  assert.equal(lido.tipo, 'application/pdf');
+  assert.ok(!lido.caminho.includes('arte'), 'nome em disco é aleatório');
+  store.close();
+});

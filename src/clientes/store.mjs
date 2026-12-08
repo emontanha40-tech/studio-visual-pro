@@ -2,7 +2,8 @@
 // O cliente não acessa o SVP; o link de briefing (token_hash) é da fatia 2. Banco SQLite local (node:sqlite).
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import os from 'node:os';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { PROJECT_ROOT } from '../brand/htmlGenerator.mjs';
 
@@ -13,6 +14,19 @@ const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').tri
 export const CAMPOS_BRIEFING = {
   tema: 120, publico: 200, data: 60, local: 160, tom: 160, cores: 160, textos: 800, referencias: 600, observacoes: 800,
 };
+export const MAX_ANEXO_BYTES = 40 * 1024 * 1024; // por arquivo: folgado para fotos de celular e PDFs de arte
+export const MAX_ANEXOS = 10; // por projeto
+export const MAX_ANEXOS_TOTAL = 300 * 1024 * 1024;
+/** Tipo real pelos primeiros bytes (a extensão e o Content-Type enviados pelo cliente não valem). null = não permitido. */
+export function detectarTipo(b) {
+  if (!Buffer.isBuffer(b) || b.length < 12) return null;
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: 'png' };
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
+  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  if (b.subarray(0, 5).toString('latin1') === '%PDF-') return { mime: 'application/pdf', ext: 'pdf' };
+  return null;
+}
+const nomeSeguro = (n) => String(n || 'arquivo').replace(/[\u0000-\u001f\u007f/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'arquivo';
 const hash = (t) => createHash('sha256').update(String(t)).digest('hex');
 const erro = (m, status) => Object.assign(new Error(m), { status });
 export function limparBriefing(d = {}) {
@@ -53,7 +67,8 @@ export function validarCliente(d = {}) {
   return { c, erros };
 }
 
-export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(PROJECT_ROOT, 'data', 'studio.db')) {
+export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(PROJECT_ROOT, 'data', 'studio.db'), { dirAnexos } = {}) {
+  const raizAnexos = dirAnexos || (dbPath === ':memory:' ? fs.mkdtempSync(path.join(os.tmpdir(), 'svp-anexos-')) : path.join(path.dirname(dbPath), 'anexos-clientes'));
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   db.exec(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;
@@ -66,6 +81,9 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
   CREATE TABLE IF NOT EXISTS briefings (
     id INTEGER PRIMARY KEY AUTOINCREMENT, projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
     versao INTEGER NOT NULL, dados_json TEXT NOT NULL, enviado_em INTEGER NOT NULL, UNIQUE (projeto_id, versao));
+  CREATE TABLE IF NOT EXISTS anexos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, projeto_id INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
+    nome TEXT NOT NULL, tipo TEXT NOT NULL, tamanho INTEGER NOT NULL, arquivo TEXT NOT NULL, sha256 TEXT NOT NULL, enviado_em INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS projetos_token ON projetos(token_hash);
   CREATE INDEX IF NOT EXISTS projetos_cliente ON projetos(cliente_id);
   CREATE INDEX IF NOT EXISTS clientes_nome ON clientes(nome COLLATE NOCASE);`);
@@ -130,6 +148,7 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
       return {
         projetoId: p.id, titulo: p.titulo, status: p.status, editavel: ['novo', 'em_analise'].includes(p.status),
         cadastro: { nome: c.nome, responsavel: c.responsavel || '', whatsapp: c.whatsapp || '', email: c.email || '', documentoPreenchido: Boolean(c.documento), cidade: c.cidade || '', aceito: Boolean(c.aceite_lgpd_em) },
+        anexos: db.prepare('SELECT id, nome, tipo, tamanho FROM anexos WHERE projeto_id = ? ORDER BY id').all(p.id),
         briefing: b ? { versao: b.versao, enviadoEm: b.enviado_em, dados: JSON.parse(b.dados_json) } : null,
       };
     },
@@ -156,6 +175,47 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
         db.exec('COMMIT');
         return { versao, enviadoEm: agora };
       } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+    // ---- Anexos do cliente (fatia 4): PNG/JPEG/WebP/PDF por magic bytes; arquivo guardado FORA de public/ com nome aleatório. ----
+    listarAnexos(projetoId) {
+      return db.prepare('SELECT id, nome, tipo, tamanho, enviado_em FROM anexos WHERE projeto_id = ? ORDER BY id').all(Number(projetoId))
+        .map((a) => ({ id: a.id, nome: a.nome, tipo: a.tipo, tamanho: a.tamanho, enviadoEm: a.enviado_em }));
+    },
+    adicionarAnexo(token, { nome, dados }, agora = Date.now()) {
+      const v = this.porToken(token, agora);
+      if (!v) throw erro('Link inválido ou expirado.', 404);
+      if (!v.editavel) throw erro('O projeto já está em produção; envie novos arquivos pela equipe.', 409);
+      if (!Buffer.isBuffer(dados) || !dados.length) throw erro('Arquivo vazio.', 400);
+      if (dados.length > MAX_ANEXO_BYTES) throw erro(`Arquivo acima de ${MAX_ANEXO_BYTES / 1048576} MB.`, 413);
+      const t = detectarTipo(dados);
+      if (!t) throw erro('Tipo não permitido. Envie PNG, JPG, WebP ou PDF.', 415);
+      const { n, total } = db.prepare('SELECT COUNT(*) n, COALESCE(SUM(tamanho),0) total FROM anexos WHERE projeto_id = ?').get(v.projetoId);
+      if (n >= MAX_ANEXOS) throw erro(`Limite de ${MAX_ANEXOS} arquivos por briefing. Remova algum para enviar outro.`, 409);
+      if (total + dados.length > MAX_ANEXOS_TOTAL) throw erro('Limite total de arquivos do briefing atingido.', 413);
+      const dir = path.join(raizAnexos, String(v.projetoId));
+      fs.mkdirSync(dir, { recursive: true });
+      const arquivo = `${randomUUID()}.${t.ext}`;
+      fs.writeFileSync(path.join(dir, arquivo), dados, { flag: 'wx' });
+      const base = nomeSeguro(nome).replace(/\.[A-Za-z0-9]{1,5}$/, '');
+      const r = db.prepare('INSERT INTO anexos (projeto_id,nome,tipo,tamanho,arquivo,sha256,enviado_em) VALUES (?,?,?,?,?,?,?)')
+        .run(v.projetoId, `${base}.${t.ext}`, t.mime, dados.length, arquivo, createHash('sha256').update(dados).digest('hex'), agora);
+      return { id: Number(r.lastInsertRowid), nome: `${base}.${t.ext}`, tipo: t.mime, tamanho: dados.length };
+    },
+    removerAnexoDoCliente(token, id) {
+      const v = this.porToken(token);
+      if (!v) throw erro('Link inválido ou expirado.', 404);
+      if (!v.editavel) throw erro('O projeto já está em produção.', 409);
+      const a = db.prepare('SELECT * FROM anexos WHERE id = ? AND projeto_id = ?').get(Number(id), v.projetoId);
+      if (!a) throw erro('Arquivo não encontrado.', 404);
+      db.prepare('DELETE FROM anexos WHERE id = ?').run(a.id);
+      fs.rmSync(path.join(raizAnexos, String(v.projetoId), a.arquivo), { force: true });
+      return true;
+    },
+    lerAnexo(projetoId, id) {
+      const a = db.prepare('SELECT * FROM anexos WHERE id = ? AND projeto_id = ?').get(Number(id), Number(projetoId));
+      if (!a) return null;
+      const caminho = path.join(raizAnexos, String(a.projeto_id), a.arquivo);
+      return fs.existsSync(caminho) ? { nome: a.nome, tipo: a.tipo, caminho } : null;
     },
     prefillDoProjeto(projetoId) {
       const p = db.prepare('SELECT * FROM projetos WHERE id = ?').get(Number(projetoId));

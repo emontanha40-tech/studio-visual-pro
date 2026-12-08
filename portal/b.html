@@ -32,6 +32,12 @@
         <label>Referências (links ou exemplos que você gosta)<textarea name="referencias" rows="3" maxlength="600"></textarea></label>
         <label>Mais alguma observação<textarea name="observacoes" rows="3" maxlength="800"></textarea></label>
       </fieldset>
+      <fieldset id="anexos"><legend>Arquivos (logo, fotos, PDF)</legend>
+        <p class="muted">PNG, JPG, WebP ou PDF, até 40 MB cada e no máximo 10 arquivos. Eles vão só para a equipe.</p>
+        <input id="arq" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" aria-label="Escolher arquivos">
+        <ul id="lista-arq" class="arqs" aria-live="polite"></ul>
+        <p id="arq-msg" class="muted" role="status"></p>
+      </fieldset>
       <label class="aceite"><input type="checkbox" name="aceite"> Autorizo a Connect a usar estes dados apenas para produzir e acompanhar este projeto. Posso pedir a exclusão a qualquer momento.</label>
       <button type="submit">Enviar briefing</button>
       <p class="muted">Este formulário só envia informações para a equipe. Ele não faz cobrança, não emite documento fiscal e não dá acesso às nossas ferramentas.</p>

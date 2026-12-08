@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, createReadStream } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -631,6 +631,14 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
           sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
         }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link\/revogar$/)) && req.method === 'POST') { cl.revogarLink(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/anexos$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, anexos: cl.listarAnexos(m[1]) }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/anexos\/(\d{1,9})$/)) && req.method === 'GET') {
+          const a = cl.lerAnexo(m[1], m[2]);
+          if (!a) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return; }
+          // Sempre como download, com tipo fixo pelo conteúdo validado: nunca renderizado dentro do SVP.
+          res.writeHead(200, { 'content-type': a.tipo, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.nome)}`, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'no-store' });
+          createReadStream(a.caminho).pipe(res); return;
+        }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/prefill$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, ...cl.prefillDoProjeto(m[1]) }); return; }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/briefings$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, briefings: cl.briefingsDoProjeto(m[1]) }); return; }
         sendJson(res, 404, { erro: 'Rota não encontrada.' });
