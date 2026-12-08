@@ -11,7 +11,7 @@
     {"id": "portal", "nome": "Portal de briefing", "porta": 4195, "saude": "/saude", "gerenciado": true}
   ],
   "backups": {"dir": "/var/backups/svp-portal", "chave": "/etc/svp-portal.backup-senha", "recuperacao": "/var/lib/svp-ops/chave-backup-recuperacao.enc"},
-  "diagnosticoDir": "/var/lib/svp-portal/relatorios",
+  "diagnosticoDir": "/var/lib/svp-ops/relatorios",
   "senhaPainel": "/var/lib/svp-ops/painel-senha.json",
   "custosIA": "data/orcamento-homologacao.jsonl"
 }

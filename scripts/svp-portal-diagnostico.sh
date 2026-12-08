@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Diagnóstico periódico do portal (somente leitura). Saída: linhas OK/ALERTA e JSON em /var/lib/svp-portal/relatorios/. Exit 1 se houver ALERTA.
+# Diagnóstico periódico do portal (somente leitura). Saída: linhas OK/ALERTA e JSON em /var/lib/svp-ops/relatorios/. Exit 1 se houver ALERTA.
 # Nunca imprime segredos. Roda no timer semanal (deploy/svp-portal-diagnostico.timer) e sob demanda.
 set -u
-REL=/var/lib/svp-portal/relatorios; mkdir -p "$REL" 2>/dev/null || REL=/tmp
+REL=${SVP_RELATORIOS:-/var/lib/svp-ops/relatorios}; mkdir -p "$REL" 2>/dev/null || REL=/tmp
 AL=0; LINHAS=()
 ok()   { echo "OK     $1"; LINHAS+=("\"OK: $1\""); }
 alerta(){ echo "ALERTA $1"; LINHAS+=("\"ALERTA: $1\""); AL=1; }

@@ -5,7 +5,7 @@
 //   heartbeat <ID> <agente>              renova o lease
 //   executar <ID> <agente> [--concluir] -- <comando> [args…]   roda SEM shell, registra comando+saída+código como evidência
 //   evidenciar <ID> <agente> "<texto>"   registra evidência
-//   concluir <ID> <agente> "<evidência>" conclui (exige evidência real)
+//   concluir <ID> <agente> "<evidência>" [--humano]  (--humano: decisão humana já tomada fora da fila) conclui (exige evidência real)
 //   falhar <ID> <agente> "<motivo>"      devolve à fila (3 falhas ⇒ bloqueada)
 //   bloquear <ID> "<motivo>" | liberar <ID>
 //   semear                               cria no painel as aprovações das tarefas humanas do quadro
@@ -41,7 +41,7 @@ try {
   else if (cmd === 'heartbeat') out(fila.heartbeat(r[0], r[1]));
   else if (cmd === 'executar' && sep > 1) { const x = await executar(r[0], r[1], r.slice(2, sep).includes('--concluir'), r.slice(sep + 1)); out(x); process.exit(x.codigo === 0 ? 0 : 1); }
   else if (cmd === 'evidenciar') out(fila.evidenciar(r[0], r[1], r[2]));
-  else if (cmd === 'concluir') out(fila.concluir(r[0], r[1], { evidencia: r[2] }));
+  else if (cmd === 'concluir') out(fila.concluir(r[0], r[1], { evidencia: r[2], humano: r.includes('--humano') }));
   else if (cmd === 'falhar') out(fila.falhar(r[0], r[1], r[2]));
   else if (cmd === 'bloquear') out(fila.bloquear(r[0], r[1]));
   else if (cmd === 'liberar') out(fila.liberar(r[0]));

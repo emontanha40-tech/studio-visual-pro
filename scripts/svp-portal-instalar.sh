@@ -39,7 +39,9 @@ OPSD=/var/lib/svp-ops
 id svp-ops >/dev/null 2>&1 || run "useradd --system --home $OPSD --shell /usr/sbin/nologin svp-ops"
 getent group svp-chave >/dev/null 2>&1 || run "groupadd --system svp-chave"
 run "usermod -aG svp-chave svp-ops && usermod -aG svp-chave svp-portal"
-run "install -d -m 0750 -o svp-ops -g svp-ops $OPSD"
+run "install -d -m 0750 -o svp-ops -g svp-ops $OPSD $OPSD/relatorios"
+# O painel só LISTA o cofre (arquivos já cifrados): grupo svp-ops com leitura, sem acesso ao banco nem aos anexos do portal.
+run "chgrp svp-ops $COFRE && chmod 0750 $COFRE"
 run "install -m 0640 -o svp-ops -g svp-ops '$ORIGEM/ops/quadro.json' $OPSD/quadro.json"
 run "install -m 0640 -o svp-ops -g svp-ops '$ORIGEM/ops/custos.json' $OPSD/custos.json"
 run "node -e \"const c=JSON.parse(require('fs').readFileSync('$ORIGEM/ops/config.json','utf8'));c.dir='$OPSD';c.senhaPainel='$OPSD/painel-senha.json';c.backups.recuperacao='$OPSD/chave-backup-recuperacao.enc';c.custosIA=null;require('fs').writeFileSync('$OPSD/config.json',JSON.stringify(c,null,2))\" && chown svp-ops:svp-ops $OPSD/config.json"
