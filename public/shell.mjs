@@ -8,9 +8,10 @@ const ITENS = [
   ['06', 'Criador de Sites', '/website', 'website'],
   ['07', 'Kit em Lote', '/kit', 'kit'],
   ['08', 'Laboratório de Estilo', '/estilo', 'estilo'],
+  ['09', 'Gerador de Slides PRO', '/slides-pro', 'slides-pro'],
 ];
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo', '/slides-pro': 'slides-pro' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);

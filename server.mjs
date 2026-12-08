@@ -23,6 +23,9 @@ import { pathToFileURL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { CampaignQueue } from './src/queues/campaignQueue.ts';
 import { createMediaProvider } from './src/services/ai-media/index.ts';
+import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
+import { salvarAnexo, MAX_UPLOAD_BYTES } from './src/slides-pro/media.mjs';
+import { provedoresDisponiveis } from './src/slides-pro/planner.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -66,6 +69,8 @@ const routes = new Map([
   ['/style.css', ['public/style.css', 'text/css']],
   ['/engine.mjs', ['src/engine.mjs', 'text/javascript']],
   ['/acervo.mjs', ['public/acervo.mjs', 'text/javascript']],
+  ['/slides-pro', ['public/slides-pro.html', 'text/html']],
+  ['/slides-pro.mjs', ['public/slides-pro.mjs', 'text/javascript']],
 ]);
 
 function sendJson(res, status, payload) {
@@ -156,6 +161,7 @@ export function getProvidersStatus(env = process.env) {
  */
 export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {}, env = process.env } = {}) {
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
+  let slidesProOcupado = false; // um lote por vez: vídeo + IA pesam no servidor
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
   let activeStyleStore = styleStore ?? null;
@@ -546,6 +552,60 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
       res.end(data);
       return;
+    }
+
+    // ---------- Gerador de Slides PRO (docs/REGRAS-SLIDES-PRO.md) ----------
+    if (req.method === 'GET' && pathname === '/api/slides-pro/status') {
+      const p = provedoresDisponiveis(env);
+      sendJson(res, 200, { ok: true, provedores: p, modo: Object.keys(p).length ? 'ia' : 'local' });
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/slides-pro/anexos') {
+      try {
+        const buf = await readRawBody(req, MAX_UPLOAD_BYTES);
+        const salvar = kitDeps.slidesProSalvar || salvarAnexo;
+        const meta = await salvar(buf, {
+          nome: urlObj.searchParams.get('nome') || 'anexo',
+          mime: String(req.headers['content-type'] || ''),
+          papel: urlObj.searchParams.get('papel') === 'logo' ? 'logo' : '',
+        });
+        sendJson(res, 200, { ok: true, anexo: meta });
+      } catch (e) {
+        sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    if (req.method === 'POST' && pathname === '/api/slides-pro/gerar') {
+      if (slidesProOcupado) { sendJson(res, 429, { erro: 'Já existe uma apresentação sendo gerada. Aguarde alguns segundos.' }); return; }
+      slidesProOcupado = true;
+      try {
+        const body = await readJsonBody(req, 256 * 1024);
+        const gerar = kitDeps.slidesProGerar || gerarApresentacao;
+        const r = await gerar(body, { env });
+        const { caminho, ...publico } = r;
+        sendJson(res, 200, { ok: true, ...publico, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}` });
+      } catch (e) {
+        const msg = e?.issues ? e.issues.map((i) => i.message).join(' ') : String(e?.message || e);
+        sendJson(res, 400, { erro: msg.slice(0, 400) });
+      } finally {
+        slidesProOcupado = false;
+      }
+      return;
+    }
+    {
+      const m = req.method === 'GET' && pathname.match(/^\/api\/slides-pro\/arquivo\/([a-f0-9]{24})\/([A-Za-z0-9-]+\.pptx)$/);
+      if (m) {
+        const file = caminhoLote(m[1], m[2]);
+        if (!file || !existsSync(file)) { sendJson(res, 404, { erro: 'Apresentação não encontrada.' }); return; }
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'Content-Disposition': `attachment; filename="${m[2]}"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(await readFile(file));
+        return;
+      }
     }
 
     if (req.method !== 'GET') {

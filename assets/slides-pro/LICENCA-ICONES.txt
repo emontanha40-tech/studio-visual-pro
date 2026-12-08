@@ -1,0 +1,1 @@
+Ícones Feather (https://feathericons.com), licença MIT, renderizados em PNG 256px via react-icons.
