@@ -1,0 +1,16 @@
+# Exemplo (NÃO ativo): /etc/systemd/system/svp-portal.service
+[Unit]
+Description=SVP portal de briefing (somente o portal)
+After=network.target
+[Service]
+User=svp-portal
+WorkingDirectory=/opt/svp-portal
+EnvironmentFile=/etc/svp-portal.env
+ExecStart=/usr/bin/node portal.mjs
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/svp-portal
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

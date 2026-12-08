@@ -61,3 +61,12 @@ Usuário sem privilégios, sem acesso às chaves de IA (`/etc/svp-portal.env` s�
 
 ## Reversão
 Desligar o túnel/proxy (`systemctl stop`), revogar links ativos (botão "Revogar link" ou `UPDATE projetos SET token_hash=NULL`), manter o backup. Nenhum dado do SVP é afetado.
+
+## Decisão (08/12/2026): Cloudflare Tunnel
+Escolhido pelo proprietário. Modelos prontos em `deploy/cloudflared-config.yml.example` e `deploy/svp-portal.service.example` (nenhum ativo). Ordem de execução, cada passo com autorização expressa:
+1. Proprietário informa o domínio e confirma que ele está na Cloudflare (DNS).
+2. Proprietário faz a autenticação do `cloudflared` na conta Cloudflare (`cloudflared tunnel login` abre um endereço que só ele pode autorizar; nenhuma sessão automática consegue fazer isso).
+3. Instalar `cloudflared`, criar o túnel e o registro DNS do subdomínio, só com o ingress do portal.
+4. Usuário `svp-portal`, pasta de dados 700, `/etc/svp-portal.env` (sem chaves de IA), serviço do portal em 127.0.0.1:4195.
+5. Smoke test da seção acima e só então enviar o primeiro link a um cliente real.
+Itens 3 a 5 só depois dos pré-requisitos (ClamAV ligado, backup agendado e testado, auditoria independente).

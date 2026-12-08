@@ -1,0 +1,9 @@
+# Exemplo (NÃO ativo). Substitua <ID-DO-TUNEL> e o domínio. Credenciais ficam em /etc/cloudflared (nunca no repositório).
+tunnel: <ID-DO-TUNEL>
+credentials-file: /etc/cloudflared/<ID-DO-TUNEL>.json
+ingress:
+  - hostname: briefing.exemplo.com.br
+    service: http://127.0.0.1:4195     # só o portal; nunca 4173/4180/4181/4183/8787
+    originRequest:
+      connectTimeout: 10s
+  - service: http_status:404
