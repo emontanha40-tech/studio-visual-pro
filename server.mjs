@@ -242,6 +242,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
 
     const urlObj = new URL(req.url || '/', `http://${req.headers.host}`);
     const pathname = urlObj.pathname;
+    if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204, { 'cache-control': 'public, max-age=86400' }); res.end(); return; }
 
     if (req.method === 'GET' && pathname === '/api/health') {
       const providers = getProvidersStatus(env);

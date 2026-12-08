@@ -59,6 +59,7 @@ export function criarPortal({ store, env = process.env } = {}) {
         const [arq, tipo] = ESTATICOS[pathname];
         res.writeHead(200, { ...CAB, 'content-type': `${tipo}; charset=utf-8` }); return res.end(fs.readFileSync(path.join(RAIZ, arq)));
       }
+      if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204, { 'cache-control': 'public, max-age=86400' }); return res.end(); }
       if (req.method === 'GET' && pathname === '/saude') return json(res, 200, { ok: true });
       let m;
       if (req.method === 'GET' && (m = pathname.match(/^\/b\/([A-Za-z0-9_-]{1,80})$/))) {

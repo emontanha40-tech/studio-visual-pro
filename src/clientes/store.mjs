@@ -42,7 +42,7 @@ export function mapearParaGeracao(cliente, projeto, b) {
   const d = b?.dados || {};
   const cor = String(d.cores || '').match(/#[0-9a-f]{6}\b/i)?.[0] || '';
   const conteudo = [
-    d.tema && `Tema: ${d.tema}`, d.publico && `Público: ${d.publico}`, d.data && `Data e horário: ${d.data}`, d.local && `Local: ${d.local}`,
+    // Tema, público, data e local já têm campo próprio no formulário: não repetir aqui (viraria slide "Tema: …").
     d.textos && `Textos que devem aparecer:\n${d.textos}`, d.referencias && `Referências do cliente:\n${d.referencias}`, d.observacoes && `Observações do cliente:\n${d.observacoes}`,
   ].filter(Boolean).join('\n\n');
   return {
