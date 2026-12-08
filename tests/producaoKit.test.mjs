@@ -110,6 +110,16 @@ test('medidor: teto de tokens interrompe chamadas e soma o uso real; custo só c
   assert.equal(m2.resumo().custoUSD, 4.5);
 });
 
+test('medidor: teto em US$ recusa provedor sem preço e para antes de passar do limite', () => {
+  const m = criarMedidor({ SVP_ORCAMENTO_USD: '0.05', SVP_PRECO_ANTHROPIC_IN: '2', SVP_PRECO_ANTHROPIC_OUT: '10' });
+  assert.equal(m.resumo().tetoUSD, 0.05);
+  assert.throws(() => m.reservar(100, 'qa', 'gemini'), (e) => e.constructor.name === 'PrecoAusente' && !/orçamento de tokens/.test(e.message));
+  m.reservar(1000, 'kit', 'anthropic'); // 0,002 + 0,04 de reserva de saída = 0,042 ≤ 0,05
+  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 2000 }); // gasto 0,022
+  assert.throws(() => m.reservar(1000, 'kit', 'anthropic'), /orçamento de tokens.*US\$/);
+  assert.equal(criarMedidor({}).resumo().tetoUSD, null);
+});
+
 test('rotas de revisão: 404 sem produção, caminho de arquivo seguro', async (t) => {
   const server = createServer({ env: {} });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));

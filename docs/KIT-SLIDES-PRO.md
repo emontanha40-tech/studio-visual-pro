@@ -105,6 +105,7 @@ Ciclo: **gerar → avaliar → identificar defeitos → corrigir → reavaliar �
 
 - `criarMedidor` (`src/slides-pro/ia.mjs`):
   - teto de tokens por geração (`SVP_ORCAMENTO_TOKENS`, padrão 200 mil);
+  - teto financeiro por geração (`SVP_ORCAMENTO_USD`; a homologação usa US$ 1,00 por padrão): a chamada que passaria do teto é recusada antes de sair, e provedor sem preço configurado não é chamado;
   - registra o uso real devolvido por Claude, Gemini e GPT. Para o hub MCP, o uso é estimado;
   - mostra o custo em US$ só com os preços configurados no servidor (`SVP_PRECO_<PROVEDOR>_IN`/`_OUT`, US$ por 1 milhão de tokens).
 - A resposta da geração traz `consumo` e `tempos` por etapa.

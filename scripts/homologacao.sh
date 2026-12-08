@@ -23,12 +23,23 @@ npm run check >/dev/null && echo "npm run check: ok"
 
 echo "== 4/5 Configuração"
 # Isolamento: da produção vêm SÓ as chaves de IA (nunca banco, pastas ou portas). Arquivo legível só pelo usuário.
-CHAVES='^(ANTHROPIC_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|FAL_KEY|SVP_IA_MCP_URL|SVP_IA_MCP_TOKEN|SVP_IA_MCP_TOOL_[A-Z]+|SLIDES_PRO_[A-Z_]*MODEL|SVP_PRECO_[A-Z]+_(IN|OUT)|SVP_REGRA_[A-Z]+)='
+CHAVES='^(ANTHROPIC_API_KEY|GEMINI_API_KEY|OPENAI_API_KEY|FAL_KEY|SVP_IA_MCP_URL|SVP_IA_MCP_TOKEN|SVP_IA_MCP_TOOL_[A-Z]+|SLIDES_PRO_[A-Z_]*MODEL|SVP_PRECO_[A-Z]+_(IN|OUT)|SVP_ORCAMENTO_USD|SVP_REGRA_[A-Z]+)='
 if [ "${COM_IA:-0}" = "1" ] && [ -f "$PROD/.env" ]; then
   ( umask 077; grep -E "$CHAVES" "$PROD/.env" > .env || true )
   echo "IA: ligada com as chaves da produção ($(grep -cE '_KEY=|MCP_URL=' .env || true) chave(s); valores não exibidos). Chamadas reais e pagas."
   export SVP_QA_IA="${SVP_QA_IA:-1}" SVP_ORCAMENTO_TOKENS="${SVP_ORCAMENTO_TOKENS:-200000}" SVP_QA_IA_MAX="${SVP_QA_IA_MAX:-24}" SVP_QA_TENTATIVAS="${SVP_QA_TENTATIVAS:-1}" SLIDES_PRO_IMAGENS_MAX="${SLIDES_PRO_IMAGENS_MAX:-0}"
-  echo "Teto por geração: ${SVP_ORCAMENTO_TOKENS} tokens · QA por IA em até ${SVP_QA_IA_MAX} peças · ${SVP_QA_TENTATIVAS} rodada(s) de correção · fundos por IA: ${SLIDES_PRO_IMAGENS_MAX}."
+  # Limite financeiro ANTES de qualquer chamada: teto em US$ por geração. Provedor sem preço configurado fica de fora.
+  # Preço padrão só para o modelo padrão de texto e visão (claude-sonnet-5-5: US$ 2 entrada / US$ 10 saída por 1 milhão, tabela de 03/11/2026).
+  export SVP_ORCAMENTO_USD="${SVP_ORCAMENTO_USD:-1.00}"
+  if ! grep -qE '^(SLIDES_PRO_ANTHROPIC_MODEL|SVP_QA_ANTHROPIC_MODEL)=' .env && [ -z "${SVP_PRECO_ANTHROPIC_IN:-}" ] && ! grep -q '^SVP_PRECO_ANTHROPIC_IN=' .env; then
+    export SVP_PRECO_ANTHROPIC_IN=2 SVP_PRECO_ANTHROPIC_OUT=10
+  fi
+  for P in ANTHROPIC GEMINI OPENAI; do
+    if grep -q "^${P}_API_KEY=" .env && ! grep -q "^SVP_PRECO_${P}_IN=" .env && [ -z "$(eval echo \${SVP_PRECO_${P}_IN:-})" ]; then
+      echo "Aviso: ${P} sem preço configurado (SVP_PRECO_${P}_IN/_OUT): com teto em US$ ele não será chamado."
+    fi
+  done
+  echo "Teto por geração: US\$ ${SVP_ORCAMENTO_USD} e ${SVP_ORCAMENTO_TOKENS} tokens · QA por IA em até ${SVP_QA_IA_MAX} peças · ${SVP_QA_TENTATIVAS} rodada(s) de correção · fundos por IA: ${SLIDES_PRO_IMAGENS_MAX}."
 else
   rm -f .env
   echo "IA: desligada (modo local, sem custo). Para ligar: COM_IA=1 bash scripts/homologacao.sh"

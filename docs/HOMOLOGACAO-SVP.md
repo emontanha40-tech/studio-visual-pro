@@ -214,3 +214,10 @@ Outros módulos ativos que não estão ligados a este fluxo: Criador de Sites (`
 - **Peças sem foto** continuam só com formas. Story ainda tem área vazia.
 - **Impressos** em RGB, sem CMYK/ICC. Backdrop e wind com gabarito provisório.
 - **QA dos vídeos:** é por um quadro (aos 4 s), não pelo vídeo inteiro.
+
+## 6. Homologação real com IA (pré-requisitos, 08/12/2026)
+
+- Limite financeiro antes da execução: `SVP_ORCAMENTO_USD` (padrão US$ 1,00 por geração) e `SVP_ORCAMENTO_TOKENS` (200 mil). Com teto em US$, só são chamados os provedores com preço configurado.
+- Preço padrão aplicado pelo script apenas para o modelo padrão `claude-sonnet-5-5`: US$ 2 de entrada e US$ 10 de saída por 1 milhão de tokens (tabela da Anthropic de 03/11/2026). Gemini e OpenAI precisam de `SVP_PRECO_GEMINI_IN/_OUT` e `SVP_PRECO_OPENAI_IN/_OUT` no `.env` da produção, conferidos no painel do provedor.
+- fal.ai: a chave `FAL_KEY` é usada só pelo `/showcase` (`src/agents/mediaProducerAgent.ts`). O fluxo do kit não chama fal.ai: a regra "imagem" lista fal, mas `gerarImagem` implementa só hub, Gemini e OpenAI. Os fundos por IA ficam desligados na homologação (`SLIDES_PRO_IMAGENS_MAX=0`).
+- Execução: no servidor, `COM_IA=1 bash scripts/homologacao.sh` → link `http://<IP-Tailscale>:4180/`.

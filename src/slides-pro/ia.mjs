@@ -58,15 +58,33 @@ const textoDe = (conteudo) => conteudo.filter((c) => c.type === 'text').map((c) 
 // no servidor (SVP_PRECO_<PROVEDOR>_IN / _OUT, US$ por 1 milhão de tokens): preço muda, então não fica no código.
 export const estimarTokens = (t) => Math.ceil(String(t || '').length / 4);
 export class OrcamentoEsgotado extends Error {}
+export class PrecoAusente extends Error {} // não é "orçamento esgotado": o roteador tenta o próximo provedor
 export function criarMedidor(env = process.env) {
   const teto = Math.max(0, Number(env.SVP_ORCAMENTO_TOKENS || 200000));
+  const tetoUSD = Number(env.SVP_ORCAMENTO_USD || 0);
+  const SAIDA_RESERVA = 4000; // saída máxima presumida por chamada, para a reserva em US$
+  const preco = (prov) => {
+    const P = String(prov).toUpperCase(), pin = Number(env[`SVP_PRECO_${P}_IN`]), pout = Number(env[`SVP_PRECO_${P}_OUT`]);
+    return env[`SVP_PRECO_${P}_IN`] && env[`SVP_PRECO_${P}_OUT`] && Number.isFinite(pin) && Number.isFinite(pout) && pin >= 0 && pout >= 0 ? { in: pin, out: pout } : null;
+  };
   const chamadas = [];
   const total = () => chamadas.reduce((a, c) => a + c.entrada + c.saida, 0);
+  const gasto = () => chamadas.reduce((a, c) => { const p = preco(c.provedor); return a + (p ? (c.entrada * p.in + c.saida * p.out) / 1e6 : 0); }, 0);
   return {
     teto,
+    tetoUSD: tetoUSD > 0 ? tetoUSD : null,
     total,
     /** Lança OrcamentoEsgotado se a chamada prevista passa do teto. */
-    reservar(previsto, etapa) { if (total() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total()} de ${teto}) na etapa ${etapa || '?'}`); },
+    /** Lança OrcamentoEsgotado se a chamada prevista passa do teto de tokens ou do teto em US$ (SVP_ORCAMENTO_USD).
+     *  Com teto em US$, provedor sem preço configurado é recusado (sem preço não há como medir o gasto). */
+    reservar(previsto, etapa, provedor) {
+      if (total() + previsto > teto) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado (${total()} de ${teto}) na etapa ${etapa || '?'}`);
+      if (!(tetoUSD > 0)) return;
+      const p = provedor && preco(provedor);
+      if (!p) throw new PrecoAusente(`teto em US$ ativo e preço de ${provedor || '?'} não configurado (SVP_PRECO_${String(provedor || 'X').toUpperCase()}_IN/_OUT)`);
+      const previstoUSD = (previsto * p.in + SAIDA_RESERVA * p.out) / 1e6;
+      if (gasto() + previstoUSD > tetoUSD) throw new OrcamentoEsgotado(`orçamento de tokens da geração esgotado em US$ (gasto ${gasto().toFixed(4)} + previsto ${previstoUSD.toFixed(4)} > teto ${tetoUSD}) na etapa ${etapa || '?'}`);
+    },
     registrar({ provedor, etapa = 'geral', entrada = 0, saida = 0, estimado = false, imagens = 0 }) { chamadas.push({ provedor, etapa, entrada, saida, estimado, imagens }); },
     resumo() {
       const porEtapa = {};
@@ -79,7 +97,7 @@ export function criarMedidor(env = process.env) {
       }
       return {
         chamadas: chamadas.length, tokensEntrada: chamadas.reduce((a, c) => a + c.entrada, 0), tokensSaida: chamadas.reduce((a, c) => a + c.saida, 0),
-        teto, estimado: chamadas.some((c) => c.estimado), porEtapa,
+        teto, tetoUSD: tetoUSD > 0 ? tetoUSD : null, estimado: chamadas.some((c) => c.estimado), porEtapa,
         custoUSD: custoConhecido ? Math.round(custo * 10000) / 10000 : null,
         custoObs: custoConhecido ? 'calculado com os preços configurados no servidor' : chamadas.length ? 'configure SVP_PRECO_<PROVEDOR>_IN/_OUT para ver o custo em US$' : 'nenhuma chamada paga',
       };
@@ -147,7 +165,7 @@ export function criarClientesTexto({ env = process.env, fetchImpl = globalThis.f
   // Cada cliente passa pelo medidor: reserva antes (teto por geração), registra o uso real depois (ou estimado).
   return Object.fromEntries(Object.entries(brutos).map(([nome, fn]) => [nome, async (args) => {
     const previsto = estimarTokens(args.system) + estimarTokens(args.user);
-    medidor?.reservar(previsto, args.etapa);
+    medidor?.reservar(previsto, args.etapa, nome);
     const r = await fn(args);
     const texto = typeof r === 'string' ? r : r.texto;
     const uso = typeof r === 'object' && r.uso;
@@ -169,7 +187,7 @@ export function criarClientesVisao({ env = process.env, fetchImpl = globalThis.f
   const POR_IMAGEM = 1600; // estimativa conservadora de tokens por imagem até 768 px
   const medir = async (nome, args, fn) => {
     const previsto = estimarTokens(args.system) + estimarTokens(args.user) + POR_IMAGEM * args.imagens.length;
-    medidor?.reservar(previsto, args.etapa || 'qa');
+    medidor?.reservar(previsto, args.etapa || 'qa', nome);
     const { texto, uso } = await fn();
     medidor?.registrar({ provedor: nome, etapa: args.etapa || 'qa', entrada: uso?.entrada ?? previsto, saida: uso?.saida ?? estimarTokens(texto), estimado: !uso, imagens: args.imagens.length });
     return texto;
