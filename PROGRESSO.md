@@ -284,3 +284,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Defeito encontrado pela autoauditoria e corrigido: JSON grande derrubava a conexão sem 413.
 - Verificação: `npm run check` ok; suíte 195/195.
 - Bloqueios reais: sem acesso à Cloudflare nesta sessão (nenhum conector/credencial) e domínio não identificado em lugar nenhum do projeto; ClamAV NÃO instalado (a sessão do servidor aguarda confirmação do proprietário lá); nada do instalador foi executado; revisão jurídica e auditoria independente pendentes.
+
+## Missão de automação integral: orquestração, diagnóstico e chave de backup (2026-12-08)
+- Feito no código: quadro de operações `ops/quadro.json` + `ops/PROTOCOLO.md` (repositório como quadro compartilhado, evidências em `ops/evidencias/`, retomada idempotente, antes/depois das portas) + painel `scripts/ops-painel.mjs` (publicado como artefato privado); `scripts/svp-backup-chave.mjs` (gera a chave sem exibir, cópia de recuperação cifrada com senha digitada pelo dono); `scripts/svp-portal-diagnostico.sh` + timer semanal (serviço, 4195 só em loopback, permissões, backup < 36 h, assinaturas do ClamAV, disco); instalador gera a chave se faltar e instala o diagnóstico. Correção da revisão do servidor: `MemoryMax=2500M` (o clamscan roda no mesmo cgroup).
+- Verificação: `npm run check` ok; suíte 197/197; instalador em DRY_RUN (19 ações, nenhuma fora do escopo).
+- Não executado no servidor: ClamAV, serviço do portal, cloudflared (não instalado), chave de backup, túnel. A sessão do servidor aguarda confirmação digitada do proprietário na conversa dela.

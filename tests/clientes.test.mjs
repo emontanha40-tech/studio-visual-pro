@@ -352,3 +352,35 @@ test('autoauditoria técnica do portal passa em todos os controles', async () =>
   const out = execFileSync(process.execPath, ['scripts/auditoria-portal.mjs'], { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } });
   assert.match(out, /30\/30 controles OK/);
 });
+
+test('chave do backup: gera sem exibir, recusa sobrescrever, recuperação cifrada ida e volta, senha errada falha', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { gerarChave, cifrarChave, decifrarChave } = await import('../scripts/svp-backup-chave.mjs');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-key-'));
+  const k = path.join(d, 'chave');
+  gerarChave(k);
+  assert.equal(fs.statSync(k).mode & 0o777, 0o600);
+  assert.ok(fs.readFileSync(k, 'utf8').trim().length >= 40);
+  assert.throws(() => gerarChave(k), /já existe/);
+  const enc = path.join(d, 'rec.enc');
+  assert.throws(() => cifrarChave(k, enc, 'curta'), /curta/);
+  cifrarChave(k, enc, 'senha-de-recuperacao-123');
+  assert.ok(!fs.readFileSync(enc).includes(Buffer.from(fs.readFileSync(k, 'utf8').trim())));
+  assert.throws(() => decifrarChave(enc, path.join(d, 'x'), 'senha-errada-qualquer-1'), /errada ou arquivo adulterado/);
+  decifrarChave(enc, path.join(d, 'volta'), 'senha-de-recuperacao-123');
+  assert.equal(fs.readFileSync(path.join(d, 'volta'), 'utf8'), fs.readFileSync(k, 'utf8'));
+});
+
+test('painel executivo: progresso por etapa e pendências humanas separadas das do servidor', async () => {
+  const { resumo, html } = await import('../scripts/ops-painel.mjs');
+  const q = { atualizadoEm: 'x', tarefas: [
+    { id: 'A', etapa: 'E1', titulo: 'feito', dono: 'cloud', estado: 'concluido' },
+    { id: 'B', etapa: 'E1', titulo: 'depende <b>', dono: 'humano', estado: 'pendente', depende: ['C'] },
+    { id: 'C', etapa: 'E2', titulo: 'srv', dono: 'servidor', estado: 'pendente' } ] };
+  const r = resumo(q);
+  assert.equal(r.etapas.find((e) => e.nome === 'E1').pct, 50);
+  assert.deepEqual(r.humanas.map((t) => t.id), ['B']);
+  assert.deepEqual(r.servidor.map((t) => t.id), ['C']);
+  assert.deepEqual(r.bloqueadas, ['B']);
+  assert.ok(!html(q).includes('<b>depende'), 'texto escapado');
+});

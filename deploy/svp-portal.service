@@ -19,6 +19,6 @@ PrivateDevices=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
-MemoryMax=1500M
+MemoryMax=2500M          # inclui o clamscan (filho no mesmo cgroup: ~1,2 GB+ de assinaturas por varredura, uma por vez)
 [Install]
 WantedBy=multi-user.target

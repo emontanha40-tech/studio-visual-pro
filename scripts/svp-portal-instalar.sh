@@ -18,7 +18,7 @@ id svp-portal >/dev/null 2>&1 || run "useradd --system --home $DADOS --shell /us
 run "install -d -m 0750 -o svp-portal -g svp-portal $DESTINO"
 run "install -d -m 0700 -o svp-portal -g svp-portal $DADOS $DADOS/anexos-clientes $COFRE"
 # Só o necessário ao portal (sem acervo, sem chaves, sem dados do SVP).
-run "rsync -a --delete --include='portal.mjs' --include='portal/***' --include='package.json' --include='src/' --include='src/clientes/***' --include='scripts/' --include='scripts/svp-backup.mjs' --include='scripts/svp-expurgo.mjs' --exclude='*' '$ORIGEM/' '$DESTINO/'"
+run "rsync -a --delete --include='portal.mjs' --include='portal/***' --include='package.json' --include='src/' --include='src/clientes/***' --include='scripts/' --include='scripts/svp-backup.mjs' --include='scripts/svp-backup-chave.mjs' --include='scripts/svp-expurgo.mjs' --exclude='*' '$ORIGEM/' '$DESTINO/'"
 run "chown -R svp-portal:svp-portal $DESTINO"
 if [ ! -f "$ENV" ]; then
   run "umask 077; cat > $ENV <<'EOF'
@@ -30,7 +30,7 @@ SVP_PORTAL_TRUST_PROXY=1
 # Preencha ao definir o domínio (liga HSTS e gera os links):
 # SVP_PORTAL_URL=https://briefing.exemplo.com.br
 # Antivírus (depois de instalar clamav): SVP_ANTIVIRUS=clamav e SVP_ANTIVIRUS_OBRIGATORIO=1
-# Backup: arquivo com a senha (600, dono svp-portal): SVP_BACKUP_SENHA_ARQ=/etc/svp-portal.backup-senha
+# Backup: a chave é gerada por: node scripts/svp-backup-chave.mjs gerar /etc/svp-portal.backup-senha (600; valor nunca exibido)
 EOF"
 fi
 run "install -m 0644 '$ORIGEM/deploy/svp-portal.service' /etc/systemd/system/svp-portal.service"
@@ -39,8 +39,12 @@ run "install -m 0644 '$ORIGEM/deploy/svp-portal-saude.timer' /etc/systemd/system
 run "install -m 0644 '$ORIGEM/deploy/svp-portal-backup.service' /etc/systemd/system/svp-portal-backup.service"
 run "install -m 0644 '$ORIGEM/deploy/svp-portal-backup.timer' /etc/systemd/system/svp-portal-backup.timer"
 run "install -m 0755 '$ORIGEM/scripts/svp-portal-saude.sh' /usr/local/bin/svp-portal-saude"
+run "install -m 0755 '$ORIGEM/scripts/svp-portal-diagnostico.sh' /usr/local/bin/svp-portal-diagnostico"
+run "install -m 0644 '$ORIGEM/deploy/svp-portal-diagnostico.service' /etc/systemd/system/svp-portal-diagnostico.service"
+run "install -m 0644 '$ORIGEM/deploy/svp-portal-diagnostico.timer' /etc/systemd/system/svp-portal-diagnostico.timer"
 run "systemctl daemon-reload"
-run "systemctl enable --now svp-portal.service svp-portal-saude.timer"
-# O backup só liga quando a senha existir (não gera senha por você).
-if [ -f /etc/svp-portal.backup-senha ]; then run "systemctl enable --now svp-portal-backup.timer"; else echo "Backup cifrado NÃO ativado: crie /etc/svp-portal.backup-senha (600, dono svp-portal, ≥16 caracteres) e rode: systemctl enable --now svp-portal-backup.timer"; fi
+run "systemctl enable --now svp-portal.service svp-portal-saude.timer svp-portal-diagnostico.timer"
+# Gera a chave do backup se não existir (valor NUNCA exibido) e liga o timer. A cópia de recuperação cifrada é passo humano (BKP-2).
+[ -f /etc/svp-portal.backup-senha ] || run "node '$DESTINO/scripts/svp-backup-chave.mjs' gerar /etc/svp-portal.backup-senha && chown svp-portal:svp-portal /etc/svp-portal.backup-senha"
+if [ -f /etc/svp-portal.backup-senha ] || [ "${DRY_RUN:-0}" = 1 ]; then run "systemctl enable --now svp-portal-backup.timer"; else echo "Backup cifrado NÃO ativado: crie /etc/svp-portal.backup-senha (600, dono svp-portal, ≥16 caracteres) e rode: systemctl enable --now svp-portal-backup.timer"; fi
 echo "Portal local em http://127.0.0.1:4195/saude (nenhuma exposição pública foi feita)."
