@@ -330,3 +330,7 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Defeito achado e corrigido: a IA ultrapassava os limites do perfil e o zod rejeitava a leitura paga → `referencia.mjs` agora normaliza e corta (teste novo).
 - Passo seguinte feito aqui: a paleta do modelo (fundo escuro → tinta; destaque com contraste ≥ 3:1) chega aos slides e ao kit via `buildPalette(cor, ref)`; a cor da marca escolhida pelo cliente prevalece no destaque. Teste de ponta a ponta confere no XML do PPTX.
 - Pendente: grade/tipografia/composição do modelo no render; as 3 peças saem com o mesmo layout, com muito espaço vazio e a foto vira fundo escurecido (a corrigir).
+
+## Kit: tratamento da foto em feed e story (2026-12-08)
+- Defeito do teste real do servidor: foto virava fundo escurecido e o texto ficava solto. Correção em `src/kit/render.mjs`: feed e story com foto nítida no alto, degradê denso só atrás do texto (ancorado embaixo) e véu leve no topo para a marca; WhatsApp e demais mantêm o véu uniforme.
+- Verificação: `npm run check` ok; 216/216 testes; inspeção visual local dos PNGs (feed e story). Falta homologação humana e aplicar tipografia/grade do modelo no render.

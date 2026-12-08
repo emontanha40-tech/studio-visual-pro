@@ -29,8 +29,12 @@ export function renderPieceSVG(piece, identity, photo = null, ajuste = {}) {
   const x0 = W * s.l, x1 = W * (1 - s.r), y0 = H * s.t, y1 = H * (1 - s.b);
   const cw = x1 - x0;
   const uri = photoUri(photo);
+  // Foto visível no alto e degradê denso só onde fica o texto (feed e story); WhatsApp/demais mantêm véu uniforme.
+  const ovStops = (piece.id === 'feed' || piece.id === 'story')
+    ? `<stop offset="0" stop-color="${c.bg}" stop-opacity=".72"/><stop offset=".16" stop-color="${c.bg}" stop-opacity=".3"/><stop offset=".38" stop-color="${c.bg}" stop-opacity=".12"/><stop offset=".62" stop-color="${c.bg}" stop-opacity=".86"/><stop offset="1" stop-color="${c.bg}" stop-opacity=".97"/>`
+    : `<stop offset="0" stop-color="${c.bg}" stop-opacity=".35"/><stop offset=".55" stop-color="${c.bg}" stop-opacity=".78"/><stop offset="1" stop-color="${c.bg}" stop-opacity=".94"/>`;
   const bg = `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.bg}"/><stop offset="1" stop-color="${c.surface}"/></linearGradient>
-<linearGradient id="ov" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.bg}" stop-opacity=".35"/><stop offset=".55" stop-color="${c.bg}" stop-opacity=".78"/><stop offset="1" stop-color="${c.bg}" stop-opacity=".94"/></linearGradient></defs>
+<linearGradient id="ov" x1="0" y1="0" x2="0" y2="1">${ovStops}</linearGradient></defs>
 <rect width="${W}" height="${H}" fill="url(#bg)"/>
 <circle cx="${px(W * 0.85)}" cy="${px(H * 0.12)}" r="${px(Math.min(W, H) * 0.42)}" fill="${c.primary}" opacity=".16"/>
 <circle cx="${px(W * 0.1)}" cy="${px(H * 0.95)}" r="${px(Math.min(W, H) * 0.3)}" fill="${c.accent}" opacity=".1"/>
@@ -103,8 +107,8 @@ ${titleSvg}
   const topo = y0 + sizeMax * 0.9; // abaixo da marca
   const base = (temCta ? by : E.linhas.length ? evTopo : y1) - sizeMax * 0.4;
   const stackH = blockH + subH;
-  const ty = piece.id === 'story'
-    ? Math.max(topo, Math.min(y0 + (y1 - y0) * 0.38, base - stackH))
+  const ty = (piece.id === 'story' || piece.id === 'feed')
+    ? Math.max(topo, base - stackH) // texto ancorado embaixo, sobre o degradê; foto livre no alto
     : Math.max(topo, topo + (base - topo - stackH) / 2);
   const sub = S.linhas.map((l, i) => `<text x="${px(x0)}" y="${px(ty + blockH + subSize * 1.4 + i * subSize * 1.35)}" font-family="${escapeXML(font)}" font-size="${subSize}" fill="${c.muted}">${escapeXML(l)}</text>`).join('');
   const title = T.linhas.map((l, i) => `<text x="${px(x0)}" y="${px(ty + size + i * lh)}" font-family="${escapeXML(font)}" font-weight="${identity.kit.typography.weightDisplay}" font-size="${size}" fill="${c.text}">${escapeXML(l)}</text>`).join('');
