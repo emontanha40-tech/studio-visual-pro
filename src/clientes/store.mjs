@@ -21,6 +21,24 @@ export function limparBriefing(d = {}) {
   return o;
 }
 
+/** Mapeia cliente + briefing para os campos do Slides PRO. Só PREENCHE o formulário: quem gera é a equipe, depois de revisar. */
+export function mapearParaGeracao(cliente, projeto, b) {
+  const d = b?.dados || {};
+  const cor = String(d.cores || '').match(/#[0-9a-f]{6}\b/i)?.[0] || '';
+  const conteudo = [
+    d.tema && `Tema: ${d.tema}`, d.publico && `Público: ${d.publico}`, d.data && `Data e horário: ${d.data}`, d.local && `Local: ${d.local}`,
+    d.textos && `Textos que devem aparecer:\n${d.textos}`, d.referencias && `Referências do cliente:\n${d.referencias}`, d.observacoes && `Observações do cliente:\n${d.observacoes}`,
+  ].filter(Boolean).join('\n\n');
+  return {
+    campos: {
+      tema: String(d.tema || projeto.titulo).slice(0, 300), conteudo: conteudo.slice(0, 20000), publico: String(d.publico || '').slice(0, 200),
+      marca: String(cliente.nome || '').slice(0, 40), cor, direcao: [d.tom && `Tom: ${d.tom}`, d.cores && !cor && `Cores/identidade: ${d.cores}`].filter(Boolean).join('. ').slice(0, 400),
+      data: String(d.data || '').slice(0, 80), local: String(d.local || '').slice(0, 120), whatsapp: String(cliente.whatsapp || '').slice(0, 40),
+    },
+    origem: { cliente: cliente.nome, projeto: projeto.titulo, versao: b?.versao ?? null, enviadoEm: b?.enviadoEm ?? null },
+  };
+}
+
 export function validarCliente(d = {}) {
   const c = {
     nome: txt(d.nome, 120), tipo: TIPOS_CLIENTE.includes(d.tipo) ? d.tipo : 'outro', responsavel: txt(d.responsavel, 120),
@@ -137,6 +155,13 @@ export function abrirClientes(dbPath = process.env.STUDIO_DB_PATH || path.join(P
         db.exec('COMMIT');
         return { versao, enviadoEm: agora };
       } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
+    prefillDoProjeto(projetoId) {
+      const p = db.prepare('SELECT * FROM projetos WHERE id = ?').get(Number(projetoId));
+      if (!p) throw erro('Projeto não encontrado.', 404);
+      const c = this.obterCliente(p.cliente_id);
+      const b = this.briefingsDoProjeto(p.id)[0] || null;
+      return { ...mapearParaGeracao(c, proj(p), b), temBriefing: Boolean(b) };
     },
     briefingsDoProjeto(projetoId) {
       return db.prepare('SELECT versao, dados_json, enviado_em FROM briefings WHERE projeto_id = ? ORDER BY versao DESC').all(Number(projetoId))

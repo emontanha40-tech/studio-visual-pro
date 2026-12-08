@@ -631,6 +631,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
           sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
         }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link\/revogar$/)) && req.method === 'POST') { cl.revogarLink(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/prefill$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, ...cl.prefillDoProjeto(m[1]) }); return; }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/briefings$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, briefings: cl.briefingsDoProjeto(m[1]) }); return; }
         sendJson(res, 404, { erro: 'Rota não encontrada.' });
       } catch (e) {
