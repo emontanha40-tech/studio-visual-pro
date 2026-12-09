@@ -13,11 +13,15 @@ const CAMPANHAS = [
 
 export const normal = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+import { quemE } from './iasd.mjs';
+
 export function lerBriefing({ campos = {}, anexos = [] } = {}) {
-  const texto = normal([campos.tema, campos.conteudo, campos.publico, campos.direcao].join(' '));
+  const texto = normal([campos.programa, campos.tema, campos.conteudo, campos.publico, campos.direcao].join(' '));
+  const quem = quemE(campos);
   const campanha = CAMPANHAS.find(([re]) => re.test(texto))?.[1] || '';
   const temLogo = anexos.some((a) => /logo|marca/i.test(a.nome));
   const fotos = anexos.filter((a) => /^image\//.test(a.tipo) && !/logo|marca/i.test(a.nome)).length;
-  const falta = [!campos.data && 'data', !campos.local && 'local', !temLogo && 'logo', !fotos && 'foto (será criada por IA)'].filter(Boolean);
-  return { campanha, falta, arquivos: anexos.length, fotos, temLogo };
+  const falta = [!quem.nivel && 'quem está pedindo', !campos.data && 'data', !campos.local && 'local', !temLogo && 'logo', !fotos && 'foto (será criada por IA)'].filter(Boolean);
+  const de = [quem.sede?.sigla || (quem.nivel === 'igreja' ? 'Igreja local' : ''), quem.departamento?.nome, campos.programa].filter(Boolean).join(' · ');
+  return { campanha, de, falta, arquivos: anexos.length, fotos, temLogo };
 }

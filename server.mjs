@@ -1,4 +1,6 @@
 import http from 'node:http';
+import { opcoesIASD } from './src/clientes/iasd.mjs';
+import { temLogoOficial, lerLogoOficial, guardarLogoOficial } from './src/cerebro/logo-oficial.mjs';
 import { existsSync, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream';
 import { randomUUID } from 'node:crypto';
@@ -92,6 +94,7 @@ const routes = new Map([
   ['/previa-briefing', ['portal/b.html', 'text/html']],
   ['/portal.css', ['portal/b.css', 'text/css']],
   ['/portal.mjs', ['portal/b.mjs', 'text/javascript']],
+  ['/quem.mjs', ['portal/quem.mjs', 'text/javascript']],
   ['/privacidade', ['portal/privacidade.html', 'text/html']],
   ['/cerebro', ['public/cerebro.html', 'text/html']],
   ['/cerebro.mjs', ['public/cerebro.mjs', 'text/javascript']],
@@ -631,6 +634,9 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       return;
     }
     // Cérebro (INTERNO): memória de estilo e regras da casa, aplicadas sozinhas em toda geração.
+    if (pathname === '/api/iasd' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, ...opcoesIASD(), temLogoOficial: await temLogoOficial({ dir: cerebro.dirCerebro(env) }) }); return;
+    }
     if (pathname === '/api/cerebro' || pathname.startsWith('/api/cerebro/')) {
       try {
         const org = req.headers.origin;
@@ -638,6 +644,12 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const dir = cerebro.dirCerebro(env);
         const escopo = urlObj.searchParams.get('escopo') || 'tudo';
         let m;
+        if (pathname === '/api/cerebro/logo' && req.method === 'GET') {
+          const png = await lerLogoOficial({ dir });
+          if (!png) { sendJson(res, 404, { erro: 'Logo oficial ainda não cadastrada.' }); return; }
+          res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(png); return;
+        }
+        if (pathname === '/api/cerebro/logo' && req.method === 'POST') { await guardarLogoOficial(await readRawBody(req, 6 * 1024 * 1024), { dir }); sendJson(res, 201, { ok: true }); return; }
         if (pathname === '/api/cerebro' && req.method === 'GET') { sendJson(res, 200, { ok: true, itens: await cerebro.listar({ dir }) }); return; }
         if (pathname === '/api/cerebro/texto' && req.method === 'POST') { sendJson(res, 201, { ok: true, item: await cerebro.guardarTexto(await readJsonBody(req, 32 * 1024), { dir }) }); return; }
         if (pathname === '/api/cerebro/dna' && req.method === 'POST') { sendJson(res, 201, { ok: true, ...(await descobrirPadrao({ env, dir })) }); return; }

@@ -420,7 +420,7 @@ test('briefing que chega é lido, aparece na fila e o Cérebro escolhe as artes 
   const [pedido] = st.chegaram();
   const l = lerBriefing(pedido);
   assert.match(l.campanha, /Semana Santa/);
-  assert.deepEqual(l.falta, ['data', 'logo', 'foto (será criada por IA)']);
+  assert.deepEqual(l.falta, ['quem está pedindo', 'data', 'logo', 'foto (será criada por IA)']);
   st.mudarStatus(p.id, 'em_producao');
   assert.equal(st.chegaram().length, 0);
   assert.ok(afinidade({ titulo: 'Crianças na missão' }, 'Culto da criança') > 0);

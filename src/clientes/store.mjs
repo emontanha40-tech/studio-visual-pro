@@ -8,12 +8,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+import { acharSede } from './iasd.mjs';
+
 export const STATUS_PROJETO = ['novo', 'em_analise', 'em_producao', 'entregue', 'arquivado'];
 export const TIPOS_CLIENTE = ['igreja', 'empresa', 'pessoa', 'outro'];
 const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 
 export const CAMPOS_BRIEFING = {
   tema: 120, publico: 200, data: 60, local: 160, tom: 160, cores: 160, textos: 800, referencias: 600, observacoes: 800,
+  nivel: 20, sede: 40, departamento: 40, programa: 80,
 };
 export const MAX_ANEXO_BYTES = 40 * 1024 * 1024; // por arquivo: folgado para fotos de celular e PDFs de arte
 export const VERSAO_TERMOS = '2026-12-minuta-1'; // versão do texto de privacidade/consentimento aceito (muda a cada revisão do texto)
@@ -40,6 +43,8 @@ export function limparBriefing(d = {}) {
 /** Mapeia cliente + briefing para os campos do Slides PRO. Só PREENCHE o formulário: quem gera é a equipe, depois de revisar. */
 export function mapearParaGeracao(cliente, projeto, b) {
   const d = b?.dados || {};
+  // Sem escolha no briefing, o nome do cadastro ainda identifica uma sede ("APaC", "União Central Brasileira").
+  const achada = d.nivel ? null : acharSede(cliente.nome);
   const cor = String(d.cores || '').match(/#[0-9a-f]{6}\b/i)?.[0] || '';
   // Só os textos do cliente viram conteúdo de slide, SEM rótulo (o roteirizador usaria o rótulo como título).
   // Referências e observações são orientação para a equipe/direção de arte, nunca texto de slide.
@@ -50,6 +55,7 @@ export function mapearParaGeracao(cliente, projeto, b) {
       tema: String(d.tema || projeto.titulo).slice(0, 300), conteudo: conteudo.slice(0, 20000), publico: String(d.publico || '').slice(0, 200),
       marca: String(cliente.nome || '').slice(0, 40), cor, direcao: [d.tom && `Tom: ${d.tom}`, d.cores && !cor && `Cores/identidade: ${d.cores}`, orientacao].filter(Boolean).join('. ').slice(0, 400),
       data: String(d.data || '').slice(0, 80), local: String(d.local || '').slice(0, 120),
+      nivel: String(d.nivel || achada?.nivel || ''), sede: String(d.sede || achada?.id || ''), departamento: String(d.departamento || ''), programa: String(d.programa || ''),
       // WhatsApp do cadastro é contato interno do cliente, não resposta de briefing: não vai para o campo que sai impresso nas artes.
     },
     origem: { cliente: cliente.nome, projeto: projeto.titulo, versao: b?.versao ?? null, enviadoEm: b?.enviadoEm ?? null },

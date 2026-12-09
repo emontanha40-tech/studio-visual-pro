@@ -118,7 +118,8 @@ async function chegaram() {
     el('p', { class: 'muted' }, `${p.cliente} · ${p.projeto} · ${new Date(p.enviadoEm).toLocaleDateString('pt-BR')}`),
     el('b', {}, p.tema),
     el('p', {}, [p.data, p.local].filter(Boolean).join(' · ') || 'Sem data e local'),
-    p.leitura.campanha ? el('p', {}, `Combina com: ${p.leitura.campanha}`) : null,
+    p.leitura.de ? el('p', {}, `De: ${p.leitura.de}`) : null,
+      p.leitura.campanha ? el('p', {}, `Combina com: ${p.leitura.campanha}`) : null,
     el('p', {}, `${p.leitura.arquivos} arquivo(s) do cliente${p.leitura.falta.length ? ` · falta: ${p.leitura.falta.join(', ')}` : ' · completo'}`),
     el('div', { class: 'cl-acoes' }, el('a', { class: 'btn btn-primary', href: `/?projeto=${p.projetoId}` }, 'Criar arte e kit')))));
 }

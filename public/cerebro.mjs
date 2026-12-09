@@ -75,3 +75,18 @@ $('cb-investigar').addEventListener('click', async (ev) => {
 });
 
 carregar().catch((e) => { $('cb-status-ref').textContent = e.message; });
+
+// ---- Logo oficial ----
+function mostrarLogo() {
+  const img = $('cb-logo-previa');
+  img.onload = () => { img.hidden = false; $('cb-status-logo').textContent = 'Logo oficial cadastrada.'; };
+  img.onerror = () => { img.hidden = true; $('cb-status-logo').textContent = 'Nenhuma logo cadastrada ainda.'; };
+  fetch('/api/iasd').then((r) => r.json()).then((o) => { if (o.temLogoOficial) img.src = `/api/cerebro/logo?${Date.now()}`; else img.onerror(); });
+}
+$('cb-logo').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { await api('/api/cerebro/logo', { method: 'POST', headers: { 'content-type': 'image/png' }, body: f }); mostrarLogo(); }
+  catch (err) { $('cb-status-logo').textContent = err.message; }
+  e.target.value = '';
+});
+mostrarLogo();
