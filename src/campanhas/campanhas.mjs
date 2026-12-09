@@ -78,14 +78,14 @@ export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assin
   const data = quando || c.data;
   const v = (d) => `linear-gradient(${d})`;
   const veu = {
-    epico: larga ? v('90deg,rgba(7,12,32,0) 30%,rgba(7,12,32,.74) 62%,rgba(7,12,32,.84)') : v('180deg,rgba(7,12,32,.88),rgba(7,12,32,.55) 32%,rgba(7,12,32,0) 54%,rgba(7,12,32,0) 70%,rgba(7,12,32,.92)'),
+    epico: larga ? v('90deg,rgba(7,12,32,0) 30%,rgba(7,12,32,.74) 62%,rgba(7,12,32,.84)') : v('180deg,rgba(7,12,32,.88),rgba(7,12,32,.66) 36%,rgba(7,12,32,0) 57%,rgba(7,12,32,0) 70%,rgba(7,12,32,.92)'),
     editorial: larga ? v('90deg,rgba(10,10,14,.9),rgba(10,10,14,.6) 45%,rgba(10,10,14,0) 70%') : v('180deg,rgba(10,10,14,.35),rgba(10,10,14,0) 30%,rgba(10,10,14,.78) 62%,rgb(10,10,14) 84%'),
     impacto: v('180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 30%'),
   }[estilo];
   const caixa = {
     epico: larga ? 'left:46%;right:4%;top:8%;bottom:8%;justify-content:center;align-items:center;text-align:center' : 'left:7%;right:7%;top:6%;align-items:center;text-align:center',
     editorial: larga ? 'left:6%;width:48%;top:8%;bottom:8%;justify-content:center' : `left:8%;right:8%;bottom:${cartaz ? 21 : 13}%`,
-    impacto: larga ? `right:0;width:46%;top:0;bottom:0;justify-content:center;padding:0 ${u * 5}px;background:${c.cor}` : `left:0;right:0;bottom:0;padding:${u * 5}px ${u * 7}px ${u * (cartaz ? 28 : 15)}px;background:${c.cor}`,
+    impacto: larga ? `right:0;width:46%;top:0;bottom:0;justify-content:center;padding:0 ${u * 5}px;background:${c.cor}` : `left:0;right:0;top:${cartaz ? 52 : 64}%;bottom:0;padding:${u * 4}px ${u * 7}px 0;background:${c.cor}`,
   }[estilo];
   const tinta = estilo === 'impacto' ? '#12131a' : '#fff';
   const palavra = {
