@@ -32,6 +32,7 @@ import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { statusTime, conversarCeo } from './src/time/time.mjs';
 import { salvarAnexo, carregarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
 import * as cerebro from './src/cerebro/cerebro.mjs';
+import * as campanhas from './src/campanhas/campanhas.mjs';
 import { descobrirPadrao } from './src/cerebro/detetive.mjs';
 import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
 import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
@@ -96,6 +97,8 @@ const routes = new Map([
   ['/portal.mjs', ['portal/b.mjs', 'text/javascript']],
   ['/quem.mjs', ['portal/quem.mjs', 'text/javascript']],
   ['/privacidade', ['portal/privacidade.html', 'text/html']],
+  ['/campanhas', ['public/campanhas.html', 'text/html']],
+  ['/campanhas.mjs', ['public/campanhas.mjs', 'text/javascript']],
   ['/cerebro', ['public/cerebro.html', 'text/html']],
   ['/cerebro.mjs', ['public/cerebro.mjs', 'text/javascript']],
   ['/icones.mjs', ['public/icones.mjs', 'text/javascript']],
@@ -194,6 +197,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
   let slidesProOcupado = false; // um lote por vez: vídeo + IA pesam no servidor
   let analisandoModelo = false; // análise de modelo de referência: uma por vez (paga IA)
+  let gerandoCampanha = false;
   let ceoOcupado = 0; // no máximo 3 conversas com o CEO ao mesmo tempo
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
@@ -634,6 +638,34 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       return;
     }
     // Cérebro (INTERNO): memória de estilo e regras da casa, aplicadas sozinhas em toda geração.
+    if (pathname === '/api/campanhas' || pathname.startsWith('/api/campanhas/')) {
+      try {
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
+        const ctx = { dir: campanhas.dirCampanhas(env), cerebroDir: cerebro.dirCerebro(env) };
+        const dados = Object.fromEntries(urlObj.searchParams);
+        let m;
+        if (pathname === '/api/campanhas' && req.method === 'GET') { sendJson(res, 200, { ok: true, campanhas: await campanhas.listarCampanhas(ctx) }); return; }
+        if (req.method === 'GET' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/previa\/([a-z]{1,20})\/([a-z]{1,20})$/))) {
+          const jpg = await campanhas.peca(m[1], m[2], m[3], dados, ctx);
+          res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); res.end(jpg); return;
+        }
+        if (req.method === 'GET' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/kit\/([a-z]{1,20})$/))) {
+          const zip = await campanhas.kitZip(m[1], m[2], dados, ctx);
+          res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${m[1]}_${m[2]}.zip"`, 'x-content-type-options': 'nosniff' }); res.end(zip); return;
+        }
+        if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/arte$/))) {
+          if (gerandoCampanha) { sendJson(res, 429, { erro: 'Já existe uma arte sendo criada. Aguarde.' }); return; }
+          gerandoCampanha = true;
+          try { sendJson(res, 201, { ok: true, ...(await campanhas.gerarArte(m[1], { ...ctx, env })) }); } finally { gerandoCampanha = false; }
+          return;
+        }
+        if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/oficial\/([a-z]{1,10})$/))) {
+          await campanhas.guardarOficial(m[1], m[2], await readRawBody(req, 26 * 1024 * 1024), ctx); sendJson(res, 201, { ok: true }); return;
+        }
+        sendJson(res, 404, { erro: 'Rota não encontrada.' }); return;
+      } catch (e) { sendJson(res, e.status || 500, { erro: e.status ? e.message : `Não foi possível concluir: ${String(e.message).slice(0, 160)}` }); return; }
+    }
     if (pathname === '/api/iasd' && req.method === 'GET') {
       sendJson(res, 200, { ok: true, ...opcoesIASD(), temLogoOficial: await temLogoOficial({ dir: cerebro.dirCerebro(env) }) }); return;
     }

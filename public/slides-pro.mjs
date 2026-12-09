@@ -297,6 +297,19 @@ const quemPronto = fetch('/api/iasd').then((r) => r.json()).then((o) => {
   });
 }).catch(() => {});
 
+// ---- "Criar personalizado" vindo das Campanhas (/?campanha=<id>) ----
+const campanhaId = new URLSearchParams(location.search).get('campanha');
+if (campanhaId) {
+  quemPronto.then(() => fetch('/api/campanhas')).then((r) => r.json()).then(({ campanhas }) => {
+    const c = campanhas.find((x) => x.id === campanhaId);
+    if (!c) return;
+    $('sp-tema').value = `${c.nome}: ${c.antes} ${c.titulo.toLowerCase()}`;
+    $('sp-conteudo').value = c.versiculo;
+    $('sp-k-data').value = c.data;
+    quem?.definir({ departamento: c.departamento, programa: c.programa });
+  }).catch(() => {});
+}
+
 // ---- Preenchimento a partir do briefing do cliente (/?projeto=<id>): só preenche; quem gera é a equipe, depois de revisar ----
 const projetoId = new URLSearchParams(location.search).get('projeto');
 if (/^\d{1,9}$/.test(projetoId || '')) {

@@ -1,6 +1,7 @@
 // Shell único do SVP: o mínimo de blocos na frente (Criar, Pedidos, Entregas, Cérebro). Configuração e ferramentas
 // trabalham nos bastidores e ficam recolhidas em "Mais". Cada item: [ícone, nome, endereço, chave, descrição curta].
 const PRINCIPAIS = [
+  ['campanhas', 'Campanhas', '/campanhas', 'campanhas', 'Kits prontos para baixar'],
   ['pedidos', 'Pedidos', '/clientes', 'clientes', 'Link de briefing e respostas'],
   ['entregas', 'Entregas', '/revisao', 'revisao', 'Revisar, aprovar e baixar'],
   ['cerebro', 'Cérebro', '/cerebro', 'cerebro', 'Estilo e regras da casa'],
@@ -25,7 +26,7 @@ const CLASSICO = [
 import { aplicarIcones, svgIcone } from '/icones.mjs';
 
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/campanhas': 'campanhas', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
