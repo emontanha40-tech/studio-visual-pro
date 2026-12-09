@@ -36,12 +36,16 @@ const FUNCAO_CURTA = (i) => `${i.funcao}${i.alerta ? ` · ${i.alerta}` : ''}`;
 function enviarArquivos(c, lista, status) {
   return async () => {
     const arquivos = [...lista.files];
+    const recusados = [];
+    for (const [n, f] of arquivos.entries()) {
+      status.textContent = `Enviando ${n + 1} de ${arquivos.length}: ${f.name}`;
+      try { await api(`/api/campanhas/${c.id}/base?nome=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'content-type': f.type || 'application/octet-stream' }, body: f }); }
+      catch (e) { recusados.push(e.message); }
+    }
     try {
-      for (const [n, f] of arquivos.entries()) {
-        status.textContent = `Enviando ${n + 1} de ${arquivos.length}: ${f.name}`;
-        await api(`/api/campanhas/${c.id}/base?nome=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'content-type': f.type || 'application/octet-stream' }, body: f });
-      }
-      await carregar();
+      if (recusados.length < arquivos.length) await carregar();
+      const alvo = document.querySelector(`#${c.id} [role=status]`) || status;
+      alvo.textContent = recusados.join(' ');
     } catch (e) { status.textContent = e.message; }
   };
 }
@@ -103,7 +107,12 @@ function cartao(c) {
     corpo = [el('div', { className: 'cp-base' }, ...c.base.map((i) => {
       const capa = el('span', { className: 'cp-capa', textContent: i.tipo === 'pptx' ? 'PowerPoint' : '' });
       if (i.tipo !== 'pptx') capa.style.backgroundImage = `url("/api/campanhas/${c.id}/base/${i.chave}/mini")`;
-      return el('a', { href: `/api/campanhas/${c.id}/base/${i.chave}`, target: '_blank', rel: 'noopener' }, capa, el('strong', { textContent: FUNCAO_CURTA(i) }), el('span', { className: 'muted', textContent: i.nome }));
+      const retirar = el('button', { type: 'button', className: 'cp-retirar', textContent: 'Retirar', ariaLabel: `Retirar ${i.nome}` });
+      retirar.addEventListener('click', async () => {
+        if (!confirm(`Retirar "${i.nome}" desta campanha? O arquivo fica guardado à parte.`)) return;
+        try { await api(`/api/campanhas/${c.id}/retirar/${i.chave}`, { method: 'POST' }); await carregar(); } catch (e) { status.textContent = e.message; }
+      });
+      return el('div', { className: 'cp-item' }, el('a', { href: `/api/campanhas/${c.id}/base/${i.chave}`, target: '_blank', rel: 'noopener' }, capa, el('strong', { textContent: FUNCAO_CURTA(i) }), el('span', { className: 'muted', textContent: i.nome })), retirar);
     })), ...botoesDeKit(c)];
   } else {
     const outra = el('button', { type: 'button', className: 'btn btn-secondary', textContent: c.pronta ? 'Outro rascunho (cerca de US$ 0,14)' : 'Criar rascunho (cerca de US$ 0,14)' });

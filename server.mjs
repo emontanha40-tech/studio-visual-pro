@@ -34,7 +34,7 @@ import { salvarAnexo, carregarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/
 import * as cerebro from './src/cerebro/cerebro.mjs';
 import * as campanhas from './src/campanhas/campanhas.mjs';
 import * as agenda from './src/campanhas/agenda.mjs';
-import { guardarBase, miniDe, arquivoDe, packBase, MAX_BASE } from './src/campanhas/base.mjs';
+import { guardarBase, miniDe, arquivoDe, packBase, retirarBase, MAX_BASE } from './src/campanhas/base.mjs';
 import { inspecionar, pecasParaParecer, lerParecer, PROMPT_FISCAL } from './src/campanhas/fiscal.mjs';
 import { campanhaPorId } from './src/campanhas/catalogo.mjs';
 import { chamar } from './src/slides-pro/planner.mjs';
@@ -664,10 +664,11 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         }
         if (pathname === '/api/campanhas/agenda' && req.method === 'POST') { sendJson(res, 201, { ok: true, ...(await agenda.salvarAgenda(await readJsonBody(req, 200 * 1024), { dir: agenda.dirAgendas(env) })) }); return; }
         if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/logo-departamento\/([a-z-]{2,40})$/))) { await guardarLogoDepartamento(m[1], await readRawBody(req, 6 * 1024 * 1024), { dir: ctx.cerebroDir }); sendJson(res, 201, { ok: true }); return; }
-        if (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/(base|pack|aprovar|teste|parecer)(?:\/([a-f0-9]{16})(\/mini)?)?$/)) {
+        if (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/(base|pack|aprovar|teste|parecer|retirar)(?:\/([a-f0-9]{16})(\/mini)?)?$/)) {
           const [, id, acao, chave, mini] = m;
           if (!campanhas.existe(id)) { sendJson(res, 404, { erro: 'Campanha não encontrada.' }); return; }
           if (acao === 'base' && req.method === 'POST' && !chave) { sendJson(res, 201, { ok: true, item: await guardarBase(id, urlObj.searchParams.get('nome'), await readRawBody(req, MAX_BASE + 1024), { ...ctx, fonte: urlObj.searchParams.get('fonte') || undefined }) }); return; }
+          if (acao === 'retirar' && req.method === 'POST' && chave) { await retirarBase(id, chave, urlObj.searchParams.get('motivo'), ctx); sendJson(res, 200, { ok: true }); return; }
           if (acao === 'base' && req.method === 'GET' && chave) {
             const a = mini ? { data: await miniDe(id, chave, ctx), mime: 'image/jpeg' } : await arquivoDe(id, chave, ctx);
             const cabecalho = { 'content-type': a.mime, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', ...(mini ? {} : { 'content-disposition': `inline; filename="${a.item.nome}"` }) };

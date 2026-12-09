@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { listarBase, arquivoDe, camposPreenchidos, caixasPdf } from './base.mjs';
+import { listarBase, arquivoDe, camposPreenchidos, caixasPdf, anoErrado } from './base.mjs';
 
 const run = promisify(execFile);
 const NIVEL = { ok: 0, atencao: 1, reprovado: 2 };
@@ -36,8 +36,8 @@ export function conferirImagem(item) {
 }
 
 export function conferirAno(nome, ano) {
-  const achados = [...String(nome).matchAll(/(?<!\d)(20[2-4]\d)(?!\d)/g)].map((x) => x[1]);
-  return ano && achados.length && !achados.includes(ano) ? [atencao(`o nome do arquivo traz ${achados[0]} e a campanha é ${ano}: confira a arte`)] : [];
+  const outro = anoErrado(nome, ano);
+  return outro ? [reprova(`material de ${outro}; a campanha só aceita ${ano}`)] : [];
 }
 
 /** Lista as entradas de um PowerPoint e abre a principal: se o arquivo estiver cortado, falha aqui. */
