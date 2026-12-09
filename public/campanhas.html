@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Campanhas · Studio Visual Pro</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .cp-quem{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:18px 0}
+    .cp-quem .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0 0 14px}
+    .cp-quem .cp-oculto{display:none}
+    .cp-camp{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;margin:0 0 20px;min-width:0}
+    .cp-camp header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
+    .cp-camp h2{margin:0;font-size:clamp(20px,2.4vw,28px)}
+    .cp-props{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+    @media(max-width:700px){.cp-props{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.cp-props figure{flex:0 0 78%;scroll-snap-align:start}}
+    .cp-props figure{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+    .cp-props img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:14px;background:#e8e8e2;transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .35s cubic-bezier(.16,1,.3,1)}
+    .cp-props a:hover img{transform:translateY(-3px);box-shadow:0 14px 34px rgba(15,23,42,.22)}
+    .cp-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .cp-acoes select.ctl{width:auto}
+    .cp-camp details{margin-top:12px}.cp-camp summary{cursor:pointer;font-weight:600}
+    .cp-oficial{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:10px}
+    .cp-oficial label{font-size:13px;font-weight:600;display:grid;gap:4px}
+    @media(prefers-reduced-motion:reduce){.cp-props img{transition:none}.cp-props a:hover img{transform:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Campanhas · kits prontos</p>
+    <h1>Escolha a proposta e baixe o kit.</h1>
+    <p class="muted">Campanhas padrão no Brasil, por departamento. Cada uma tem três propostas com feed, story, cartaz com onde e quando, telão e backdrop. São propostas do SVP: a arte oficial entra no lugar quando você enviar.</p>
+    <section class="cp-quem" aria-label="Personalizar para quem convida">
+      <div class="form-grid" id="cp-quem"></div>
+      <div class="form-grid">
+        <div class="field"><label class="lbl" for="cp-igreja">Nome da igreja (se for igreja local)</label><input class="ctl" id="cp-igreja" maxlength="40"></div>
+        <div class="field"><label class="lbl" for="cp-local">Onde</label><input class="ctl" id="cp-local" maxlength="70" placeholder="Endereço ou nome do local"></div>
+        <div class="field"><label class="lbl" for="cp-quando">Quando (se mudar a data)</label><input class="ctl" id="cp-quando" maxlength="50" placeholder="Ex.: 20 a 27 de março, 19h30"></div>
+      </div>
+      <button type="button" class="btn btn-primary" id="cp-aplicar">Aplicar nas artes</button>
+      <p class="muted" id="cp-status" role="status" aria-live="polite"></p>
+    </section>
+    <div id="cp-lista"></div>
+  </main>
+  <script type="module" src="/shell.mjs"></script>
+  <script type="module" src="/campanhas.mjs"></script>
+</body>
+</html>

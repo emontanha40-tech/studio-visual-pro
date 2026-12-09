@@ -21,6 +21,7 @@ export const ICONES = {
   anexo: `<path d="m19 11-7.2 7.2a4.2 4.2 0 0 1-6-6L13 5a2.8 2.8 0 0 1 4 4l-7 7a1.4 1.4 0 0 1-2-2l6.4-6.4"/>${A(ponto(19, 5))}`,
   referencia: `<rect x="4" y="5" width="16" height="14" rx="3"/><path d="m4.5 17 4.8-4.8 3.4 3.4 2.4-2.4 4.4 4.4"/>${A(ponto(15.5, 9.2))}`,
   regra: `<path d="M7 4h7l4 4v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/>${A('<path d="M9 11.5h6M9 15h4"/>')}`,
+  campanhas: `<rect x="4" y="6" width="11" height="14" rx="2.5"/><path d="M9 6V4.5h9.5A1.5 1.5 0 0 1 20 6v11h-5"/>${A('<path d="M7 15.5h5M7 12h5"/>')}`,
   baixar: `<path d="M12 4v11m-4-4 4 4 4-4"/>${A('<path d="M5 19.5h14"/>')}`,
   ver: `<circle cx="12" cy="12" r="8.5"/>${A('<path d="m10.3 8.8 5 3.2-5 3.2Z"/>')}`,
 };
