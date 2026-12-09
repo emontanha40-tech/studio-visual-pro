@@ -8,7 +8,8 @@ import { CAMPANHAS, campanhaPorId, ESTILOS, FORMATOS } from './catalogo.mjs';
 import { gerarImagem } from '../slides-pro/ia.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { quemE } from '../clientes/iasd.mjs';
-import { assinaturaOficial } from '../cerebro/logo-oficial.mjs';
+import { assinaturaOficial, temLogoOficial, temLogoDepartamento } from '../cerebro/logo-oficial.mjs';
+import { listarBase } from './base.mjs';
 
 export const dirCampanhas = (env = process.env) => env.SVP_CAMPANHAS_DIR || fileURLToPath(new URL('../../data/campanhas', import.meta.url));
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
@@ -34,13 +35,27 @@ async function arte(dir, id, versao) {
   return alta ? { alta, larga, titulo, oficial: Boolean(oa || ol), versao: n || 0 } : null;
 }
 
-export async function listarCampanhas({ dir }) {
+// Trava de qualidade: arte feita pelo motor é RASCUNHO até o dono aprovar; só arte oficial ou aprovada sai como kit.
+const aprovada = async (dir, id) => Number(await readFile(path.join(dir, id, 'aprovado'), 'utf8').catch(() => 0));
+
+export async function aprovar(id, versao, { dir }) {
+  campanha(id);
+  const a = await arte(dir, id, versao);
+  if (!a || a.oficial || !a.versao || Number(versao) !== a.versao) throw erro('Não há rascunho para aprovar.', 409);
+  await writeFile(path.join(dir, id, 'aprovado'), String(a.versao));
+}
+
+export async function listarCampanhas({ dir, cerebroDir = '' }) {
   return Promise.all(CAMPANHAS.map(async (c) => {
     const a = await arte(dir, c.id);
     return { id: c.id, nome: c.nome, departamento: c.departamento, programa: c.programa, antes: c.antes, titulo: c.titulo, data: c.data, confirmada: c.confirmada, versiculo: c.versiculo,
-      pronta: Boolean(a), oficial: Boolean(a?.oficial), tituloOficial: Boolean(a?.titulo), versoes: await versoes(dir, c.id) };
+      pronta: Boolean(a), oficial: Boolean(a?.oficial), tituloOficial: Boolean(a?.titulo), versoes: await versoes(dir, c.id),
+      base: await listarBase(c.id, { dir }), aprovada: await aprovada(dir, c.id),
+      logos: cerebroDir ? { iasd: await temLogoOficial({ dir: cerebroDir }), departamento: await temLogoDepartamento(c.departamento, { dir: cerebroDir }), campanha: Boolean(a?.titulo) } : null };
   }));
 }
+
+export const existe = (id) => Boolean(campanhaPorId(id));
 
 export async function guardarOficial(id, tipo, buf, { dir }) {
   campanha(id);
@@ -72,7 +87,7 @@ async function fontes() {
   return fontesCss;
 }
 
-export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assinatura = null, css = '' }) {
+export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assinatura = null, css = '', rascunho = false }) {
   const [W, H] = FORMATOS[formato];
   const larga = W > H, u = Math.min(W, H) / 100, cartaz = formato === 'cartaz';
   const data = quando || c.data;
@@ -112,7 +127,7 @@ export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assin
   .ia{position:absolute;right:${u * 1.2}px;top:${u * 2}px;writing-mode:vertical-rl;font:400 ${u * 1.1}px M;color:rgba(255,255,255,.6)}
   </style><div class="f"></div><div class="v"></div>
   <div class="t"><span class="selo">${esc(c.nome)}</span>${titulo}${cartaz ? '' : `<div class="data">${esc(data)}</div>`}${local && !cartaz ? `<div class="local">${esc(local)}</div>` : ''}<div class="verso">${esc(c.versiculo)}</div></div>
-  ${rodape}${assinatura ? `<img class="ass" src="${uri(assinatura)}" alt="">` : ''}${a.oficial ? '' : '<div class="ia">Imagem generativa</div>'}`;
+  ${rodape}${assinatura ? `<img class="ass" src="${uri(assinatura)}" alt="">` : ''}${a.oficial ? '' : '<div class="ia">Imagem generativa</div>'}${rascunho ? `<div style="position:absolute;left:0;top:46%;width:100%;text-align:center;transform:rotate(-18deg);font:900 ${u * 11}px M;letter-spacing:.2em;color:rgba(255,255,255,.34);text-shadow:0 0 6px rgba(0,0,0,.35)">RASCUNHO</div>` : ''}`;
 }
 
 let fila = Promise.resolve();
@@ -163,7 +178,8 @@ async function preparar(id, dados, { dir, cerebroDir }) {
 export async function peca(id, estilo, formato, dados, ctx) {
   if (!ESTILOS.some(([e]) => e === estilo) || !Object.hasOwn(FORMATOS, formato)) throw erro('Proposta ou formato desconhecido.', 404);
   const p = await preparar(id, dados, ctx);
-  const html = htmlPeca(p.c, p.a, { estilo, formato, local: p.local, quando: p.o.quando, assinatura: p.assinatura, css: p.css });
+  const rascunho = !p.a.oficial && (await aprovada(ctx.dir, id)) !== p.a.versao;
+  const html = htmlPeca(p.c, p.a, { estilo, formato, local: p.local, quando: p.o.quando, assinatura: p.assinatura, css: p.css, rascunho });
   const cache = path.join(ctx.dir, id, 'cache', `${createHash('sha1').update(html).digest('hex')}.jpg`);
   const pronto = await ler(cache);
   if (pronto) return pronto;
@@ -177,6 +193,7 @@ export async function peca(id, estilo, formato, dados, ctx) {
 export async function kitZip(id, estilo, dados, ctx) {
   if (!ESTILOS.some(([e]) => e === estilo)) throw erro('Proposta desconhecida.', 404);
   const p = await preparar(id, dados, ctx);
+  if (!p.a.oficial && (await aprovada(ctx.dir, id)) !== p.a.versao) throw erro('Esta arte é rascunho: aprove a versão antes de baixar o kit.', 409);
   const formatos = Object.keys(FORMATOS);
   const imagens = await renderizar(formatos.map((formato) => ({ formato, html: htmlPeca(p.c, p.a, { estilo, formato, local: p.local, quando: p.o.quando, assinatura: p.assinatura, css: p.css }) })));
   const leia = `${p.c.nome} · proposta ${estilo}\n${p.a.oficial ? 'Fundo: arte oficial enviada.' : 'Fundo: imagem generativa do SVP. Não é a arte oficial da Divisão ou União.'}\n${p.c.confirmada ? '' : 'ATENÇÃO: data a confirmar.\n'}Arquivos em JPG (RGB). Para gráfica, conferir tamanho, sangria e cor.\n`;

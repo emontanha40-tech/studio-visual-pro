@@ -413,3 +413,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Campanhas com kits prontos (2026-12-09)
 - Pedido do dono. `/campanhas` (menu): 7 campanhas padrão por departamento, 3 propostas (Épico, Editorial, Impacto) compostas da mesma arte, kit ZIP com feed, story, cartaz onde/quando, telão e backdrop (JPG/RGB), personalização por quem convida, e envio da arte oficial (fundo sem texto + título) que substitui a gerada. Artes-mãe geradas por IA (14 imagens, fora do medidor, ~US$ 0,94). Datas de Primavera e Natal a confirmar. Falta: agenda oficial completa, artes oficiais e decidir se a vitrine vira site público.
+
+## Agenda cruzada, base oficial e controle de qualidade (2026-12-09)
+- Pedido do dono. `/campanhas`: packs com base oficial ("Gerar todo o kit"), "adicionar a base", rascunho do motor bloqueado até aprovação, agenda cruzada por sede/departamento/mês com alerta de datas divergentes. Regras em `docs/CONTROLE-DE-QUALIDADE.md`. Base da Semana Santa 2027 baixada da página oficial a pedido do dono; agenda da ANP transcrita (78 eventos). Calendário da Associação Geral não lido (site recusou, 403).
