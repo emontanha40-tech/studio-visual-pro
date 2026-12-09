@@ -73,7 +73,7 @@ function layout(piece, identity, side, g, foto, fontes) {
     .brand { font-weight:700; letter-spacing:.16em; text-transform:uppercase } p,.line,.item { font-size:${unit * .042}px; line-height:1.3 }`;
 
   if (form) {
-    const fields = piece.id === 'decision' ? ['Nome', 'Contato'] : ['Nome (opcional)', 'Pedido de oração', '', '', '', ''];
+    const fields = piece.id === 'decision' ? ['Nome', 'Endereço', 'Telefone', 'E-mail', 'Fui convidado(a) por'] : ['Nome (opcional)', 'Pedido de oração', '', '', '', ''];
     const itens = piece.id === 'decision' ? `<div class="itens">${DECISOES.map((d) => `<div class="item"><i></i>${escapeXML(d)}</div>`).join('')}</div>` : '';
     const body = `${base}
     .art { color:#1b1f24; padding-top:${faixa + margin * (deitada ? .4 : .8)}px; ${deitada ? `padding-bottom:${margin * .4}px; gap:${unit * .016}px;` : ''} }
@@ -81,6 +81,9 @@ function layout(piece, identity, side, g, foto, fontes) {
     h1 { font-size:${Math.min(unit * .095, height * .09)}px } .brand { font-size:${unit * .032}px }
     .intro { font-weight:600 }
     .line { border-bottom:0.25px solid #8a8f96; flex:1; max-height:${unit * (deitada ? .1 : .14)}px; min-height:${unit * (deitada ? .07 : .09)}px; display:flex; align-items:flex-end; padding-bottom:${unit * .012}px; color:#4a5058 }
+    .campos { display:grid; grid-template-columns:1fr 1fr; column-gap:${unit * .04}px; flex:1; align-content:end }
+    .campos .line { flex:none; height:${unit * (deitada ? .075 : .1)}px; min-height:0 }
+    .campos .line:nth-child(1), .campos .line:nth-child(2), .campos .line:nth-child(5) { grid-column:1 / -1 }
     .itens { display:grid; grid-template-columns:${deitada ? '1fr 1fr' : '1fr'}; gap:${unit * .025}px ${unit * .04}px; padding-top:${unit * .015}px }
     .item { display:flex; align-items:center; gap:${unit * .025}px; font-size:${unit * (deitada ? .038 : .042)}px }
     .item i { flex:none; width:${unit * .045}px; height:${unit * .045}px; border:0.35px solid #55606b; border-radius:${unit * .008}px }
@@ -92,7 +95,10 @@ function layout(piece, identity, side, g, foto, fontes) {
     <rect x="0" y="${topo}" width="${artWidth}" height="${unit * .016}" fill="${c.primary}"/>
     <foreignObject x="${bleed}" y="${bleed}" width="${width}" height="${height}">
       <div xmlns="http://www.w3.org/1999/xhtml" class="art"><div class="topo">${marca}<h1>${escapeXML(title)}</h1></div>
-        <p class="intro">${escapeXML(FRASE_FORM[piece.id])}</p>${fields.map((label) => `<div class="line">${escapeXML(label)}</div>`).join('')}${itens}
+        <p class="intro">${escapeXML(FRASE_FORM[piece.id])}</p>${piece.id === 'decision'
+          // Cartão de apelo: primeiro a decisão, depois os dados para o acompanhamento (modelo base de evangelismo).
+          ? `${itens}<div class="campos">${fields.map((label) => `<div class="line">${escapeXML(label)}</div>`).join('')}</div>`
+          : fields.map((label) => `<div class="line">${escapeXML(label)}</div>`).join('')}
       </div>
     </foreignObject>`;
     return { body, art };

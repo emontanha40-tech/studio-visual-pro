@@ -407,3 +407,22 @@ test('equipe revê o link em vigor; sem o segredo ele não é recuperável', asy
   semSegredo.gerarLink(p2.id);
   assert.equal(semSegredo.linkAtual(p2.id), null);
 });
+
+test('briefing que chega é lido, aparece na fila e o Cérebro escolhe as artes pelo tema', async () => {
+  const { abrirClientes: abrir } = await import('../src/clientes/store.mjs');
+  const { lerBriefing } = await import('../src/clientes/leitura.mjs');
+  const { afinidade } = await import('../src/cerebro/cerebro.mjs');
+  const st = abrir(':memory:');
+  const p = st.criarProjeto(st.criarCliente({ nome: 'Igreja', tipo: 'igreja' }).id, 'Páscoa');
+  assert.equal(st.chegaram().length, 0);
+  const { token } = st.gerarLink(p.id);
+  st.salvarBriefingDoCliente(token, { briefing: { tema: 'Semana Santa para a família', local: 'Salão' }, aceite: true });
+  const [pedido] = st.chegaram();
+  const l = lerBriefing(pedido);
+  assert.match(l.campanha, /Semana Santa/);
+  assert.deepEqual(l.falta, ['data', 'logo', 'foto (será criada por IA)']);
+  st.mudarStatus(p.id, 'em_producao');
+  assert.equal(st.chegaram().length, 0);
+  assert.ok(afinidade({ titulo: 'Crianças na missão' }, 'Culto da criança') > 0);
+  assert.equal(afinidade({ titulo: 'Jovens: inscrições' }, 'Santa Ceia'), 0);
+});

@@ -79,7 +79,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   let perfilRef = null; // engenharia visual do modelo: orienta a disposição e a letra das artes
   // Cérebro: memória de estilo e regras da casa. Entra sozinho; um modelo anexado agora tem prioridade sobre a memória.
   let memoria = { perfil: null, bloco: '', estilo: '', referencias: 0, regras: 0 };
-  try { memoria = await consultarCerebro(['artes', 'slides'], { dir: deps.cerebroDir || dirCerebro(env) }); }
+  try { memoria = await consultarCerebro(['artes', 'slides'], { dir: deps.cerebroDir || dirCerebro(env), tema: [b.tema, b.publico, b.direcao].filter(Boolean).join(' ') }); }
   catch (e) { avisos.push(`Cérebro indisponível nesta geração: ${String(e.message).slice(0, 120)}`); }
   const perfis = [];
   if (modelos.length) {

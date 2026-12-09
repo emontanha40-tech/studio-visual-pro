@@ -11,7 +11,7 @@ import { PERFIL, unirPerfis } from '../slides-pro/referencia.mjs';
 export const ESCOPOS = ['tudo', 'artes', 'slides', 'site'];
 export const MAX_TEXTO = 6000;
 const MAX_ITENS = 200;
-const MAX_PERFIS = 6;   // referências visuais mais recentes aplicadas por geração
+const MAX_PERFIS = 6;   // referências visuais aplicadas por geração: as que combinam com o tema, depois as mais recentes
 const MAX_BLOCO = 3500; // texto de regras entregue ao roteirizador por geração
 
 export const dirCerebro = (env = process.env) => env.SVP_CEREBRO_DIR || fileURLToPath(new URL('../../data/cerebro', import.meta.url));
@@ -76,13 +76,20 @@ export const REGRAS_FIXAS = 'Padrão permanente do estúdio: nunca use emojis, c
 
 const semTags = (s) => String(s).replace(/<\/?[a-z_]+>/gi, ' ');
 
+const VAZIAS = new Set(['para', 'como', 'sobre', 'igreja', 'adventista', 'projeto', 'arte', 'artes', 'quem', 'todos', 'toda']);
+const palavras = (s) => new Set(String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)
+  .filter((p) => p.length >= 4 && !VAZIAS.has(p)).map((p) => p.slice(0, 6))); // radical curto: "crianças" casa com "criança"
+/** Quanto a referência (pelo nome que o dono deu) combina com o tema do pedido. */
+export const afinidade = (item, tema) => { const t = palavras(tema); return [...palavras(item.titulo)].filter((p) => t.has(p)).length; };
+
 /**
  * O que o cérebro entrega a uma geração: perfil visual unido (referências mais recentes primeiro), bloco de regras para o
  * roteirizador e uma linha de estilo para a imagem por IA. `usos` limita aos escopos pedidos (sempre inclui "tudo").
  */
-export async function consultar(usos = ['artes', 'slides'], { dir = dirCerebro() } = {}) {
+export async function consultar(usos = ['artes', 'slides'], { dir = dirCerebro(), tema = '' } = {}) {
   const itens = (await listar({ dir })).filter((i) => i.escopo === 'tudo' || usos.includes(i.escopo));
-  const refs = itens.filter((i) => i.tipo === 'referencia').slice(0, MAX_PERFIS);
+  // Ordenação estável: entre empatadas continua valendo a mais recente.
+  const refs = itens.filter((i) => i.tipo === 'referencia').sort((a, b) => afinidade(b, tema) - afinidade(a, tema)).slice(0, MAX_PERFIS);
   const externo = (i) => (/^(Radar oficial|Oficial IASD)/.test(i.titulo) ? 1 : 0);
   const textos = itens.filter((i) => i.tipo === 'texto').sort((a, b) => externo(a) - externo(b));
   const perfil = refs.length ? refs.map((r) => PERFIL.parse(r.perfil)).reduce((a, p) => unirPerfis(a, p)) : null;
