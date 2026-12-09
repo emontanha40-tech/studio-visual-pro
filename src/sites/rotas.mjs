@@ -1,6 +1,7 @@
 // Rotas do criador de sites (/api/sites). Interno, como o resto do SVP.
+import { enviarEstatico } from '../http-comprimir.mjs';
 import { createZip } from '../kit/zip.mjs';
-import { VARIANTES } from './montar.mjs';
+import { variantesDe } from './montar.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { organizarBriefing } from './briefing.mjs';
@@ -13,7 +14,7 @@ let ocupado = false;
 async function propostas(id, { dir, env }) {
   const s = await lerSite(id, { dir });
   const lista = [];
-  for (const [variante, nome] of VARIANTES) {
+  for (const [variante, nome] of variantesDe(s.brief)) {
     const fiscal = await fiscalSite(s.conteudo, variante, s.imagem, { env });
     await writeFile(path.join(dir, id, `fiscal-${variante}.json`), JSON.stringify({ situacao: fiscal.situacao }));
     lista.push({ variante, nome, url: `/api/sites/${id}/${variante}/index.html`, zip: `/api/sites/${id}/${variante}/zip`, fiscal });
@@ -39,6 +40,14 @@ export async function tratarSites(req, res, { pathname, env, sendJson, readJsonB
       const b = await readJsonBody(req, 21 * 1024 * 1024);
       const audio = b.audio ? Buffer.from(String(b.audio), 'base64') : null;
       sendJson(res, 200, { ok: true, ...(await organizarBriefing({ texto: String(b.texto || ''), audio, mime: String(b.mime || 'audio/mpeg') }, { env })) });
+      return true;
+    }
+    if (pathname === '/api/sites/rascunho' && req.method === 'POST') {
+      // Prévia ao vivo: salva e devolve os endereços, sem fiscal. Barato e rápido.
+      const brutos = await readJsonBody(req, 64 * 1024);
+      const id = /^[a-f0-9]{12}$/.test(String(brutos.id || '')) ? brutos.id : '';
+      const s = await salvarSite(brutos, { dir, id, campanhasDir });
+      sendJson(res, 200, { ok: true, id: s.id, versao: Date.now(), variantes: variantesDe(s.brief).map(([variante, nome]) => ({ variante, nome, url: `/api/sites/${s.id}/${variante}/index.html` })) });
       return true;
     }
     if (pathname === '/api/sites' && req.method === 'POST') {
@@ -67,8 +76,7 @@ export async function tratarSites(req, res, { pathname, env, sendJson, readJsonB
       const s = await proposta(m[1], m[2], { dir });
       const a = s.arquivos.find((x) => x.name === m[3]);
       if (!a) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return true; }
-      res.writeHead(200, { 'content-type': MIME[m[3].slice(m[3].lastIndexOf('.'))] || 'application/octet-stream', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
-      res.end(a.data); return true;
+      enviarEstatico(req, res, 200, { 'content-type': MIME[m[3].slice(m[3].lastIndexOf('.'))] || 'application/octet-stream', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }, a.data); return true;
     }
     sendJson(res, 404, { erro: 'Rota não encontrada.' }); return true;
   } catch (e) {

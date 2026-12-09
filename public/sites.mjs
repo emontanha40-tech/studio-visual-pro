@@ -17,7 +17,7 @@ function brief() {
   return {
     igreja: $('st-igreja').value, tema: $('st-tema').value, subtitulo: $('st-sub').value, texto: $('st-texto').value, versiculo: $('st-versiculo').value,
     data: $('st-data').value, horario: $('st-horario').value, local: $('st-local').value, endereco: $('st-endereco').value, whatsapp: $('st-whatsapp').value,
-    cor: $('st-cor').value, campanha: $('st-campanha').value,
+    cor: $('st-cor').value, campanha: $('st-campanha').value, catalogo: $('st-catalogo').checked,
     programacao: linhas($('st-prog').value).map(partes).map(([quando = '', titulo = '', detalhe = '']) => (titulo ? { quando, titulo, detalhe } : { quando: '', titulo: quando, detalhe: '' })),
     perguntas: linhas($('st-perg').value).map(partes).filter((p) => p[0] && p[1]).map(([p, r]) => ({ p, r })),
   };
@@ -80,6 +80,34 @@ $('st-form').addEventListener('submit', async (e) => {
     $('st-resultado').scrollIntoView({ block: 'start' });
   } catch (x) { st.textContent = x.message; }
   b.disabled = false;
+});
+
+// ---- Prévia ao vivo: salva um rascunho (sem fiscal) e recarrega o quadro; leva menos de um segundo ----
+let temporizador = 0, seq = 0, escolhida = '';
+const vivo = { frame: $('st-vivo-frame'), st: $('st-vivo-status'), sel: $('st-vivo-var') };
+async function atualizarAoVivo() {
+  const minha = ++seq, b = brief();
+  if (b.igreja.trim().length < 2 || b.tema.trim().length < 2) { vivo.st.textContent = 'Preencha a igreja e o título.'; return; }
+  vivo.st.textContent = 'Atualizando...';
+  try {
+    const r = await api('/api/sites/rascunho', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...b, id: siteId || undefined }) });
+    if (minha !== seq) return;
+    siteId = r.id;
+    const atual = r.variantes.some((v) => v.variante === escolhida) ? escolhida : r.variantes[0].variante;
+    vivo.sel.replaceChildren(...r.variantes.map((v) => el('option', { value: v.variante, textContent: v.nome, selected: v.variante === atual })));
+    escolhida = atual;
+    vivo.frame.src = `/api/sites/${r.id}/${atual}/index.html?v=${r.versao}`;
+    vivo.st.textContent = 'Atualizado.';
+  } catch (x) { if (minha === seq) vivo.st.textContent = x.message; }
+}
+const agendar = () => { clearTimeout(temporizador); temporizador = setTimeout(atualizarAoVivo, 700); };
+$('st-form').addEventListener('input', agendar);
+$('st-form').addEventListener('change', agendar);
+vivo.sel.addEventListener('change', () => { escolhida = vivo.sel.value; atualizarAoVivo(); });
+$('st-vivo-tela').addEventListener('click', () => {
+  const cel = $('st-vivo').classList.toggle('cel');
+  $('st-vivo-tela').setAttribute('aria-pressed', String(cel));
+  $('st-vivo-tela').textContent = cel ? 'Ver no computador' : 'Ver no celular';
 });
 
 // ---- Briefing dirigido ----

@@ -437,3 +437,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Feito: 4ª proposta "Vitrine (estilo Netflix)" no molde (arte inteira sobre fundo desfocado, trilho de cartões na programação); briefing dirigido em `/sites` (texto livre, arquivo .txt/.md e áudio → IA organiza os campos sem inventar; usa a regra `refino` do time de IAs e a transcrição existente); estilo de reserva sem JavaScript não vaza mais para o site animado; entrelinha dos títulos.
 - Verificação: `npm run check` e suíte; fiscal aprovou as 4 propostas; captura da vitrine em 1440 px conferida a olho.
 - Limites: o pedido do dono veio cortado ("estilo Netflix, de…"); IA do briefing só testada com simulação; sem preset de arquivo de molde (modelos/prompts comprados ainda não chegaram); sem edição pós-geração.
+
+## Sites: catálogo estilo Netflix, prévia ao vivo e velocidade (2026-12-09)
+- Ordem do dono: vitrine de kits como a Netflix (destaque grande, fileiras de capas por departamento, capa animada), bloco de website com visualização ao lado em tempo real, e olhar a latência.
+- Feito: proposta "Catálogo" (`blocos/web/src/molde/Catalogo.tsx`, `src/sites/demo.mjs`): 5 departamentos x 10 kits FICTÍCIOS (marcados na tela), destaque rotativo com blur-to-sharp, fileiras com setas e rolagem, capas animadas (luz e zoom lento no passar do mouse; no celular a capa mais central anima sozinha), detalhe em diálogo. `/sites` com prévia ao vivo ao lado do formulário (rascunho sem fiscal, ~0,7 s) e alternância celular/computador.
+- Latência: servidor passou a entregar estáticos com Brotli/gzip, ETag e 304 (`src/http-comprimir.mjs`); antes era `no-store` sem compressão (molde.js 420 KB). Medida local: resposta em ~2 ms; o gargalo percebido vem da rede/Tailscale e do tamanho, agora reduzido. Capas animadas só usam CSS (transform/opacity), sem vídeo.
+- Verificação: `npm run check` ok; suíte 248 ok, 0 falhas; fiscal aprovou o catálogo; capturas em 1440 px e 390 px conferidas.
+- Limites: dados fictícios (nada real), sem preview em vídeo nas capas (só movimento de luz), PDF de slide do dono ainda não recebido, sem teste no iPhone, não publicado no servidor.

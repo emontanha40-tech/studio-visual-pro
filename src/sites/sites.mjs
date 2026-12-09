@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { BriefSchema, conteudoDe } from './schema.mjs';
-import { VARIANTES, arquivosDoSite } from './montar.mjs';
+import { variantesDe, arquivosDoSite } from './montar.mjs';
 import { listarBase, arquivoDe } from '../campanhas/base.mjs';
 
 const run = promisify(execFile);
@@ -69,8 +69,8 @@ export async function lerSite(id, { dir }) {
 }
 
 export const proposta = async (id, variante, { dir, comLeia = false }) => {
-  if (!VARIANTES.some(([v]) => v === variante)) throw erro('Proposta não encontrada.', 404);
   const s = await lerSite(id, { dir });
+  if (!variantesDe(s.brief).some(([v]) => v === variante)) throw erro('Proposta não encontrada.', 404);
   return { ...s, arquivos: await arquivosDoSite(s.conteudo, variante, { imagem: s.imagem, comLeia }) };
 };
 
@@ -107,7 +107,7 @@ export async function fiscalSite(conteudo, variante, imagem, { env = process.env
         return { p, ctx };
       };
       const desk = await pagina({ viewport: { width: 1440, height: 900 } });
-      marca('Título aparece no site animado', await desk.p.locator('h1').first().textContent().then((x) => x.trim() === conteudo.tema).catch(() => false));
+      marca('Título aparece no site animado', await desk.p.locator('h1').first().textContent().then((x) => x.trim() === (conteudo.blocos?.[0]?.itens?.[0]?.titulo || conteudo.tema)).catch(() => false));
       marca('Sem estouro lateral no computador', await desk.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (conteudo.imagem) marca('Imagem carregou', await desk.p.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)));
       await desk.ctx.close();

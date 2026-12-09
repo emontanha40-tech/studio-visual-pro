@@ -36,6 +36,7 @@ import * as campanhas from './src/campanhas/campanhas.mjs';
 import * as agenda from './src/campanhas/agenda.mjs';
 import { guardarBase, miniDe, arquivoDe, packBase, retirarBase, MAX_BASE } from './src/campanhas/base.mjs';
 import { tratarSites } from './src/sites/rotas.mjs';
+import { enviarEstatico } from './src/http-comprimir.mjs';
 import { inspecionar, pecasParaParecer, lerParecer, PROMPT_FISCAL } from './src/campanhas/fiscal.mjs';
 import { campanhaPorId } from './src/campanhas/catalogo.mjs';
 import { chamar } from './src/slides-pro/planner.mjs';
@@ -1039,15 +1040,13 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
 
     try {
       const body = await readFile(new URL(route[0], import.meta.url));
-      res.writeHead(200, {
+      enviarEstatico(req, res, 200, {
         'Content-Type': route[1] + '; charset=utf-8',
-        'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         'Content-Security-Policy':
           "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; media-src 'self' https:; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-      });
-      res.end(body);
+      }, body);
     } catch {
       res.writeHead(500);
       res.end('Falha ao abrir arquivo');

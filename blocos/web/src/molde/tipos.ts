@@ -1,4 +1,4 @@
-export type Variante = 'vitrine' | 'cinematico' | 'luz' | 'impacto';
+export type Variante = 'catalogo' | 'vitrine' | 'cinematico' | 'luz' | 'impacto';
 
 export type Conteudo = {
   igreja: string;
@@ -17,6 +17,8 @@ export type Conteudo = {
   corTexto: string;
   corNoEscuro: string;
   corNoClaro: string;
+  /** só no protótipo do catálogo: dados fictícios gerados no servidor */
+  blocos?: { titulo: string; itens: { titulo: string; subtitulo: string; hue: number; pecas: string[] }[] }[];
   programacao: { quando: string; titulo: string; detalhe?: string }[];
   perguntas: { p: string; r: string }[];
 };

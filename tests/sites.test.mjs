@@ -40,3 +40,15 @@ test('briefing dirigido: organiza texto e áudio sem inventar; recusa vazio', as
   await assert.rejects(() => organizarBriefing({}, { clientes, env: {} }), /Escreva algo/);
   assert.deepEqual(lerBriefing('{"igreja":5}').igreja, '');
 });
+
+import { blocosDemo } from '../src/sites/demo.mjs';
+import { variantesDe } from '../src/sites/montar.mjs';
+test('catálogo de demonstração: 5 departamentos x 10 kits e só a proposta de catálogo', () => {
+  const b = blocosDemo();
+  assert.equal(b.length, 5);
+  assert.ok(b.every((x) => x.itens.length === 10 && new Set(x.itens.map((i) => i.titulo)).size === 10));
+  assert.deepEqual(variantesDe({ catalogo: true }).map((v) => v[0]), ['catalogo']);
+  const c = conteudoDe(BriefSchema.parse({ ...base, catalogo: true }));
+  assert.equal(c.blocos.length, 5);
+  assert.ok(montarHtml(c, 'catalogo').includes('exemplo fictício'));
+});

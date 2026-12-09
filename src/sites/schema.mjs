@@ -1,5 +1,6 @@
 // Conteúdo de um site: o que o briefing entrega. Tudo é texto não confiável: validado aqui e escapado ao montar a página.
 import { z } from 'zod';
+import { blocosDemo } from './demo.mjs';
 
 const txt = (n) => z.string().trim().max(n).optional().default('');
 const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida: use o formato #RRGGBB.');
@@ -15,6 +16,7 @@ export const BriefSchema = z.object({
     return d.length <= 11 ? `55${d}` : d;
   }),
   cor: hex.optional().default('#E9A23B'),
+  catalogo: z.boolean().optional().default(false),
   campanha: z.string().regex(/^[a-z0-9-]{0,40}$/).optional().default(''),
   programacao: z.array(z.object({ quando: txt(40), titulo: z.string().trim().min(1).max(100), detalhe: txt(200) })).max(12).optional().default([]),
   perguntas: z.array(z.object({ p: z.string().trim().min(1).max(120), r: z.string().trim().min(1).max(400) })).max(8).optional().default([]),
@@ -42,5 +44,5 @@ export const textoSobre = (cor) => (contraste('#000000', cor) >= contraste('#fff
 /** Conteúdo final que o molde lê: brief validado + cores calculadas. */
 export function conteudoDe(brief, { imagem = '' } = {}) {
   const cor = brief.cor.toUpperCase();
-  return { ...brief, campanha: undefined, imagem: imagem || undefined, cor, corTexto: textoSobre(cor), corNoEscuro: ajustar(cor, FUNDO_ESCURO), corNoClaro: ajustar(cor, FUNDO_CLARO) };
+  return { ...brief, campanha: undefined, catalogo: undefined, blocos: brief.catalogo ? blocosDemo() : undefined, imagem: imagem || undefined, cor, corTexto: textoSobre(cor), corNoEscuro: ajustar(cor, FUNDO_ESCURO), corNoClaro: ajustar(cor, FUNDO_CLARO) };
 }

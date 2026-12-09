@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { Conteudo, Variante } from './tipos';
 
 const CURVA = 'ease-[cubic-bezier(0.16,1,0.3,1)]';
-const TEMAS: Record<Variante, { fundo: string; texto: string; suave: string; cartao: string; titulo: string; acento: 'corNoEscuro' | 'corNoClaro' }> = {
+const TEMAS: Record<Exclude<Variante, 'catalogo'>, { fundo: string; texto: string; suave: string; cartao: string; titulo: string; acento: 'corNoEscuro' | 'corNoClaro' }> = {
   vitrine: { fundo: 'bg-[#0a0b0f]', texto: 'text-[#f5f3ee]', suave: 'text-neutral-300', cartao: 'bg-white/[0.07] border-white/15', titulo: 'font-sans', acento: 'corNoEscuro' },
   cinematico: { fundo: 'bg-neutral-950', texto: 'text-neutral-50', suave: 'text-neutral-300', cartao: 'bg-white/[0.06] border-white/15', titulo: 'font-sans', acento: 'corNoEscuro' },
   luz: { fundo: 'bg-[#faf6ef]', texto: 'text-neutral-900', suave: 'text-neutral-700', cartao: 'bg-white border-neutral-200 shadow-sm', titulo: 'font-serif', acento: 'corNoClaro' },
@@ -18,7 +18,7 @@ function Revela({ estatico, children, delay = 0, className }: { estatico: boolea
   return estatico ? <div className={className}>{children}</div> : <BlurFade delay={delay} inView blur="14px" duration={0.7} className={className}>{children}</BlurFade>;
 }
 
-export function Site({ c, variante, estatico }: { c: Conteudo; variante: Variante; estatico: boolean }) {
+export function Site({ c, variante, estatico }: { c: Conteudo; variante: Exclude<Variante, 'catalogo'>; estatico: boolean }) {
   const t = TEMAS[variante];
   const acento = c[t.acento];
   const [rolou, setRolou] = useState(false);

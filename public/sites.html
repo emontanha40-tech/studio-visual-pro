@@ -19,6 +19,15 @@
     .st-prop ul{margin:0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
     .st-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
     .st-nota{font-size:13px;color:var(--muted)}
+    .st-duas{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+    @media(min-width:1180px){.st-duas{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.st-ao-vivo{position:sticky;top:16px}}
+    .st-ao-vivo{background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;min-width:0}
+    .st-ao-vivo .st-moldura{border-radius:12px;overflow:hidden;background:#0a0b0f;height:min(78vh,760px);display:grid;place-items:center}
+    .st-ao-vivo iframe{border:0;background:#0a0b0f;height:100%;width:100%;transition:width .4s cubic-bezier(.16,1,.3,1)}
+    .st-ao-vivo.cel iframe{width:390px;max-width:100%}
+    .st-ao-vivo .st-acoes select.ctl{width:auto;height:38px}
+    .st-ao-vivo strong{color:var(--ink)}.st-ao-vivo .st-acoes{gap:8px}.st-ao-vivo select.ctl{max-width:100%;min-width:0}
+    .st-vazio{color:#e5e7eb;padding:24px;text-align:center;font-size:14px}
     @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   </style>
 </head>
@@ -27,6 +36,7 @@
     <p class="eyebrow">Sites · bloco web</p>
     <h1>Escreva o básico e receba as propostas de site.</h1>
     <p class="muted">Cada proposta é testada antes: abre com duplo clique, cabe no celular e mostra tudo sem JavaScript. O site não recebe formulários; o contato é pelo WhatsApp.</p>
+    <div class="st-duas">
     <form id="st-form" class="st-bloco" novalidate>
       <details class="st-dirigido">
         <summary>Briefing dirigido: ditar, colar o pedido ou anexar um arquivo (a IA preenche o formulário)</summary>
@@ -42,6 +52,7 @@
         <div class="field"><label class="lbl" for="st-campanha">Arte de uma campanha (opcional)</label><select class="ctl" id="st-campanha"><option value="">Nenhuma: usar a imagem que eu enviar</option></select></div>
         <div class="field"><label class="lbl" for="st-igreja">Igreja ou ministério</label><input class="ctl" id="st-igreja" maxlength="80" required></div>
         <div class="field full"><label class="lbl" for="st-tema">Título do site</label><input class="ctl" id="st-tema" maxlength="120" required placeholder="Ex.: Semana Santa 2027"></div>
+        <div class="field full"><label class="check" style="display:flex;gap:10px;align-items:flex-start;margin:0"><input type="checkbox" id="st-catalogo" style="margin-top:4px"><span><strong>Vitrine de kits estilo Netflix (protótipo)</strong><br><span class="st-nota">Mostra 5 departamentos com 10 kits fictícios cada, capas animadas e destaque grande. Serve para ver como o catálogo ficaria.</span></span></label></div>
         <div class="field full"><label class="lbl" for="st-sub">Frase de apoio</label><input class="ctl" id="st-sub" maxlength="200"></div>
         <div class="field full"><label class="lbl" for="st-texto">Texto de apresentação (separe os parágrafos com uma linha em branco)</label><textarea class="ctl" id="st-texto" maxlength="1500" rows="4"></textarea></div>
         <div class="field full"><label class="lbl" for="st-versiculo">Versículo ou frase de destaque</label><input class="ctl" id="st-versiculo" maxlength="200"></div>
@@ -68,6 +79,16 @@
         <span class="st-nota" id="st-status" role="status" aria-live="polite"></span>
       </div>
     </form>
+    <div class="st-ao-vivo" id="st-vivo" role="complementary" aria-label="Prévia ao vivo">
+      <div class="st-acoes" style="margin-bottom:10px">
+        <strong>Ao vivo</strong>
+        <select class="ctl" id="st-vivo-var" aria-label="Estilo da prévia"></select>
+        <button type="button" class="btn btn-secondary" id="st-vivo-tela" aria-pressed="false">Ver no celular</button>
+        <span class="st-nota" id="st-vivo-status" role="status" aria-live="polite">Preencha a igreja e o título.</span>
+      </div>
+      <div class="st-moldura"><iframe id="st-vivo-frame" title="Prévia ao vivo do site" sandbox="allow-scripts allow-popups"></iframe></div>
+    </div>
+    </div>
     <section id="st-resultado" hidden aria-label="Propostas">
       <h2>Escolha uma proposta</h2>
       <div class="st-acoes"><button type="button" class="btn btn-secondary" id="st-celular" aria-pressed="false">Ver no computador</button><span class="st-nota">Todas usam o mesmo conteúdo. Para mudar algo, ajuste acima e gere de novo.</span></div>

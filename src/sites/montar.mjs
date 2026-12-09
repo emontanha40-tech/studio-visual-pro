@@ -7,7 +7,9 @@ import { createZip } from '../kit/zip.mjs';
 export const VARIANTES = [['vitrine', 'Vitrine (estilo Netflix)'], ['cinematico', 'Cinematográfico'], ['luz', 'Luz'], ['impacto', 'Impacto']];
 export const dirMolde = () => fileURLToPath(new URL('../../blocos/web/molde', import.meta.url));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const FUNDOS = { vitrine: ['#0a0b0f', '#f5f3ee'], cinematico: ['#0a0a0a', '#fafafa'], luz: ['#faf6ef', '#171717'], impacto: ['#0b0b10', '#ffffff'] };
+export const VARIANTE_CATALOGO = ['catalogo', 'Catálogo (estilo Netflix)'];
+export const variantesDe = (brief) => (brief?.catalogo ? [VARIANTE_CATALOGO] : VARIANTES);
+const FUNDOS = { catalogo: ['#0a0b0f', '#f5f3ee'], vitrine: ['#0a0b0f', '#f5f3ee'], cinematico: ['#0a0a0a', '#fafafa'], luz: ['#faf6ef', '#171717'], impacto: ['#0b0b10', '#ffffff'] };
 
 function semJs(c) {
   const zap = c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Olá! Quero saber mais sobre ${c.tema}.`)}` : '';
@@ -20,6 +22,7 @@ function semJs(c) {
     ...(c.texto ? c.texto.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`) : []),
     c.versiculo && `<blockquote>${esc(c.versiculo)}</blockquote>`,
     (c.local || c.endereco) && `<h2>Onde</h2><p>${esc(c.local)}${c.endereco ? `<br>${esc(c.endereco)}` : ''}</p>`,
+    c.blocos?.length && `<h2>Kits por departamento (exemplo fictício)</h2>${c.blocos.map((b) => `<h3>${esc(b.titulo)}</h3><ul>${b.itens.map((i) => `<li>${esc(i.titulo)} · ${esc(i.subtitulo)}</li>`).join('')}</ul>`).join('')}`,
     c.programacao.length && `<h2>Programação</h2><ol>${c.programacao.map((p) => `<li><strong>${esc(p.quando)}</strong> ${esc(p.titulo)}${p.detalhe ? ` · ${esc(p.detalhe)}` : ''}</li>`).join('')}</ol>`,
     c.perguntas.length && `<h2>Perguntas frequentes</h2>${c.perguntas.map((q) => `<details><summary>${esc(q.p)}</summary><p>${esc(q.r)}</p></details>`).join('')}`,
     zap && `<p><a href="${esc(zap)}">Falar no WhatsApp</a></p>`,
