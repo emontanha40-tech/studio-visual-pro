@@ -1,3 +1,4 @@
+import { montarQuem } from './quem.mjs';
 // Tela 09 · Gerador de Slides PRO
 import { montarChat, CSS_CHAT } from '/ceo-chat.mjs';
 const $ = (id) => document.getElementById(id);
@@ -196,6 +197,7 @@ async function gerar(novaVersao = false) {
     boasVindas: $('sp-boas').value, cor: $('sp-cor').value, duracaoMin: Number($('sp-duracao').value) || 20,
     anexos: [...anexos.filter((a) => a.id).map((a) => a.id), ...refs.map((m) => m.id)].slice(0, 12), preset: preset || undefined, direcao: $('sp-direcao').value,
   };
+  Object.assign(corpo, quem?.valores());
   if (logoId) corpo.logo = logoId;
   const pecas = kitMarcadas();
   if (pecas.length) {
@@ -285,14 +287,25 @@ try {
 } catch { /* ignora */ }
 guardarBriefing();
 
+// ---- De quem é: mesmo filtro do briefing do cliente. A logo oficial entra sozinha. ----
+let quem = null, temLogoOficial = false;
+const quemPronto = fetch('/api/iasd').then((r) => r.json()).then((o) => {
+  temLogoOficial = o.temLogoOficial;
+  quem = montarQuem($('sp-quem'), o, {
+    classeCampo: 'field', classeControle: 'ctl',
+    aoMudar: () => { const n = quem?.valores().nivel; $('sp-marca-campo').hidden = Boolean(n) && n !== 'igreja'; },
+  });
+}).catch(() => {});
+
 // ---- Preenchimento a partir do briefing do cliente (/?projeto=<id>): só preenche; quem gera é a equipe, depois de revisar ----
 const projetoId = new URLSearchParams(location.search).get('projeto');
 if (/^\d{1,9}$/.test(projetoId || '')) {
-  fetch(`/api/projetos/${projetoId}/prefill`).then((r) => r.json().then((j) => ({ r, j }))).then(({ r, j }) => {
+  quemPronto.then(() => fetch(`/api/projetos/${projetoId}/prefill`)).then((r) => r.json().then((j) => ({ r, j }))).then(({ r, j }) => {
     if (!r.ok) throw new Error(j.erro || 'Projeto não encontrado.');
     const c = j.campos, mapa = { tema: 'sp-tema', conteudo: 'sp-conteudo', publico: 'sp-publico', marca: 'sp-marca', direcao: 'sp-direcao', data: 'sp-k-data', local: 'sp-k-local' };
     for (const [k, id] of Object.entries(mapa)) if (c[k]) $(id).value = c[k];
     if (c.cor) $('sp-cor').value = c.cor;
+    quem?.definir(c);
     const aviso = document.createElement('p');
     aviso.className = 'sp-nota'; aviso.setAttribute('role', 'status');
     aviso.textContent = j.temBriefing
@@ -304,7 +317,7 @@ if (/^\d{1,9}$/.test(projetoId || '')) {
     return fetch(`/api/projetos/${projetoId}/importar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r2) => r2.json()).then((i) => {
         anexos.push(...(i.anexos || [])); desenhar();
-        if (i.logo) { logoId = i.logo; $('sp-logo-status').textContent = 'Logo do cliente pronta.'; }
+        if (i.logo && !(temLogoOficial && quem?.valores().nivel)) { logoId = i.logo; $('sp-logo-status').textContent = 'Logo do cliente pronta.'; }
         const n = (i.anexos?.length || 0) + (i.logo ? 1 : 0);
         if (n || i.pulados?.length) aviso.textContent += ` Arquivos do cliente incluídos: ${n}.${i.pulados?.length ? ` Não incluídos: ${i.pulados.join('; ')}.` : ''}`;
       });

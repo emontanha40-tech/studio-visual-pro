@@ -6,7 +6,9 @@ import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { BriefingSchema, RoteiroSchema, PECAS_MOVIMENTO } from './schema.mjs';
-import { carregarAnexo, SLIDES_DIR, variante, salvarImagemIa } from './media.mjs';
+import { carregarAnexo, salvarAnexo, SLIDES_DIR, variante, salvarImagemIa } from './media.mjs';
+import { quemE } from '../clientes/iasd.mjs';
+import { assinaturaOficial } from '../cerebro/logo-oficial.mjs';
 import { planejar, midiasDe, promptBaseLocal, provedoresDisponiveis, criarClientes } from './planner.mjs';
 import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } from './kit.mjs';
 import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
@@ -72,7 +74,18 @@ export async function gerarApresentacao(entrada, deps = {}) {
   const brutos = await Promise.all(b.anexos.map(carregarAnexo));
   const anexos = [];
   for (const a of brutos) anexos.push(await transcrever(a, deps, avisos));
-  const logoAnexo = b.logo ? await carregarAnexo(b.logo) : null;
+  // Regra da casa: pedido identificado usa a logo oficial com o nome de quem pede; logo anexada à mão tem prioridade.
+  const quem = quemE({ ...b, igreja: b.marca });
+  if (quem.nivel && quem.nivel !== 'igreja' && quem.assinatura) b.marca = quem.assinatura.slice(0, 40);
+  if (quem.orientacao) b.direcao = [b.direcao, quem.orientacao].filter(Boolean).join('. ');
+  let logoAnexo = b.logo ? await carregarAnexo(b.logo) : null;
+  if (!logoAnexo && quem.nivel) {
+    try {
+      const png = await assinaturaOficial(quem.assinatura, { dir: deps.cerebroDir || dirCerebro(env) });
+      if (png) logoAnexo = await carregarAnexo((await salvarAnexo(png, { nome: 'assinatura-oficial.png', mime: 'image/png', papel: 'logo' })).id);
+      else avisos.push('Logo oficial ainda não cadastrada no Cérebro: as peças saíram só com o nome.');
+    } catch (e) { avisos.push(`Logo oficial não aplicada: ${String(e.message).slice(0, 120)}`); }
+  }
   // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
   const modelos = brutos.filter((a) => a.uso === 'referencia');
   let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit

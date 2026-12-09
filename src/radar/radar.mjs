@@ -2,6 +2,7 @@
 // em série com pausa, para em 403/429, guarda só título, data, endereço, departamento e capa. NUNCA baixa os arquivos
 // dos kits (o servidor deles proíbe robôs), não coleta autor nem nada sobre pessoas e não lê redes sociais.
 // O que aprende vira UM item curto no Cérebro ("Radar oficial"), que nunca passa na frente do material da igreja.
+import { SEDES } from '../clientes/iasd.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +81,14 @@ export async function rodarRadar({ env = process.env, fetchImpl = globalThis.fet
       }
     } catch (e) { avisos.push(`${origem}: ${String(e.message).slice(0, 120)}`); }
   }
+  // Mapa de sedes: avisa quando o portal mostrar uma União, Associação ou Missão que o filtro ainda não tem.
+  let sedesNovas = [];
+  try {
+    const sedes = await pedir(`${BASES.noticias}/xtt-pa-sedes?per_page=100&_fields=slug,name`);
+    const conhecidas = new Set([...SEDES.map((x) => x.id), 'associacao-espirito-santense']);
+    sedesNovas = (Array.isArray(sedes) ? sedes : []).filter((x) => x?.slug && !conhecidas.has(x.slug)).map((x) => limpo(x.name)).slice(0, 10);
+    if (sedesNovas.length) avisos.push(`Sedes no portal fora do filtro: ${sedesNovas.join(', ')}.`);
+  } catch (e) { avisos.push(`sedes: ${String(e.message).slice(0, 120)}`); }
   // Itens já guardados sem capa ganham a capa quando ela aparece na resposta.
   const itens = [...novos, ...estado.itens.map((i) => (i.capa || !capas.get(i.link) ? i : { ...i, capa: capas.get(i.link) }))].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 400);
 
@@ -105,5 +114,5 @@ export async function rodarRadar({ env = process.env, fetchImpl = globalThis.fet
     await guardarTexto({ titulo: TITULO_RADAR, texto: resumir(itens, analises, agora), escopo: 'tudo' }, { dir: cerebroDir });
     for (const v of velhos) await remover(v.id, { dir: cerebroDir });
   }
-  return { novos: novos.length, total: itens.length, analises: analises.length - estado.analises.length, avisos };
+  return { sedesNovas, novos: novos.length, total: itens.length, analises: analises.length - estado.analises.length, avisos };
 }

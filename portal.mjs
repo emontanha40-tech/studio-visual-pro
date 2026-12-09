@@ -2,6 +2,7 @@
 // Não importa o motor, o acervo nem as chaves de IA; só o armazenamento de clientes. Não tem login: quem tem o link vê e edita
 // o briefing do projeto E o cadastro do cliente (responsável, WhatsApp, e-mail, cidade; o documento nunca é devolvido), que é
 // compartilhado entre os projetos dele. Por isso o link é pessoal, expira e pode ser revogado. Inválido/expirado/revogado = 404 igual.
+import { opcoesIASD } from './src/clientes/iasd.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { abrirClientes, MAX_ANEXO_BYTES } from './src/clientes/store.mjs';
 import { varrer } from './src/clientes/varredura.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-const ESTATICOS = { '/privacidade': ['portal/privacidade.html', 'text/html'], '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
+const ESTATICOS = { '/privacidade': ['portal/privacidade.html', 'text/html'], '/portal.mjs': ['portal/b.mjs', 'text/javascript'], '/quem.mjs': ['portal/quem.mjs', 'text/javascript'], '/portal.css': ['portal/b.css', 'text/css'] };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const HSTS = String(process.env.SVP_PORTAL_URL || '').startsWith('https://') ? { 'strict-transport-security': 'max-age=31536000' } : {};
 const CAB = { ...HSTS, 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' };
@@ -88,7 +89,7 @@ export function criarPortal({ store, env = process.env } = {}) {
         const token = m[1];
         const v = st.porToken(token);
         if (!v) { if (!invalidos(ip)) return json(res, 429, { erro: 'Muitas tentativas. Aguarde um minuto.' }); return json(res, 404, { erro: 'Link inválido ou expirado. Peça um novo link à equipe.' }); }
-        if (req.method === 'GET') return json(res, 200, { ok: true, projeto: v.titulo, editavel: v.editavel, cadastro: v.cadastro, anexos: v.anexos, briefing: v.briefing });
+        if (req.method === 'GET') return json(res, 200, { ok: true, projeto: v.titulo, editavel: v.editavel, cadastro: v.cadastro, anexos: v.anexos, briefing: v.briefing, opcoes: opcoesIASD() });
         if (req.method === 'POST') {
           if (!gravacoes(token)) return json(res, 429, { erro: 'Muitos envios. Aguarde um minuto.' });
           const r = st.salvarBriefingDoCliente(token, await corpo(req));

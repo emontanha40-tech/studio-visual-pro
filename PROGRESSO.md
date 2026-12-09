@@ -407,3 +407,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Kit base de evangelismo (2026-12-09)
 - Dono enviou o kit "Em Busca da Verdade" como referência direta: 9 peças no Cérebro; análise e lacunas em `docs/KIT-BASE-EVANGELISMO.md`. Cartão de decisão passou a ter endereço, telefone, e-mail e "convidado por". Prova de arte-mãe (Semana Santa 2027) enviada ao dono; ainda NÃO integrada ao motor.
+
+## De quem é: filtro de sedes, departamentos e logo oficial (2026-12-09)
+- Pedido do dono. Cadastro `src/clientes/iasd.mjs` (DSA, 8 Uniões, 62 Associações/Missões do portal oficial; departamentos e programações), filtro no briefing e na tela Criar, assinatura com a logo oficial enviada no Cérebro, radar avisa sede nova. Regras em `docs/REGRAS-IDENTIDADE-IASD.md`. Testado com logo de TESTE; falta o arquivo oficial e a conferência da lista pelo dono.

@@ -146,9 +146,10 @@ ${titleSvg}
     : centro ? filete(W / 2 - size * 0.8, ty - size * 0.15, size * 1.6) : filete(x0, ty - size * 0.2, size * 1.6);
 
   const lg = identity.logo_oficial; // logo oficial do cliente (como enviada) no lugar do nome em texto
-  const marcaH = Math.round(baseMax * 0.6);
+  const deitadaLogo = lg && lg.w / lg.h > 2.2; // assinatura com o nome ao lado: precisa de mais corpo para ser lida
+  const marcaH = Math.round(baseMax * (deitadaLogo ? 0.85 : 0.6));
   const marca = lg
-    ? (() => { const w = Math.min(Math.round(marcaH * (lg.w / lg.h)), Math.round(cw * 0.5)); return `<image href="${lg.uri}" x="${px(centro ? (W - w) / 2 : x0)}" y="${px(y0)}" width="${w}" height="${marcaH}" preserveAspectRatio="${centro ? 'xMidYMid' : 'xMinYMid'} meet"/>`; })()
+    ? (() => { const w = Math.min(Math.round(marcaH * (lg.w / lg.h)), Math.round(cw * (deitadaLogo ? 0.75 : 0.5))); return `<image href="${lg.uri}" x="${px(centro ? (W - w) / 2 : x0)}" y="${px(y0)}" width="${w}" height="${marcaH}" preserveAspectRatio="${centro ? 'xMidYMid' : 'xMinYMid'} meet"/>`; })()
     : `<text x="${px(tx)}"${anc} y="${px(y0 + baseMax * 0.32)}" font-family="${escapeXML(fTexto)}" font-weight="800" font-size="${Math.round(baseMax * 0.32)}" letter-spacing="4" fill="${c.accent}" stroke="${c.bg}" stroke-opacity=".55" stroke-width="${Math.max(3, Math.round(baseMax * 0.05))}" paint-order="stroke" stroke-linejoin="round">${escapeXML(cortarEmPalavra(identity.marca.toUpperCase(), 24))}</text>`;
 
   // Fundo próprio de cada disposição ('classico' mantém o fundo comum com a foto cheia).
