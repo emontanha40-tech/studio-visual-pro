@@ -79,7 +79,7 @@ export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assin
   const v = (d) => `linear-gradient(${d})`;
   const veu = {
     epico: larga ? v('90deg,rgba(7,12,32,0) 30%,rgba(7,12,32,.74) 62%,rgba(7,12,32,.84)') : v('180deg,rgba(7,12,32,.88),rgba(7,12,32,.55) 32%,rgba(7,12,32,0) 54%,rgba(7,12,32,0) 70%,rgba(7,12,32,.92)'),
-    editorial: larga ? v('90deg,rgba(10,10,14,.9),rgba(10,10,14,.6) 45%,rgba(10,10,14,0) 70%') : v('180deg,rgba(10,10,14,.35),rgba(10,10,14,0) 30%,rgba(10,10,14,.75) 62%,rgba(10,10,14,.96)'),
+    editorial: larga ? v('90deg,rgba(10,10,14,.9),rgba(10,10,14,.6) 45%,rgba(10,10,14,0) 70%') : v('180deg,rgba(10,10,14,.35),rgba(10,10,14,0) 30%,rgba(10,10,14,.78) 62%,rgb(10,10,14) 84%'),
     impacto: v('180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 30%'),
   }[estilo];
   const caixa = {
@@ -97,13 +97,14 @@ export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assin
     : `<div class="antes">${esc(c.antes)}</div><div class="palavra">${c.titulo.split(' ').map((p) => `<span>${esc(p)}</span>`).join('<br>')}</div>`;
   const rodape = cartaz ? `<div class="onde"><p><b>ONDE:</b> ${esc(local)}</p><p><b>QUANDO:</b> ${esc(data)}</p></div>` : '';
   return `<!doctype html><meta charset="utf-8"><style>${css}
-  html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:#0b1020}
-  .f{position:absolute;inset:0;${estilo === 'impacto' ? (larga ? 'right:46%;' : `bottom:${cartaz ? 48 : 36}%;`) : ''}background:url(${uri(larga ? a.larga : a.alta)}) center/cover}
+  html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${estilo === 'editorial' ? '#0a0a0e' : '#0b1020'}}
+  .f{position:absolute;inset:0;${estilo === 'impacto' ? (larga ? 'right:46%;' : `bottom:${cartaz ? 48 : 36}%;`) : estilo === 'editorial' && !larga ? 'top:-15%;bottom:15%;' : ''}background:url(${uri(larga ? a.larga : a.alta)}) center ${estilo === 'impacto' ? '84%' : 'center'}/cover}
   .v{position:absolute;inset:0;background:${veu}}
   .t{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;color:${tinta};font-family:M;gap:${u * 1.8}px;${caixa}}
   .selo{align-self:${estilo === 'epico' ? 'center' : 'flex-start'};border:${u * .18}px solid ${estilo === 'impacto' ? tinta : c.cor};border-radius:99px;padding:${u * .8}px ${u * 2.4}px;font-weight:700;font-size:${u * 2.1}px;letter-spacing:.32em;text-transform:uppercase}
   .antes{font:italic 500 ${u * 7.4}px/1.05 P}.palavra{${palavra};max-width:100%}.palavra span{display:inline-block;white-space:nowrap}
   .lockup{max-width:100%;max-height:${H * .32}px;object-fit:contain;align-self:${estilo === 'epico' ? 'center' : 'flex-start'}}
+  ${estilo === 'epico' ? '.data,.verso,.local,.antes{text-shadow:0 0 .35em rgba(7,12,32,.95),0 0 1.1em rgba(7,12,32,.9)}' : ''}
   .data{font-weight:800;font-size:${u * 3.5}px;letter-spacing:.05em;text-transform:uppercase}.verso{font:italic 400 ${u * 2.5}px/1.35 P;opacity:.92;text-wrap:balance}
   .local{font-weight:500;font-size:${u * 2.4}px;letter-spacing:.08em}
   .onde{position:absolute;left:7%;right:7%;bottom:9%;background:rgba(255,255,255,.94);color:#151821;border-radius:${u * 2}px;padding:${u * 2.4}px ${u * 3.4}px;font:500 ${u * 2.8}px M}.onde p{margin:${u}px 0}

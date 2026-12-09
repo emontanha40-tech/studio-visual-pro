@@ -410,3 +410,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## De quem é: filtro de sedes, departamentos e logo oficial (2026-12-09)
 - Pedido do dono. Cadastro `src/clientes/iasd.mjs` (DSA, 8 Uniões, 62 Associações/Missões do portal oficial; departamentos e programações), filtro no briefing e na tela Criar, assinatura com a logo oficial enviada no Cérebro, radar avisa sede nova. Regras em `docs/REGRAS-IDENTIDADE-IASD.md`. Testado com logo de TESTE; falta o arquivo oficial e a conferência da lista pelo dono.
+
+## Campanhas com kits prontos (2026-12-09)
+- Pedido do dono. `/campanhas` (menu): 7 campanhas padrão por departamento, 3 propostas (Épico, Editorial, Impacto) compostas da mesma arte, kit ZIP com feed, story, cartaz onde/quando, telão e backdrop (JPG/RGB), personalização por quem convida, e envio da arte oficial (fundo sem texto + título) que substitui a gerada. Artes-mãe geradas por IA (14 imagens, fora do medidor, ~US$ 0,94). Datas de Primavera e Natal a confirmar. Falta: agenda oficial completa, artes oficiais e decidir se a vitrine vira site público.
