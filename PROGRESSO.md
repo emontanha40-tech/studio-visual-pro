@@ -416,3 +416,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Agenda cruzada, base oficial e controle de qualidade (2026-12-09)
 - Pedido do dono. `/campanhas`: packs com base oficial ("Gerar todo o kit"), "adicionar a base", rascunho do motor bloqueado até aprovação, agenda cruzada por sede/departamento/mês com alerta de datas divergentes. Regras em `docs/CONTROLE-DE-QUALIDADE.md`. Base da Semana Santa 2027 baixada da página oficial a pedido do dono; agenda da ANP transcrita (78 eventos). Calendário da Associação Geral não lido (site recusou, 403).
+
+## Fiscal, kit em pastas, entrega e vitrine (2026-12-09)
+- Pedido do dono. Fiscal bloqueia kit reprovado; parecer por IA só orienta (deu 1 alarme falso no teste, ~US$ 0,05). Kit em 5 pastas, versão sem marcas de corte e cartaz/convite editáveis em PPTX. "Entregar o kit" em Pedidos (link por WhatsApp e e-mail, manual). Protótipo `/vitrine` (interno). Bases oficiais: 10 Dias de Clamor 2027 e OneVoice27, a partir dos links enviados pelo dono. Planos em `docs/PADRAO-DE-ENTREGA.md` e `docs/PLANO-COMERCIAL-E-SITES.md`. 243/243 testes. Sem revisão independente; PPTX não testado dentro do Canva.

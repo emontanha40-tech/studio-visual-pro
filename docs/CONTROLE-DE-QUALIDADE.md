@@ -9,7 +9,7 @@ Princípio: **nada inventado e nada genérico sai como "pronto"**. Na dúvida, o
 | 2 | Divergência | Duas fontes com datas diferentes aparecem lado a lado; ninguém escolhe sozinho | automático (`conflitos` em `src/campanhas/agenda.mjs`) |
 | 3 | Arte oficial primeiro | Existe arte da Divisão ou União: usar como veio, só preenchendo Local e Data | automático (`src/campanhas/base.mjs`) |
 | 4 | Rascunho | Arte criada pelo motor leva marca RASCUNHO e não gera kit sem aprovação da versão | automático (trava no servidor) |
-| 5 | Técnico | Resolução baixa é sinalizada; texto não estoura o campo oficial | automático na base; peças do motor: `src/kit/qa.mjs` |
+| 5 | Técnico | Arquivo abre; medida, proporção, sangria, dpi e nome conferidos; texto cabe no campo | automático e bloqueia o kit (`src/campanhas/fiscal.mjs`) |
 | 6 | Logos | IASD, departamento e campanha conferidas por pack; símbolo nunca redesenhado | conferência visível; aplicação das logos de departamento PENDENTE |
 | 7 | Aprovação humana | O dono é quem libera | botão Aprovar; sem login (rede privada) |
 
