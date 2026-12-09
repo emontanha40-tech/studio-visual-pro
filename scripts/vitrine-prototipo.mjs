@@ -3,6 +3,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, writeFile, rm, access } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BriefSchema } from '../src/sites/schema.mjs';
@@ -23,19 +24,49 @@ const TRAT = {
   suave: ',eq=saturation=.85:contrast=.96:brightness=.03',
   vivo: ',eq=saturation=1.3:contrast=1.08',
 };
-// Recorte 4:5. cx,cy = centro (fração), z = altura do recorte (fração da altura da imagem), t = tratamento.
-async function capa(nome, src, cx, cy, z, t = 'nat') {
-  const vf = `crop='min(iw,ih*${z}*0.8)':'min(ih,ih*${z})':'max(0,min(iw-min(iw,ih*${z}*0.8),iw*${cx}-min(iw,ih*${z}*0.8)/2))':'max(0,min(ih-min(ih,ih*${z}),ih*${cy}-min(ih,ih*${z})/2))',scale=520:650:flags=lanczos${TRAT[t]}`;
-  await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '4', path.join(img, `${nome}.jpg`)]);
+const NITIDEZ = ',unsharp=5:5:0.7:5:5:0';
+const TMP = path.join(dir, '.tmp');
+const AUTOR = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
+// Recorte 4:5 de uma arte (z = altura do recorte). Limita o zoom: abaixo disso a imagem de origem (768 px) fica mole.
+async function recorte(dest, src, cx, cy, z, t = 'nat', [W, H] = [1040, 1300]) {
+  const Wc = `min(iw,ih*${z}*0.8)`, Hc = `(${Wc}/0.8)`;
+  const vf = `crop='${Wc}':'${Hc}':'max(0,min(iw-${Wc},iw*${cx}-${Wc}/2))':'max(0,min(ih-${Hc},ih*${cy}-${Hc}/2))',scale=${W}:${H}:flags=lanczos${TRAT[t]}${NITIDEZ}`;
+  await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2', dest]);
+}
+async function largo(nome, src, { w = 1920, h = 1080, cx = 0.5, cy = 0.5, z = 1 } = {}) {
+  const vf = `crop='min(iw,ih*${z}*${w / h})':'min(ih,ih*${z})':'max(0,min(iw-min(iw,ih*${z}*${w / h}),iw*${cx}-min(iw,ih*${z}*${w / h})/2))':'max(0,min(ih-min(ih,ih*${z}),ih*${cy}-min(ih,ih*${z})/2))',scale=${w}:${h}:flags=lanczos`;
+  await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2', path.join(img, `${nome}.jpg`)]);
   return `${nome}.jpg`;
 }
-async function largo(nome, src, { w = 1600, h = 900, cx = 0.5, cy = 0.5, z = 1, t = 'nat' } = {}) {
-  const vf = `crop='min(iw,ih*${z}*${w / h})':'min(ih,ih*${z})':'max(0,min(iw-min(iw,ih*${z}*${w / h}),iw*${cx}-min(iw,ih*${z}*${w / h})/2))':'max(0,min(ih-min(ih,ih*${z}),ih*${cy}-min(ih,ih*${z})/2))',scale=${w}:${h}:flags=lanczos${TRAT[t]}`;
-  await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '5', path.join(img, `${nome}.jpg`)]);
+async function ajustar(nome, src, vf, q = 3) {   // reduz/recorta uma arte oficial SEM mexer na cor nem desenhar nada por cima
+  await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', String(q), path.join(img, `${nome}.jpg`)]);
   return `${nome}.jpg`;
 }
-async function retrato(nome, src, h = 900) {
-  await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', src, '-vf', `scale=-2:${h}:flags=lanczos`, '-frames:v', '1', '-q:v', '4', path.join(img, `${nome}.jpg`)]);
+// Capa com o NOME escrito na própria arte (como a Netflix): tipografia do SVP sobre a imagem, em Chromium.
+let navegador = null;
+async function capaComTitulo(nome, fundoJpg, titulo, { escala = 0.75, rodape = '' } = {}) {
+  navegador ||= await chromium.launch(process.env.SVP_CHROMIUM_PATH ? { executablePath: process.env.SVP_CHROMIUM_PATH } : {});
+  const letras = titulo.length;
+  const tam = letras <= 10 ? 156 : letras <= 18 ? 132 : 112;
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Playfair;src:url("file://${AUTOR}PlayfairDisplay-Variable.woff2");font-weight:400 900}
+@font-face{font-family:Mont;src:url("file://${AUTOR}Montserrat-Variable.woff2");font-weight:100 900}
+html,body{margin:0;width:1040px;height:1300px;background:#000;overflow:hidden}
+.f{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.s{position:absolute;inset:0;background:linear-gradient(0deg,rgba(6,6,10,.94) 0%,rgba(6,6,10,.72) 24%,rgba(6,6,10,.18) 52%,transparent 66%),linear-gradient(180deg,rgba(6,6,10,.35),transparent 18%)}
+.t{position:absolute;left:78px;right:78px;bottom:96px;text-align:center;color:#fff3d4}
+h1{font:800 ${tam}px/1.02 Playfair,serif;margin:0;text-wrap:balance;text-shadow:0 8px 46px rgba(0,0,0,.75);letter-spacing:-.01em}
+.o{width:150px;height:4px;margin:36px auto 0;background:linear-gradient(90deg,transparent,#e9c46a,transparent)}
+p{font:600 34px/1 Mont,sans-serif;letter-spacing:.34em;margin:28px 0 0;color:#e9c46a;text-transform:uppercase}
+</style><img class="f" src="file://${fundoJpg}"><div class="s"></div><div class="t"><h1>${esc(titulo)}</h1><div class="o"></div>${rodape ? `<p>${esc(rodape)}</p>` : ''}</div>`;
+  await mkdir(TMP, { recursive: true });
+  const arq = path.join(TMP, `${nome}.html`);
+  await writeFile(arq, html);
+  const pg = await navegador.newPage({ viewport: { width: 1040, height: 1300 }, deviceScaleFactor: escala });
+  await pg.goto(`file://${arq}`); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(150);
+  await pg.screenshot({ path: path.join(img, `${nome}.jpg`), type: 'jpeg', quality: 88 });
+  await pg.close();
   return `${nome}.jpg`;
 }
 
@@ -76,31 +107,51 @@ const SERIES = [
 ];
 const pecas = ['feed', 'story', 'WhatsApp', 'cartaz', 'telão', 'convite', 'backdrop'];
 
-await rm(img, { recursive: true, force: true }); await mkdir(img, { recursive: true });
-for (const f of [...SS.map((c) => mae(c, 'alta'))]) await access(f);   // falha cedo se a origem estiver errada
+await rm(dir, { recursive: true, force: true }); await mkdir(img, { recursive: true });
+await access(mae('semana-santa', 'alta'));   // falha cedo se a origem estiver errada
+const camp = async (nome, c, titulo, rodape = '2027') => {   // campanha do catálogo com a arte-mãe do SVP + nome escrito
+  await recorte(path.join(TMP, `${nome}.jpg`), A(c), 0.5, 0.5, 1); // arte-mãe inteira em 4:5
+  return capaComTitulo(nome, path.join(TMP, `${nome}.jpg`), titulo, { rodape });
+};
+await mkdir(TMP, { recursive: true });
 
-const blocos = [];
+// ---- Fileira 1: as campanhas reais do catálogo (arte OFICIAL onde existe; arte-mãe do SVP nas demais) ----
+const campanhas = [
+  { titulo: 'Semana Santa 2027', imagem: await ajustar('k1', base('semana-santa', 'dda6e48b458690b8'), 'scale=780:975:flags=lanczos', 2) },
+  { titulo: '10 Dias de Clamor 2027', imagem: await ajustar('k2', base('dez-dias', '543c0b64b6a1cfa2'), 'crop=2800:3500:350:0,scale=780:975:flags=lanczos', 2) },
+  { titulo: 'OneVoice27', imagem: await ajustar('k3', base('onevoice27', '31ce39bf73bd6210'), 'scale=780:975:flags=lanczos', 2) },
+  { titulo: 'Batismo da Primavera 2027', imagem: await camp('k4', 'primavera', 'Batismo da Primavera') },
+  { titulo: 'Missão Calebe 2027', imagem: await camp('k5', 'calebe', 'Missão Calebe') },
+  { titulo: 'Quebrando o Silêncio 2027', imagem: await camp('k6', 'quebrando-silencio', 'Quebrando o Silêncio') },
+  { titulo: 'Impacto Esperança 2027', imagem: await camp('k7', 'impacto-esperanca', 'Impacto Esperança') },
+  { titulo: 'Mutirão de Natal 2027', imagem: await camp('k8', 'mutirao-natal', 'Mutirão de Natal') },
+];
+const blocos = [{ titulo: 'Campanhas 2027', itens: campanhas }];
+
+// ---- Fileiras por departamento: séries FICTÍCIAS, recortes das artes-mãe, com o nome escrito na arte ----
 let n = 0;
 for (const [titulo, hue, itens] of SERIES) {
   const lista = [];
-  for (const [nome, fonte, cx, cy, z, t] of itens) {
+  for (const [nome, fonte, cx, cy, z0, t] of itens) {
     const src = Array.isArray(fonte) ? base(...fonte) : fonte;
-    lista.push({ titulo: nome, subtitulo: `Série fictícia · ${6 + (n % 6)} peças`, hue: (hue + lista.length * 11) % 360, pecas: pecas.slice(0, 3 + (n % 5)), imagem: await capa(`c${String(++n).padStart(2, '0')}`, src, cx, cy, z, t) });
+    const larga = String(src).endsWith('v1-larga');
+    const z = Math.max(z0, larga ? 0.88 : 0.55);
+    const id = `c${String(++n).padStart(2, '0')}`;
+    await recorte(path.join(TMP, `${id}.jpg`), src, cx, cy, z, t);
+    lista.push({ titulo: nome, hue: (hue + lista.length * 11) % 360, imagem: await capaComTitulo(id, path.join(TMP, `${id}.jpg`), nome) });
   }
   blocos.push({ titulo, itens: lista });
 }
 
-// Destaques: material REAL da base (artes oficiais 2027) e uma proposta do SVP.
+// ---- Destaques: arte principal NÍTIDA no tamanho máximo disponível + fundo em tela cheia (resolução original) ----
 const destaques = [
-  { titulo: 'Jesus faz tudo novo', chamada: 'Semana Santa 2027', subtitulo: 'Arte oficial da Divisão: feed, story, telão e vídeo de abertura prontos para a sua igreja.', bloco: 'Evangelismo', oficial: true, selo: 'Arte oficial 2027',
-    fundo: await largo('d1-fundo', base('semana-santa', 'e6532db088a8463f'), { z: 1 }), imagem: await retrato('d1-arte', base('semana-santa', 'dda6e48b458690b8')), pecas: ['feed', 'story', 'telão', 'vídeo em loop', 'sermões em PPTX'] },
-  { titulo: 'Nossa identidade em Jesus', chamada: '10 Dias de Clamor 2027', subtitulo: 'Arte oficial para a semana de oração: fundos de telão e arte quadrada para as redes.', bloco: 'Geral', oficial: true, selo: 'Arte oficial 2027',
-    lado: 'direita', fundo: await largo('d2-fundo', base('dez-dias', '3858ea6852b37bc6'), { z: 1 }), imagem: await retrato('d2-arte', base('dez-dias', '543c0b64b6a1cfa2')), pecas: ['arte quadrada', 'fundos de telão'] },
-  { titulo: 'Missão para todos', chamada: 'OneVoice27', subtitulo: 'Identidade oficial da comunicação mundial: banner, story e molduras para a sua igreja.', bloco: 'Comunicação', oficial: true, selo: 'Arte oficial 2027',
-    fundo: await largo('d3-fundo', base('onevoice27', '31ce39bf73bd6210'), { cy: .22, z: .45 }), imagem: await retrato('d3-arte', base('onevoice27', '31ce39bf73bd6210')), pecas: ['banner', 'story', 'molduras', 'logos'] },
-  { titulo: 'Batismo da Primavera', chamada: 'Proposta do SVP · rascunho', subtitulo: 'Arte criada pelo motor, ainda sem aprovação: serve para ver como uma campanha sem material oficial aparece na vitrine.', bloco: 'Evangelismo', oficial: false, selo: 'Rascunho do SVP',
-    fundo: await largo('d4-fundo', L('primavera'), { z: 1 }), imagem: await retrato('d4-arte', A('primavera')), pecas: ['feed', 'story', 'cartaz', 'telão'] },
+  { titulo: 'Semana Santa 2027', fundo: await ajustar('d1-fundo', base('semana-santa', 'e6532db088a8463f'), 'scale=1920:1080:flags=lanczos', 2), imagem: await ajustar('d1-arte', base('semana-santa', 'dda6e48b458690b8'), 'scale=1728:2160:flags=lanczos', 3), proporcao: 0.8 },
+  { titulo: '10 Dias de Clamor 2027', claro: true, fundo: await ajustar('d2-fundo', base('dez-dias', '126954404c64a52c'), 'scale=1920:1080:flags=lanczos', 2), imagem: await ajustar('d2-arte', base('dez-dias', '543c0b64b6a1cfa2'), 'scale=2000:2000:flags=lanczos', 3), proporcao: 1 },
+  { titulo: 'OneVoice27', fundo: await largo('d3-fundo', base('onevoice27', '31ce39bf73bd6210'), { cy: 0.2, z: 0.45 }), imagem: await ajustar('d3-arte', base('onevoice27', '31ce39bf73bd6210'), 'scale=1080:1350:flags=lanczos', 2), proporcao: 0.8 },
+  { titulo: 'Batismo da Primavera 2027', fundo: await largo('d4-fundo', L('primavera')), imagem: await capaComTitulo('d4-arte', path.join(TMP, 'k4.jpg'), 'Batismo da Primavera', { escala: 1, rodape: '2027' }), proporcao: 0.8 },
 ];
+await navegador?.close();
+await rm(TMP, { recursive: true, force: true });
 await writeFile(path.join(dir, 'catalogo.json'), JSON.stringify({ blocos, destaques }));
-await writeFile(path.join(dir, 'brief.json'), JSON.stringify(BriefSchema.parse({ igreja: 'Studio Visual Pro', tema: 'Vitrine de kits', subtitulo: 'Kits prontos para cada departamento da igreja.', cor: '#F2B94A', catalogo: true })));
-console.log('ok', ID, `${blocos.reduce((s, b) => s + b.itens.length, 0)} capas, ${destaques.length} destaques`);
+await writeFile(path.join(dir, 'brief.json'), JSON.stringify(BriefSchema.parse({ igreja: 'Studio Visual Pro', tema: 'Vitrine de kits', cor: '#F2B94A', catalogo: true })));
+console.log('ok', ID, `${blocos.reduce((s2, b) => s2 + b.itens.length, 0)} capas, ${destaques.length} destaques`);

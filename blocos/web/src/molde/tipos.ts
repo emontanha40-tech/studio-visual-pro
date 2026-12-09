@@ -17,10 +17,10 @@ export type Conteudo = {
   corTexto: string;
   corNoEscuro: string;
   corNoClaro: string;
-  /** só no protótipo do catálogo: dados fictícios gerados no servidor */
-  blocos?: { titulo: string; itens: { titulo: string; subtitulo: string; hue: number; pecas: string[]; imagem?: string }[] }[];
-  /** destaques do topo (material real da base) */
-  destaques?: { titulo: string; chamada: string; subtitulo: string; bloco: string; oficial: boolean; lado?: 'direita'; selo: string; fundo: string; imagem: string; pecas: string[] }[];
+  /** catálogo (vitrine): fileiras de capas; o título já vem escrito na própria arte */
+  blocos?: { titulo: string; itens: { titulo: string; imagem?: string; hue?: number }[] }[];
+  /** destaques do topo, deslizáveis: fundo em tela cheia + arte principal nítida */
+  destaques?: { titulo: string; fundo: string; imagem: string; proporcao: number; claro?: boolean }[];
   programacao: { quando: string; titulo: string; detalhe?: string }[];
   perguntas: { p: string; r: string }[];
 };

@@ -46,20 +46,18 @@
 /* ---------- Catálogo estilo Netflix ---------- */
 :root { --curva: cubic-bezier(0.16, 1, 0.3, 1); }
 [data-parado] *, [data-parado] *::before, [data-parado] *::after { animation: none !important; transition: none !important; }
-.cat-trilho { display: flex; gap: clamp(8px, 1.2vw, 16px); overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth; padding: 14px clamp(16px, 4vw, 56px) 34px; scroll-padding-inline: clamp(16px, 4vw, 56px); scrollbar-width: none; overscroll-behavior-x: contain; }
+.cat-trilho { display: flex; gap: clamp(8px, 1.1vw, 14px); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: clamp(16px, 4vw, 56px); padding: 14px clamp(16px, 4vw, 56px) 30px; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .cat-trilho::-webkit-scrollbar { display: none; }
-.cartaz { position: relative; flex: 0 0 clamp(138px, 15.5vw, 218px); aspect-ratio: 4 / 5; scroll-snap-align: start; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: #15161d; color: #fff; text-align: left; cursor: pointer; transform-origin: center; transition: transform 0.7s var(--curva), box-shadow 0.7s var(--curva); contain: layout paint; }
-.cartaz:hover, .cartaz:focus-visible, .cartaz.ativa { transform: translateY(-6px) scale(1.07); box-shadow: 0 26px 56px rgba(0, 0, 0, 0.65), 0 0 0 2px var(--acento, #f2b94a); z-index: 3; }
+/* Capa FIXA como na Netflix: o cartão não se move nem cresce; só a imagem dentro dele respira e o contorno acende. */
+.cartaz { position: relative; flex: 0 0 clamp(142px, 15.5vw, 226px); aspect-ratio: 4 / 5; scroll-snap-align: start; border: 0; padding: 0; border-radius: 8px; overflow: hidden; background: #15161d; color: #fff; cursor: pointer; transition: box-shadow 0.5s var(--curva); -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .cartaz:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.capa { position: absolute; inset: 0; background: linear-gradient(155deg, hsl(var(--h1) 68% 36%), hsl(var(--h2) 74% 13%)); }
-.capa-forma { position: absolute; width: 150%; aspect-ratio: 1; left: -25%; top: -12%; border-radius: 50%; background: radial-gradient(circle at 32% 32%, hsl(var(--h2) 92% 64% / 0.55), transparent 62%); transition: transform 1.6s var(--curva); will-change: transform; }
-.capa-luz { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.3) 50%, transparent 62%); transform: translateX(-130%); }
-.capa-letra { position: absolute; right: -4%; bottom: 14%; font: 800 clamp(96px, 12vw, 160px) / 1 Georgia, serif; opacity: 0.14; user-select: none; }
-.cartaz:hover .capa-forma, .cartaz:focus-visible .capa-forma, .cartaz.ativa .capa-forma, .capa.viva .capa-forma { transform: translate(9%, 11%) scale(1.3); }
-.cartaz:hover .capa-luz, .cartaz:focus-visible .capa-luz, .cartaz.ativa .capa-luz, .capa.viva .capa-luz { animation: cat-varre 2.6s var(--curva) infinite; }
-.cartaz-info { position: absolute; inset: auto 0 0; padding: 46px 12px 12px; background: linear-gradient(0deg, rgba(0, 0, 0, 0.9), transparent); display: grid; gap: 2px; }
-.cartaz-info strong { font-size: clamp(13px, 1.25vw, 16px); line-height: 1.2; text-wrap: balance; }
-.cartaz-info small { font-size: 12px; color: #d4d4d8; }
+@media (hover: hover) { .cartaz:hover { box-shadow: 0 0 0 2px var(--acento, #f2b94a), 0 18px 40px rgba(0, 0, 0, 0.55); } }
+.cartaz.ativa { box-shadow: 0 0 0 2px var(--acento, #f2b94a); }
+.capa { position: absolute; inset: 0; background: linear-gradient(155deg, hsl(var(--h1) 68% 36%), hsl(var(--h2) 74% 13%)); overflow: hidden; }
+.capa-forma { position: absolute; width: 150%; aspect-ratio: 1; left: -25%; top: -12%; border-radius: 50%; background: radial-gradient(circle at 32% 32%, hsl(var(--h2) 92% 64% / 0.55), transparent 62%); }
+.capa-luz { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.16) 50%, transparent 58%); transform: translateX(-130%); pointer-events: none; }
+@media (hover: hover) { .cartaz:hover .capa-luz { animation: cat-varre 2.8s var(--curva) infinite; } }
+.cartaz.ativa .capa-luz { animation: cat-varre 2.8s var(--curva) infinite; }
 .cat-seta { position: absolute; top: 14px; bottom: 34px; width: clamp(36px, 4vw, 56px); border: 0; color: #fff; background: linear-gradient(90deg, rgba(10, 11, 15, 0.85), transparent); opacity: 0; transition: opacity 0.4s var(--curva); font-size: 28px; cursor: pointer; z-index: 4; }
 .cat-seta.d { right: 0; transform: scaleX(-1); }
 .cat-seta.e { left: 0; }
@@ -72,8 +70,16 @@
 dialog.cat-dialogo { width: min(560px, 92vw); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 18px; background: #12131a; color: #f5f3ee; padding: 0; overflow: hidden; }
 dialog.cat-dialogo::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px); }
 dialog.cat-dialogo[open] { animation: cat-surge 0.6s var(--curva); }
-.capa.com-foto { background: #0d0e13; }
-.capa-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.02); transition: transform 7s var(--curva); will-change: transform; }
-.cartaz:hover .capa-foto, .cartaz:focus-visible .capa-foto, .cartaz.ativa .capa-foto, .capa.viva .capa-foto { transform: scale(1.16) translate(-2.5%, -1.5%); }
-.capa.com-foto .capa-luz { background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.16) 50%, transparent 58%); }
 .cat-clima-lento { animation: cat-clima 24s ease-out both; }
+
+.capa-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 9s var(--curva); will-change: transform; }
+@media (hover: hover) { .cartaz:hover .capa-foto { transform: scale(1.1); } }
+.cartaz.ativa .capa-foto { transform: scale(1.1); }
+.cat-pista { scroll-behavior: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.cat-slide .cat-conteudo { opacity: 0; transform: translate3d(0, 18px, 0); filter: blur(10px); transition: opacity 1.1s var(--curva), transform 1.1s var(--curva), filter 1.1s var(--curva); }
+.cat-slide.ativo .cat-conteudo { opacity: 1; transform: none; filter: blur(0); }
+[data-parado] .cat-slide .cat-conteudo { opacity: 1; transform: none; filter: none; }
+.cat-heroi-seta { position: absolute; top: 45%; width: 48px; height: 64px; border: 0; border-radius: 8px; background: rgba(10, 11, 15, 0.45); color: #fff; font-size: 30px; cursor: pointer; z-index: 10; opacity: 0; transition: opacity 0.4s var(--curva); backdrop-filter: blur(8px); }
+.cat-heroi-seta.e { left: 12px; } .cat-heroi-seta.d { right: 12px; transform: scaleX(-1); }
+section[aria-roledescription='carrossel']:hover .cat-heroi-seta, .cat-heroi-seta:focus-visible { opacity: 1; }
+@media (hover: none) { .cat-heroi-seta { display: none; } }

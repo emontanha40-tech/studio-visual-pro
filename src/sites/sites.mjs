@@ -94,7 +94,7 @@ export async function fiscalSite(conteudo, variante, imagem, { env = process.env
   try {
     for (const a of arquivos) { await mkdir(path.dirname(path.join(t, a.name)), { recursive: true }); await writeFile(path.join(t, a.name), a.data); }
     const peso = arquivos.reduce((s, a) => s + a.data.length, 0);
-    marca('Peso total do site', peso <= (extras.length ? 9 : 3) * 1024 * 1024, `${(peso / 1048576).toFixed(1)} MB`, false);
+    marca('Peso total do site', peso <= (extras.length ? 20 : 3) * 1024 * 1024, `${(peso / 1048576).toFixed(1)} MB`, false);
     const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({ timeout: 30000, ...(env.SVP_CHROMIUM_PATH ? { executablePath: env.SVP_CHROMIUM_PATH } : {}) });
     const url = `file://${path.join(t, 'index.html')}`;

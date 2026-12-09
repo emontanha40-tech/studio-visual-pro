@@ -50,7 +50,7 @@ test('catálogo de demonstração: 5 departamentos x 10 kits e só a proposta de
   assert.deepEqual(variantesDe({ catalogo: true }).map((v) => v[0]), ['catalogo']);
   const c = conteudoDe(BriefSchema.parse({ ...base, catalogo: true }));
   assert.equal(c.blocos.length, 5);
-  assert.ok(montarHtml(c, 'catalogo').includes('Kits por departamento (protótipo)'));
+  assert.ok(montarHtml(c, 'catalogo').includes('<h2>Kits</h2>'));
 });
 
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
