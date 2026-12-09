@@ -404,3 +404,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Dono enviou 23 artes: recortadas (sem interface do Instagram) e guardadas no Cérebro. Cérebro agora escolhe as 6 pelo tema do pedido. Padrões e OneVoice27 em itens de texto.
 - Pedidos mostra "Chegaram para criar" com leitura automática (campanha, o que falta); "Criar arte e kit" traz os arquivos do cliente (logo pelo nome). Não gera sozinho nem custa nada até o clique. 231/231.
 - PDF do guia OneVoice27 não baixado: bloqueado pela proteção de permissões da sessão.
+
+## Kit base de evangelismo (2026-12-09)
+- Dono enviou o kit "Em Busca da Verdade" como referência direta: 9 peças no Cérebro; análise e lacunas em `docs/KIT-BASE-EVANGELISMO.md`. Cartão de decisão passou a ter endereço, telefone, e-mail e "convidado por". Prova de arte-mãe (Semana Santa 2027) enviada ao dono; ainda NÃO integrada ao motor.
