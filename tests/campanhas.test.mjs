@@ -7,6 +7,7 @@ import { CAMPANHAS, ESTILOS, FORMATOS } from '../src/campanhas/catalogo.mjs';
 import { listarCampanhas, gerarArte, guardarOficial, htmlPeca, peca, aprovar, kitZip } from '../src/campanhas/campanhas.mjs';
 import { guardarBase, arquivoDe, packBase, funcaoDe } from '../src/campanhas/base.mjs';
 import { salvarAgenda, lerAgendas, cruzar, conflitos, departamentoDe } from '../src/campanhas/agenda.mjs';
+import { inspecionar, revisarTexto, conferirImagem, conferirAno, lerParecer } from '../src/campanhas/fiscal.mjs';
 import { departamentoPorId } from '../src/clientes/iasd.mjs';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
@@ -78,7 +79,8 @@ test('base oficial: guarda como veio, classifica, recusa formato estranho e mont
   assert.equal(item.alerta, 'baixa resolução');
   assert.deepEqual((await arquivoDe('semana-santa', item.chave, ctx)).data, PNG);
   const zip = await packBase('semana-santa', { local: 'Igreja Central' }, ctx);
-  assert.ok(zip.includes(Buffer.from('oficial/Arte_base.png')));
+  assert.ok(zip.includes(Buffer.from('1_Para_postar/Arte_base.png')));
+  assert.ok(zip.includes(Buffer.from('COMECE_AQUI.txt')));
   assert.equal(funcaoDe('Looping_-_Semana', 0, 0, 'mp4'), 'Vídeo: telão em loop');
   assert.equal(funcaoDe('Cartao_Decisao', 0, 0, 'pdf'), 'Cartão de decisão');
 });
@@ -98,4 +100,28 @@ test('agenda: valida, cruza por Divisão, União e sede, e aponta data divergent
   assert.equal(departamentoDe('Término do Maná'), 'ministerio-de-publicacoes');
   assert.match(conflitos(ags)['quebrando-silencio'], /28 de agosto.*16\/08/);
   assert.equal(conflitos(ags)['dez-dias'], undefined);
+});
+
+test('fiscal: pega arquivo quebrado, medida mentirosa, ano trocado e data impossível', async () => {
+  const ctx = await novoCtx();
+  await guardarBase('dez-dias', 'quebrado.pdf', Buffer.from('%PDF-1.4 cortado'), ctx);
+  await guardarBase('dez-dias', 'sermao.pptx', Buffer.from('PK\u0003\u0004 pela metade'), ctx);
+  await guardarBase('dez-dias', 'logo_inteiro.png', PNG, ctx);
+  const laudo = await inspecionar('dez-dias', {}, { ...ctx, campanha: CAMPANHAS.find((c) => c.id === 'dez-dias') });
+  assert.equal(laudo.situacao, 'reprovado');
+  const de = (n) => laudo.itens.find((i) => i.nome === n).situacao;
+  assert.deepEqual([de('quebrado.pdf'), de('sermao.pptx'), de('logo_inteiro.png')], ['reprovado', 'reprovado', 'ok']);
+
+  assert.match(conferirImagem({ nome: '1920x1080_x.png', funcao: 'Story', w: 1080, h: 1920 })[0].texto, /nome diz/);
+  assert.equal(conferirImagem({ nome: 'f.png', funcao: 'Feed', w: 300, h: 375 })[0].nivel, 'reprovado');
+  assert.match(conferirAno('Feed_10dias_2026.png', '2027')[0].texto, /2026/);
+  assert.deepEqual(conferirAno('1920x1080_arte_2027.png', '2027'), []);
+
+  const semana = CAMPANHAS.find((c) => c.id === 'semana-santa');
+  const niveis = (d) => revisarTexto(d, semana).map((m) => m.nivel);
+  assert.deepEqual(niveis({ local: 'Igreja Central', quando: '20 a 27 de março, 19h30' }), []);
+  assert.deepEqual(niveis({ local: 'Igreja Central', quando: '32 de março' }), ['reprovado']);
+  assert.deepEqual(niveis({ local: 'Igreja Central', quando: '20 de março de 2026' }), ['reprovado']);
+  assert.deepEqual(niveis({ local: 'Igreja  Central Central', quando: '20 de abril' }), ['atencao', 'atencao', 'atencao']);
+  assert.equal(lerParecer('```json\n{"nota": 12, "problemas": [{"peca":"a","problema":"b","gravidade":"x"}]}\n```').problemas[0].gravidade, 'media');
 });

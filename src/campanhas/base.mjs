@@ -27,8 +27,10 @@ const CAMPOS = {
 export function funcaoDe(nome, w, h, tipo) {
   const n = nome.toLowerCase();
   if (tipo === 'pptx') return 'Apresentação de sermão';
+  const especial = tipo === 'mp4' || tipo === 'pdf' ? null : [[/logo/, 'Logo'], [/moldura/, 'Moldura de story'], [/capa/, 'Capa de rede social'], [/banner/, 'Banner']].find(([re]) => re.test(n));
+  if (especial) return especial[1];
   if (tipo === 'mp4') return (/count|contagem|temporizador/.test(n) ? 'Vídeo: contagem regressiva' : /loop/.test(n) ? 'Vídeo: telão em loop' : /vinheta|teaser|abertura/.test(n) ? 'Vídeo: vinheta de abertura' : 'Vídeo');
-  const porNome = [[/cartaz/, 'Cartaz'], [/decis/, 'Cartão de decisão'], [/convite/, 'Convite'], [/sermon/, 'Sermonário'], [/estudo/, 'Estudo para pequeno grupo'],
+  const porNome = [[/cartaz/, 'Cartaz'], [/decis/, 'Cartão de decisão'], [/convite/, 'Convite'], [/sermon/, 'Sermonário'], [/estudo/, 'Estudo para pequeno grupo'], [/guia|orientac|manual/, 'Material'],
     [/story|stories/, 'Story'], [/feed/, 'Feed'], [/backdrop|fundo_de_palco/, 'Backdrop'], [/wind/, 'Wind banner'], [/fundo|telao|slide|^0\d\d/, 'Telão e fundo de slides']].find(([re]) => re.test(n));
   if (porNome) return porNome[1];
   if (tipo === 'pdf' || !w) return 'Material';
@@ -49,7 +51,7 @@ function medidas(b, tipo) {
 }
 
 // As artes aparecem primeiro; documentos e sermões por último.
-const ORDEM = ['Arte quadrada', 'Feed', 'Story', 'Cartaz', 'Convite', 'Cartão de decisão', 'Vídeo: vinheta de abertura', 'Vídeo: telão em loop', 'Vídeo: contagem regressiva', 'Vídeo', 'Telão e fundo de slides', 'Backdrop', 'Wind banner', 'Peça', 'Sermonário', 'Estudo para pequeno grupo', 'Material', 'Apresentação de sermão'];
+const ORDEM = ['Arte quadrada', 'Feed', 'Story', 'Moldura de story', 'Capa de rede social', 'Banner', 'Cartaz', 'Convite', 'Cartão de decisão', 'Vídeo: vinheta de abertura', 'Vídeo: telão em loop', 'Vídeo: contagem regressiva', 'Vídeo', 'Telão e fundo de slides', 'Backdrop', 'Wind banner', 'Peça', 'Logo', 'Sermonário', 'Estudo para pequeno grupo', 'Material', 'Apresentação de sermão'];
 const pasta = (dir, id) => path.join(dir, id, 'base');
 
 export async function listarBase(id, { dir }) {
@@ -89,8 +91,9 @@ export async function guardarBase(id, nome, buf, { dir, fonte = 'Enviado pelo pr
   const chave = createHash('sha1').update(base.toLowerCase()).digest('hex').slice(0, 16);
   const [w, h] = medidas(buf, tipo);
   const item = { chave, nome: `${base}.${tipo}`, tipo, w, h, bytes: buf.length, funcao: funcaoDe(base, w, h, tipo), fonte: String(fonte).slice(0, 200), em: new Date().toISOString(),
-    alerta: w && Math.min(w, h) < 1000 ? 'baixa resolução' : '' };
+    alerta: w && ['Arte quadrada', 'Feed', 'Story', 'Telão e fundo de slides'].includes(funcaoDe(base, w, h, tipo)) && Math.min(w, h) < 1000 ? 'baixa resolução' : '' };
   await writeFile(path.join(d, `${chave}.bin`), buf);
+  await rm(path.join(d, `${chave}.fiscal`), { force: true });
   await miniatura(buf, tipo, path.join(d, `${chave}.jpg`)).catch(() => {});
   await writeFile(path.join(d, `${chave}.json`), JSON.stringify(item));
   return item;
@@ -121,28 +124,119 @@ async function preencher(paginas) {
       await page.setViewportSize({ width: W, height: H });
       const caixa = ([x, y, w, h], texto) => `<div style="position:absolute;left:${x * W}px;top:${y * H}px;width:${w * W}px;height:${h * H}px;display:flex;align-items:center;font:600 ${h * H * 0.44}px Arial,sans-serif;color:${regra.cor};white-space:nowrap;overflow:hidden"><span>${esc(texto)}</span></div>`;
       await page.setContent(`<meta charset="utf-8"><body style="margin:0"><img src="data:image/png;base64,${png.toString('base64')}" style="display:block;width:${W}px;height:${H}px">${caixa(regra.local, local)}${caixa(regra.data, data)}`);
-      // Texto longo encolhe até caber no campo oficial.
-      await page.evaluate(() => { for (const s of document.querySelectorAll('span')) for (let i = 0; i < 30 && s.offsetWidth > s.parentElement.clientWidth; i += 1) s.parentElement.style.fontSize = `${parseFloat(s.parentElement.style.fontSize) * 0.94}px`; });
-      saida.push(await page.screenshot({ type: 'jpeg', quality: 94 }));
+      // Texto longo encolhe até caber no campo oficial. "escala" diz quanto encolheu; o fiscal reprova o que ficaria ilegível ou cortado.
+      const medida = await page.evaluate(() => {
+        let escala = 1, cabe = true;
+        for (const s of document.querySelectorAll('span')) {
+          const original = parseFloat(s.parentElement.style.fontSize);
+          for (let i = 0; i < 30 && s.offsetWidth > s.parentElement.clientWidth; i += 1) s.parentElement.style.fontSize = `${parseFloat(s.parentElement.style.fontSize) * 0.94}px`;
+          escala = Math.min(escala, parseFloat(s.parentElement.style.fontSize) / original);
+          cabe = cabe && s.offsetWidth <= s.parentElement.clientWidth + 1;
+        }
+        return { escala, cabe };
+      });
+      saida.push({ jpg: await page.screenshot({ type: 'jpeg', quality: 95 }), ...medida });
     }
     return saida;
   } finally { await browser.close(); }
 }
 
-/** Pack completo: os arquivos oficiais como vieram e, se houver local ou data, as peças com os campos preenchidos. */
+/** Geometria da página em pontos: tamanho e área final de corte (TrimBox). */
+export async function caixasPdf(buf, pagina = 1) {
+  const t = await mkdtemp(path.join(tmpdir(), 'box-'));
+  try {
+    await writeFile(path.join(t, 'a.pdf'), buf);
+    const { stdout } = await run('pdfinfo', ['-box', '-f', String(pagina), '-l', String(pagina), path.join(t, 'a.pdf')], { timeout: 60000 });
+    const tam = stdout.match(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/);
+    const caixa = (nome) => stdout.match(new RegExp(`${nome}:\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)`))?.slice(1).map(Number);
+    const total = Number(stdout.match(/^Pages:\s+(\d+)/m)?.[1] || 1);
+    const [w, h] = [Number(tam?.[1] || 0), Number(tam?.[2] || 0)];
+    return { w, h, paginas: total, trim: caixa('TrimBox') || [0, 0, w, h], bleed: caixa('BleedBox') || [0, 0, w, h] };
+  } finally { await rm(t, { recursive: true, force: true }); }
+}
+
+/** Recorta as marcas de corte e a sangria: é a versão para ver e compartilhar no celular. */
+async function aparar(imagem, ext, { w, h, trim: [x0, y0, x1, y1] }) {
+  const t = await mkdtemp(path.join(tmpdir(), 'ap-'));
+  try {
+    const origem = path.join(t, `o.${ext}`), destino = path.join(t, 's.jpg');
+    await writeFile(origem, imagem);
+    await run('ffmpeg', ['-nostdin', '-y', '-v', 'error', '-i', origem, '-vf', `crop=iw*${(x1 - x0) / w}:ih*${(y1 - y0) / h}:iw*${x0 / w}:ih*${(h - y1) / h}`, '-frames:v', '1', '-q:v', '2', destino], { timeout: 90000 });
+    return await readFile(destino);
+  } finally { await rm(t, { recursive: true, force: true }); }
+}
+
+/** Arquivo editável (abre no Canva, PowerPoint e Google Apresentações): arte oficial ao fundo, Local e Data como texto. */
+async function editavel(fundo, caixas, regra, { local, data }) {
+  const PptxGenJS = (await import('pptxgenjs')).default;
+  const { w, h, trim: [x0, y0, x1, y1] } = caixas;
+  const pptx = new PptxGenJS();
+  pptx.defineLayout({ name: 'PECA', width: (x1 - x0) / 72, height: (y1 - y0) / 72 });
+  pptx.layout = 'PECA';
+  const slide = pptx.addSlide();
+  slide.addImage({ data: `image/jpeg;base64,${fundo.toString('base64')}`, x: 0, y: 0, w: (x1 - x0) / 72, h: (y1 - y0) / 72 });
+  for (const [campo, texto] of [[regra.local, local || 'Local'], [regra.data, data || 'Data']]) {
+    const [cx, cy, cw, ch] = campo;
+    slide.addText(texto, { x: (cx * w - x0) / 72, y: (cy * h - (h - y1)) / 72, w: (cw * w) / 72, h: (ch * h) / 72, fontFace: 'Arial', bold: true, fontSize: Math.round(ch * h * 0.44), color: regra.cor.slice(1), margin: 0, valign: 'middle', fit: 'shrink' });
+  }
+  return Buffer.from(await pptx.write({ outputType: 'nodebuffer' }));
+}
+
+/** Peças com campos oficiais preenchidos (usado pelo pacote, pelo fiscal e pelo parecer visual). */
+export async function camposPreenchidos(id, { local = '', quando = '' }, { dir }) {
+  if (!local && !quando) return [];
+  const alvos = [];
+  for (const i of await listarBase(id, { dir })) {
+    const regra = (CAMPOS[id] || []).find((r) => r.se.test(i.nome));
+    if (!regra || i.tipo !== 'pdf') continue;
+    const { data } = await arquivoDe(id, i.chave, { dir });
+    alvos.push({ nome: i.nome.replace(/\.pdf$/, ''), regra, local, data: quando, pdf: data, caixas: await caixasPdf(data, regra.pagina), png: await paginaPng(data, regra.pagina, 300) });
+  }
+  const feitos = alvos.length ? await preencher(alvos) : [];
+  return alvos.map((a, k) => ({ ...a, ...feitos[k] }));
+}
+
+const PASTAS = { postar: '1_Para_postar', imprimir: '2_Para_imprimir', editar: '3_Para_editar', telao: '4_Telao_e_videos', estudo: '5_Pregacao_e_estudo' };
+const pastaDe = (i) => (i.tipo === 'pptx' || ['Sermonário', 'Estudo para pequeno grupo', 'Material'].includes(i.funcao) ? 'estudo'
+  : i.tipo === 'mp4' || i.funcao === 'Telão e fundo de slides' ? 'telao' : i.funcao === 'Logo' ? 'editar' : i.tipo === 'pdf' || ['Backdrop', 'Wind banner'].includes(i.funcao) ? 'imprimir' : 'postar');
+
+/** Kit em pastas simples. Arquivos oficiais entram como vieram; o SVP só acrescenta versões para celular e editáveis. */
 export async function packBase(id, { local = '', quando = '' }, { dir, nome = id }) {
   const itens = await listarBase(id, { dir });
   if (!itens.length) throw erro('Este evento ainda não tem base.', 409);
-  const arquivos = [], paraPreencher = [], grandes = [];
+  const arquivos = [], grandes = [];
+  const feitos = await camposPreenchidos(id, { local, quando }, { dir });
   for (const i of itens) {
     if (i.bytes > MAX_NO_ZIP) { grandes.push(i); continue; }
-    const data = (await arquivoDe(id, i.chave, { dir })).data;
-    arquivos.push({ name: `${/^Adaptado/.test(i.fonte) ? 'adaptado' : 'oficial'}/${i.nome}`, data });
+    const { data } = await arquivoDe(id, i.chave, { dir });
+    arquivos.push({ name: `${PASTAS[pastaDe(i)]}/${i.nome}`, data });
+    if (i.tipo !== 'pdf' || !['Cartaz', 'Convite', 'Cartão de decisão'].includes(i.funcao)) continue;
     const regra = (CAMPOS[id] || []).find((r) => r.se.test(i.nome));
-    if (regra && i.tipo === 'pdf' && (local || quando)) paraPreencher.push({ nome: i.nome.replace(/\.pdf$/, ''), regra, local, data: quando, png: await paginaPng(data, regra.pagina, 300) });
+    const caixas = await caixasPdf(data, 1);
+    for (let n = 1; n <= Math.min(caixas.paginas, 4); n += 1) {
+      if (regra?.pagina === n) continue; // a página com campos sai preenchida abaixo
+      arquivos.push({ name: `${PASTAS.postar}/${i.nome.replace(/\.pdf$/, '')}${caixas.paginas > 1 ? `_pagina${n}` : ''}.jpg`, data: await aparar(await paginaPng(data, n, 220), 'png', await caixasPdf(data, n)) });
+    }
   }
-  if (paraPreencher.length) (await preencher(paraPreencher)).forEach((jpg, k) => arquivos.push({ name: `preenchido/${paraPreencher[k].nome}_preenchido.jpg`, data: jpg }));
-  const leia = [`${nome}`, 'Pasta "oficial": arquivos da base, sem alteração. Pasta "adaptado": formatos que o SVP recortou da arte oficial.', grandes.length ? `Arquivos grandes, baixe um a um na tela: ${grandes.map((i) => i.nome).join(', ')}.` : '', paraPreencher.length ? 'Pasta "preenchido": campos Local e Data completados pelo SVP em JPG (conferir antes de imprimir; o convite preenchido é só o verso).' : 'Informe local e data na tela para receber as peças preenchidas.',
-    '', ...itens.map((i) => `- ${i.nome} (${i.funcao}${i.w ? `, ${i.w}x${i.h}` : ''}) · ${i.fonte}${i.alerta ? ` · ATENÇÃO: ${i.alerta}` : ''}`)].join('\n');
-  return createZip([...arquivos, { name: 'LEIA.txt', data: Buffer.from(leia, 'utf8') }]);
+  for (const f of feitos) {
+    arquivos.push({ name: `${PASTAS.postar}/${f.nome}_preenchido.jpg`, data: await aparar(f.jpg, 'jpg', f.caixas) });
+    arquivos.push({ name: `${PASTAS.imprimir}/${f.nome}_preenchido_com_sangria.jpg`, data: f.jpg });
+  }
+  // Editável: sai sempre para as peças com campos oficiais, preenchido ou não.
+  for (const i of itens) {
+    const regra = (CAMPOS[id] || []).find((r) => r.se.test(i.nome));
+    if (!regra || i.tipo !== 'pdf') continue;
+    const { data } = await arquivoDe(id, i.chave, { dir });
+    const caixas = await caixasPdf(data, regra.pagina);
+    arquivos.push({ name: `${PASTAS.editar}/${i.nome.replace(/\.pdf$/, '')}_editavel.pptx`, data: await editavel(await aparar(await paginaPng(data, regra.pagina, 220), 'png', caixas), caixas, regra, { local, data: quando }) });
+  }
+  const leia = [nome, '',
+    '1_Para_postar: imagens prontas para WhatsApp e redes. Abrem com um toque.',
+    '2_Para_imprimir: leve estes arquivos para a gráfica.',
+    '3_Para_editar: abra no Canva, PowerPoint ou Google Apresentações para trocar os textos.',
+    '4_Telao_e_videos: projetor e painel de LED.',
+    '5_Pregacao_e_estudo: sermões, estudos e guias.',
+    grandes.length ? `\nArquivos grandes (peça o link de cada um): ${grandes.map((i) => i.nome).join(', ')}.` : '',
+    '', 'Origem dos arquivos:', ...itens.map((i) => `- ${i.nome} (${i.funcao}${i.w ? `, ${i.w}x${i.h}` : ''}) · ${i.fonte}`)].join('\n');
+  return createZip([{ name: 'COMECE_AQUI.txt', data: Buffer.from(leia, 'utf8') }, ...arquivos.sort((a, b) => a.name.localeCompare(b.name))]);
 }

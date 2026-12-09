@@ -41,6 +41,7 @@ async function abrir(id) {
         p.linkAtivo ? el('button', { class: 'btn', type: 'button', onclick: async () => { await api(`/api/projetos/${p.id}/link/revogar`, {}); await abrir(c.id); } }, 'Revogar link') : null,
         el('button', { class: 'btn', type: 'button', onclick: () => briefings(p) }, 'Ver briefing'),
         el('a', { class: 'btn btn-primary', href: `/?projeto=${p.id}` }, 'Gerar a partir do briefing'),
+        el('button', { class: 'btn', type: 'button', onclick: () => entregar(c, p) }, 'Entregar o kit'),
         el('button', { class: 'btn', type: 'button', onclick: async () => { if (!confirm(`Excluir o projeto "${p.titulo}" com briefings e arquivos? Não tem volta.`)) return; try { await api(`/api/projetos/${p.id}/excluir`, {}); await abrir(c.id); } catch (x) { aviso(x.message); } } }, 'Excluir projeto')),
       el('div', { id: `cl-x-${p.id}` }))) : [el('p', { class: 'muted' }, 'Sem projetos.')]),
     el('form', { class: 'cl-form', onsubmit: async (e) => { e.preventDefault(); const t = e.target.titulo.value; try { await api(`/api/clientes/${id}/projetos`, { titulo: t }); await abrir(id); await lista(); } catch (x) { aviso(x.message); } } },
@@ -64,6 +65,25 @@ function cartaoLink(x, c, p, l) {
       el('a', { class: 'btn btn-primary', target: '_blank', rel: 'noopener', href: `https://wa.me/${fone(c.whatsapp)}?text=${encodeURIComponent(msg)}` }, 'Enviar pelo WhatsApp'),
       el('button', { class: 'btn', type: 'button', onclick: () => copiar(x.querySelector('textarea')) }, 'Copiar mensagem'),
       el('a', { class: 'btn', target: '_blank', rel: 'noopener', href: l.url }, 'Abrir como o cliente'))));
+}
+// Entrega manual: o link da pasta (Drive ou outro) vai por WhatsApp e, se houver e-mail no cadastro, também por e-mail.
+function entregar(c, p) {
+  const x = $(`cl-x-${p.id}`);
+  const campo = el('input', { type: 'url', placeholder: 'Cole aqui o link da pasta do kit (https://...)', 'aria-label': 'Link da pasta do kit' });
+  const saida = el('div', { class: 'cl-acoes' });
+  const montar = () => {
+    const url = campo.value.trim();
+    saida.replaceChildren();
+    if (!/^https:\/\/[^\s]+\.[^\s]+$/.test(url)) { saida.append(el('p', { class: 'muted' }, url ? 'O link precisa começar com https://' : 'Os botões aparecem quando o link for colado.')); return; }
+    const msg = `Olá${c.responsavel ? `, ${c.responsavel}` : ''}! O kit de "${p.titulo}" está pronto. Abra o link e comece pelo arquivo COMECE_AQUI: ${url}`;
+    saida.append(
+      el('a', { class: 'btn btn-primary', target: '_blank', rel: 'noopener', href: `https://wa.me/${fone(c.whatsapp)}?text=${encodeURIComponent(msg)}` }, 'Enviar pelo WhatsApp'),
+      c.email ? el('a', { class: 'btn', href: `mailto:${encodeURIComponent(c.email).replace('%40', '@')}?subject=${encodeURIComponent(`Kit pronto: ${p.titulo}`)}&body=${encodeURIComponent(msg)}` }, 'Enviar por e-mail')
+        : el('p', { class: 'muted' }, 'Sem e-mail no cadastro: o envio é só pelo WhatsApp.'));
+  };
+  campo.addEventListener('input', montar);
+  x.replaceChildren(el('div', { class: 'cl-link' }, campo, saida));
+  montar();
 }
 async function gerarLink(c, p) {
   try {

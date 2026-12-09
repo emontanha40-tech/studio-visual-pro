@@ -46,6 +46,46 @@ function enviarArquivos(c, lista, status) {
   };
 }
 
+const SITUACAO = { ok: 'Aprovado', atencao: 'Atenção', reprovado: 'Reprovado' };
+
+function mostrarLaudo(alvo, laudo) {
+  const linhas = [...laudo.textos.map((t) => `${SITUACAO[t.nivel]}: ${t.texto}`), ...laudo.itens.filter((i) => i.situacao !== 'ok').map((i) => `${SITUACAO[i.situacao]}: ${i.nome} · ${i.motivos.join('; ')}`)];
+  alvo.className = `cp-laudo ${laudo.situacao}`;
+  alvo.replaceChildren(el('strong', { textContent: `Fiscal: ${SITUACAO[laudo.situacao]}. ${laudo.resumo}` }), el('ul', {}, ...linhas.map((x) => el('li', { textContent: x }))),
+    el('small', { textContent: `Não verificado pelo fiscal: ${laudo.naoVerificado.join('; ')}.` }));
+}
+
+/** Testa antes; só baixa o kit definitivo se nada for reprovado. */
+function botoesDeKit(c) {
+  const laudo = el('div', { role: 'status' });
+  const testar = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Testar antes' });
+  const gerar = el('button', { type: 'button', className: 'btn btn-primary', textContent: 'Gerar todo o kit' });
+  const parecer = el('button', { type: 'button', className: 'btn btn-secondary', textContent: 'Parecer visual por IA (poucos centavos)' });
+  const rodar = async (baixar) => {
+    testar.disabled = gerar.disabled = true;
+    laudo.className = 'muted'; laudo.textContent = 'O fiscal está testando os arquivos. A primeira vez pode levar alguns minutos.';
+    try {
+      const r = await api(`/api/campanhas/${c.id}/teste?${consulta(c.id)}`);
+      mostrarLaudo(laudo, r);
+      if (baixar && r.situacao !== 'reprovado') el('a', { href: `/api/campanhas/${c.id}/pack?${consulta(c.id)}`, download: '' }).click();
+    } catch (e) { laudo.textContent = e.message; }
+    testar.disabled = gerar.disabled = false;
+  };
+  testar.addEventListener('click', () => rodar(false));
+  gerar.addEventListener('click', () => rodar(true));
+  parecer.addEventListener('click', async () => {
+    parecer.disabled = true; laudo.className = 'muted'; laudo.textContent = 'A IA está olhando as peças.';
+    try {
+      const r = await api(`/api/campanhas/${c.id}/parecer?${consulta(c.id)}`, { method: 'POST' });
+      laudo.className = `cp-laudo ${r.problemas.some((p) => p.gravidade === 'alta') ? 'reprovado' : r.problemas.length ? 'atencao' : 'ok'}`;
+      laudo.replaceChildren(el('strong', { textContent: `Parecer da IA: nota ${r.nota}. ${r.pecas.length} peças avaliadas.` }), el('ul', {}, ...r.problemas.map((p) => el('li', { textContent: `${p.gravidade}: ${p.peca} · ${p.problema}` }))),
+        el('small', { textContent: 'É uma segunda opinião e pode errar. Quem libera é você.' }));
+    } catch (e) { laudo.textContent = e.message; }
+    parecer.disabled = false;
+  });
+  return [el('div', { className: 'cp-acoes' }, gerar, testar, parecer, el('a', { className: 'btn btn-secondary', href: `/?campanha=${c.id}`, textContent: 'Criar personalizado' })), laudo];
+}
+
 function cartao(c) {
   const status = el('p', { className: 'muted', role: 'status' });
   const temBase = c.base.length > 0;
@@ -64,9 +104,7 @@ function cartao(c) {
       const capa = el('span', { className: 'cp-capa', textContent: i.tipo === 'pptx' ? 'PowerPoint' : '' });
       if (i.tipo !== 'pptx') capa.style.backgroundImage = `url("/api/campanhas/${c.id}/base/${i.chave}/mini")`;
       return el('a', { href: `/api/campanhas/${c.id}/base/${i.chave}`, target: '_blank', rel: 'noopener' }, capa, el('strong', { textContent: FUNCAO_CURTA(i) }), el('span', { className: 'muted', textContent: i.nome }));
-    })), el('div', { className: 'cp-acoes' },
-      el('a', { className: 'btn btn-primary', href: `/api/campanhas/${c.id}/pack?${consulta(c.id)}`, textContent: 'Gerar todo o kit' }),
-      el('a', { className: 'btn btn-secondary', href: `/?campanha=${c.id}`, textContent: 'Criar personalizado' }))];
+    })), ...botoesDeKit(c)];
   } else {
     const outra = el('button', { type: 'button', className: 'btn btn-secondary', textContent: c.pronta ? 'Outro rascunho (cerca de US$ 0,14)' : 'Criar rascunho (cerca de US$ 0,14)' });
     outra.addEventListener('click', async () => {
