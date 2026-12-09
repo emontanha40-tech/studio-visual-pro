@@ -1,12 +1,13 @@
 // Base oficial de cada evento: arquivos que o dono (ou a Divisão/União) forneceu. O motor usa como estão, sem redesenhar.
 // Só preenche os campos "Local" e "Data" que a própria arte oficial deixa em branco.
-import { readFile, writeFile, mkdir, readdir, rm, mkdtemp } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, rm, mkdtemp, rename } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createZip } from '../kit/zip.mjs';
+import { campanhaPorId } from './catalogo.mjs';
 
 const run = promisify(execFile);
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
@@ -15,6 +16,12 @@ const MIME = { png: 'image/png', jpg: 'image/jpeg', pdf: 'application/pdf', mp4:
 export const MAX_BASE = 200 * 1024 * 1024;
 const MAX_NO_ZIP = 30 * 1024 * 1024; // arquivo maior baixa sozinho: o ZIP é montado na memória do servidor
 const nomeLimpo = (n) => String(n || 'arquivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[^A-Za-z0-9._ -]+/g, ' ').replace(/\s+/g, '_').replace(/^[._-]+/, '').slice(0, 60) || 'arquivo';
+
+// Regra do dono: só entra material do ano da campanha (2027). "2048x2048" é medida, não ano.
+export function anoErrado(nome, ano) {
+  const achados = [...String(nome).matchAll(/(?<!\d|\dx)20[2-4]\d(?!\d|x\d)/gi)].map((x) => x[0]);
+  return ano && achados.length && !achados.includes(ano) ? achados[0] : '';
+}
 
 // Campos em branco das artes oficiais, em proporção da página: [x, y, largura, altura].
 const CAMPOS = {
@@ -85,6 +92,9 @@ export async function guardarBase(id, nome, buf, { dir, fonte = 'Enviado pelo pr
   const tipo = tipoDe(buf, String(nome || ''));
   if (!tipo) throw erro('Envie PNG, JPG, PDF, MP4 ou PowerPoint.');
   if (buf.length > MAX_BASE) throw erro('Arquivo acima de 200 MB.', 413);
+  const ano = campanhaPorId(id)?.iso?.[0].slice(0, 4);
+  const outro = anoErrado(nome, ano);
+  if (outro) throw erro(`Recusado: "${String(nome).slice(0, 80)}" é de ${outro}. Esta campanha só aceita material de ${ano}.`, 409);
   const d = pasta(dir, id);
   await mkdir(d, { recursive: true });
   const base = nomeLimpo(nome);
@@ -96,6 +106,17 @@ export async function guardarBase(id, nome, buf, { dir, fonte = 'Enviado pelo pr
   await rm(path.join(d, `${chave}.fiscal`), { force: true });
   await miniatura(buf, tipo, path.join(d, `${chave}.jpg`)).catch(() => {});
   await writeFile(path.join(d, `${chave}.json`), JSON.stringify(item));
+  return item;
+}
+
+/** Tira da base sem apagar: vai para "retirados", com o motivo. */
+export async function retirarBase(id, chave, motivo, { dir }) {
+  const { item } = await arquivoDe(id, chave, { dir });
+  const de = pasta(dir, id), para = path.join(dir, id, 'retirados');
+  await mkdir(para, { recursive: true });
+  for (const ext of ['bin', 'jpg', 'json']) await rename(path.join(de, `${chave}.${ext}`), path.join(para, `${chave}.${ext}`)).catch(() => {});
+  await rm(path.join(de, `${chave}.fiscal`), { force: true });
+  await writeFile(path.join(para, `${chave}.motivo.txt`), `${new Date().toISOString()} ${String(motivo || 'Retirado na tela').slice(0, 300)}\n`);
   return item;
 }
 

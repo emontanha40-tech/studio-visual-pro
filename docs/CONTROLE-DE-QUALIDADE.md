@@ -13,6 +13,12 @@ Princípio: **nada inventado e nada genérico sai como "pronto"**. Na dúvida, o
 | 6 | Logos | IASD, departamento e campanha conferidas por pack; símbolo nunca redesenhado | conferência visível; aplicação das logos de departamento PENDENTE |
 | 7 | Aprovação humana | O dono é quem libera | botão Aprovar; sem login (rede privada) |
 
+## Só material do ano da campanha (ordem do dono, 2026-12-09)
+Campanha de 2027 só aceita material de 2027. Nome com outro ano é recusado no envio e reprovado pelo fiscal.
+Peça sem ano no nome mas com data passada na arte (ex.: lançamento de setembro de 2026) é retirada na tela ("Retirar"):
+o fiscal **não lê texto dentro de imagem**, então isso depende de conferência visual. Ano de impressão dentro de um
+livro de 2027 ("Impressão 2026") e cronograma histórico dentro de guia não reprovam.
+
 ## Ainda não é garantido
 - Crítico visual por IA nas campanhas (existe no kit antigo, é pago e lento).
 - Conferência de CMYK, sangria e perfil ICC para gráfica.

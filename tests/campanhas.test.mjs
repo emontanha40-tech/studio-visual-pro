@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CAMPANHAS, ESTILOS, FORMATOS } from '../src/campanhas/catalogo.mjs';
 import { listarCampanhas, gerarArte, guardarOficial, htmlPeca, peca, aprovar, kitZip } from '../src/campanhas/campanhas.mjs';
-import { guardarBase, arquivoDe, packBase, funcaoDe } from '../src/campanhas/base.mjs';
+import { guardarBase, arquivoDe, packBase, funcaoDe, listarBase, retirarBase } from '../src/campanhas/base.mjs';
 import { salvarAgenda, lerAgendas, cruzar, conflitos, departamentoDe } from '../src/campanhas/agenda.mjs';
 import { inspecionar, revisarTexto, conferirImagem, conferirAno, lerParecer } from '../src/campanhas/fiscal.mjs';
 import { departamentoPorId } from '../src/clientes/iasd.mjs';
@@ -114,7 +114,8 @@ test('fiscal: pega arquivo quebrado, medida mentirosa, ano trocado e data imposs
 
   assert.match(conferirImagem({ nome: '1920x1080_x.png', funcao: 'Story', w: 1080, h: 1920 })[0].texto, /nome diz/);
   assert.equal(conferirImagem({ nome: 'f.png', funcao: 'Feed', w: 300, h: 375 })[0].nivel, 'reprovado');
-  assert.match(conferirAno('Feed_10dias_2026.png', '2027')[0].texto, /2026/);
+  assert.equal(conferirAno('Feed_10dias_2026.png', '2027')[0].nivel, 'reprovado');
+  assert.deepEqual(conferirAno('arte_2048x2048.png', '2027'), []);
   assert.deepEqual(conferirAno('1920x1080_arte_2027.png', '2027'), []);
 
   const semana = CAMPANHAS.find((c) => c.id === 'semana-santa');
@@ -124,4 +125,13 @@ test('fiscal: pega arquivo quebrado, medida mentirosa, ano trocado e data imposs
   assert.deepEqual(niveis({ local: 'Igreja Central', quando: '20 de março de 2026' }), ['reprovado']);
   assert.deepEqual(niveis({ local: 'Igreja  Central Central', quando: '20 de abril' }), ['atencao', 'atencao', 'atencao']);
   assert.equal(lerParecer('```json\n{"nota": 12, "problemas": [{"peca":"a","problema":"b","gravidade":"x"}]}\n```').problemas[0].gravidade, 'media');
+});
+
+test('só material de 2027 entra; o retirado sai da base sem ser apagado', async () => {
+  const ctx = await novoCtx();
+  await assert.rejects(guardarBase('dez-dias', 'Feed_10diasdeclamor_2026.png', PNG, ctx), /só aceita material de 2027/);
+  const item = await guardarBase('dez-dias', 'logo_2027.png', PNG, ctx);
+  await retirarBase('dez-dias', item.chave, 'teste', ctx);
+  assert.deepEqual(await listarBase('dez-dias', ctx), []);
+  assert.deepEqual(await readFile(path.join(ctx.dir, 'dez-dias', 'retirados', `${item.chave}.bin`)), PNG);
 });

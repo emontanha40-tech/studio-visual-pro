@@ -419,3 +419,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Fiscal, kit em pastas, entrega e vitrine (2026-12-09)
 - Pedido do dono. Fiscal bloqueia kit reprovado; parecer por IA só orienta (deu 1 alarme falso no teste, ~US$ 0,05). Kit em 5 pastas, versão sem marcas de corte e cartaz/convite editáveis em PPTX. "Entregar o kit" em Pedidos (link por WhatsApp e e-mail, manual). Protótipo `/vitrine` (interno). Bases oficiais: 10 Dias de Clamor 2027 e OneVoice27, a partir dos links enviados pelo dono. Planos em `docs/PADRAO-DE-ENTREGA.md` e `docs/PLANO-COMERCIAL-E-SITES.md`. 243/243 testes. Sem revisão independente; PPTX não testado dentro do Canva.
+
+## Só material 2027 (2026-12-09)
+- Ordem do dono. Envio de arquivo de outro ano é recusado; fiscal reprova; botão "Retirar" move para `retirados/`. Saíram 8 arquivos "2026" dos 10 Dias (mesma arte do pacote 2027; confirmar com o dono se quer restaurar) e 12 peças do lançamento de 05/09/2026 do OneVoice27. 244 testes.
