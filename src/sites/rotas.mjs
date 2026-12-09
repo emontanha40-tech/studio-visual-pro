@@ -3,6 +3,7 @@ import { createZip } from '../kit/zip.mjs';
 import { VARIANTES } from './montar.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { organizarBriefing } from './briefing.mjs';
 import { salvarSite, lerSite, guardarImagem, proposta, fiscalSite, listarSites, dirSites } from './sites.mjs';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8' };
@@ -34,6 +35,12 @@ export async function tratarSites(req, res, { pathname, env, sendJson, readJsonB
       ocupado = true;
       try { sendJson(res, 200, { ok: true, ...(await fn()) }); } finally { ocupado = false; }
     };
+    if (pathname === '/api/sites/briefing' && req.method === 'POST') {
+      const b = await readJsonBody(req, 21 * 1024 * 1024);
+      const audio = b.audio ? Buffer.from(String(b.audio), 'base64') : null;
+      sendJson(res, 200, { ok: true, ...(await organizarBriefing({ texto: String(b.texto || ''), audio, mime: String(b.mime || 'audio/mpeg') }, { env })) });
+      return true;
+    }
     if (pathname === '/api/sites' && req.method === 'POST') {
       const brutos = await readJsonBody(req, 64 * 1024);
       await gera(async () => { const { id } = await salvarSite(brutos, { dir, campanhasDir }); return propostas(id, { dir, env }); });

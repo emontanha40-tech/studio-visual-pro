@@ -51,7 +51,7 @@ function desenhar(r) {
       el('p', { className: 'st-nota', textContent: `Não verificado: ${f.naoVerificado.join('; ')}.` }));
   }));
   $('st-resultado').hidden = false;
-  $('st-gerar').textContent = 'Atualizar as 3 propostas';
+  $('st-gerar').textContent = 'Atualizar as propostas';
   requestAnimationFrame(escalar);
 }
 
@@ -66,7 +66,7 @@ addEventListener('resize', escalar);
 $('st-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const b = $('st-gerar'), st = $('st-status'); b.disabled = true;
-  st.textContent = 'Montando e testando as três propostas. Leva cerca de 20 segundos.';
+  st.textContent = 'Montando e testando as propostas. Leva cerca de 30 segundos.';
   try {
     const corpo = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(brief()) };
     let r = await api(siteId ? `/api/sites/${siteId}` : '/api/sites', corpo);
@@ -78,6 +78,25 @@ $('st-form').addEventListener('submit', async (e) => {
     desenhar(r);
     st.textContent = 'Prontas. Veja abaixo.';
     $('st-resultado').scrollIntoView({ block: 'start' });
+  } catch (x) { st.textContent = x.message; }
+  b.disabled = false;
+});
+
+// ---- Briefing dirigido ----
+const base64 = (arq) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.onerror = no; f.readAsDataURL(arq); });
+$('st-organizar').addEventListener('click', async () => {
+  const b = $('st-organizar'), st = $('st-org-status'); b.disabled = true; st.textContent = 'Lendo o pedido...';
+  try {
+    const txt = $('st-arqtxt').files[0];
+    const texto = [$('st-bruto').value, txt ? await txt.text() : ''].filter(Boolean).join('\n\n');
+    const au = $('st-audio').files[0];
+    const j = await api('/api/sites/briefing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto, audio: au ? await base64(au) : '', mime: au?.type || '' }) });
+    const c = j.campos, set = (id, v) => { if (v) $(id).value = v; };
+    set('st-igreja', c.igreja); set('st-tema', c.tema); set('st-sub', c.subtitulo); set('st-texto', c.texto); set('st-versiculo', c.versiculo);
+    set('st-data', c.data); set('st-horario', c.horario); set('st-local', c.local); set('st-endereco', c.endereco); set('st-whatsapp', c.whatsapp);
+    set('st-prog', c.programacao.map((p) => [p.quando, p.titulo, p.detalhe].join(' | ')).join('\n'));
+    set('st-perg', c.perguntas.map((q) => `${q.p} | ${q.r}`).join('\n'));
+    st.textContent = `Formulário preenchido (${j.provedor}). Revise: o que não foi dito ficou em branco.`;
   } catch (x) { st.textContent = x.message; }
   b.disabled = false;
 });

@@ -431,3 +431,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Novo: `src/sites/` (schema com contraste calculado, montagem, fiscal em Chromium, rotas), `public/sites.{html,mjs}`, molde React em `blocos/web/src/molde` (Magic UI + Aceternity, 3 visuais), React Bits ligado ao `components.json`. Brief → 3 propostas com prévia → fiscal → ZIP que abre com duplo clique.
 - Verificação: `npm run check` ok; suíte 243 ok, 0 falhas; fiscal aprovou as 3 propostas (computador, 390 px, `?static=true`, sem JavaScript, console limpo).
 - Pendente: `CATALOGO.md` dos três acervos; edição do conteúdo depois de gerado (hoje regera-se pelo formulário); revisão no iPhone; servidor precisa de `npm ci && npm run build` em `blocos/web` (ou levar a pasta `molde/` compilada); não publicado.
+
+## Sites: vitrine estilo Netflix e briefing dirigido (2026-12-09)
+- Ordem do dono: padrão do site com os recursos do SVP, os 3 acervos no bloco e a vitrine Netflix como base.
+- Feito: 4ª proposta "Vitrine (estilo Netflix)" no molde (arte inteira sobre fundo desfocado, trilho de cartões na programação); briefing dirigido em `/sites` (texto livre, arquivo .txt/.md e áudio → IA organiza os campos sem inventar; usa a regra `refino` do time de IAs e a transcrição existente); estilo de reserva sem JavaScript não vaza mais para o site animado; entrelinha dos títulos.
+- Verificação: `npm run check` e suíte; fiscal aprovou as 4 propostas; captura da vitrine em 1440 px conferida a olho.
+- Limites: o pedido do dono veio cortado ("estilo Netflix, de…"); IA do briefing só testada com simulação; sem preset de arquivo de molde (modelos/prompts comprados ainda não chegaram); sem edição pós-geração.

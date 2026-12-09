@@ -8,8 +8,7 @@
   <style>
     .st-bloco{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;margin:0 0 18px;min-width:0}
     .st-bloco h2{margin:0 0 4px;font-size:clamp(18px,2.2vw,24px)}
-    .st-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
-    @media(max-width:1000px){.st-grade{grid-template-columns:minmax(0,1fr)}}
+    .st-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px}
     .st-prop{border:1px solid var(--line);border-radius:18px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:10px;min-width:0}
     .st-prop h3{margin:0}
     .st-tela{position:relative;overflow:hidden;border-radius:12px;background:#111;height:540px}
@@ -26,9 +25,18 @@
 <body>
   <main>
     <p class="eyebrow">Sites · bloco web</p>
-    <h1>Escreva o básico e receba três propostas de site.</h1>
+    <h1>Escreva o básico e receba as propostas de site.</h1>
     <p class="muted">Cada proposta é testada antes: abre com duplo clique, cabe no celular e mostra tudo sem JavaScript. O site não recebe formulários; o contato é pelo WhatsApp.</p>
     <form id="st-form" class="st-bloco" novalidate>
+      <details class="st-dirigido">
+        <summary>Briefing dirigido: ditar, colar o pedido ou anexar um arquivo (a IA preenche o formulário)</summary>
+        <div class="form-grid">
+          <div class="field full"><label class="lbl" for="st-bruto">Pedido em texto livre</label><textarea class="ctl" id="st-bruto" rows="4" maxlength="12000" placeholder="Cole aqui a mensagem do cliente ou escreva a ideia."></textarea></div>
+          <div class="field"><label class="lbl" for="st-arqtxt">Arquivo de texto (.txt ou .md)</label><input class="ctl" id="st-arqtxt" type="file" accept=".txt,.md,text/plain"></div>
+          <div class="field"><label class="lbl" for="st-audio">Áudio (até 15 MB)</label><input class="ctl" id="st-audio" type="file" accept="audio/*"></div>
+        </div>
+        <div class="st-acoes"><button type="button" class="btn btn-secondary" id="st-organizar">Preencher o formulário com a IA</button><span class="st-nota" id="st-org-status" role="status" aria-live="polite">A IA só organiza o que foi dito. Confira tudo antes de gerar.</span></div>
+      </details>
       <h2>1. O que é</h2>
       <div class="form-grid">
         <div class="field"><label class="lbl" for="st-campanha">Arte de uma campanha (opcional)</label><select class="ctl" id="st-campanha"><option value="">Nenhuma: usar a imagem que eu enviar</option></select></div>
@@ -56,13 +64,13 @@
         </div>
       </details>
       <div class="st-acoes" style="margin-top:16px">
-        <button type="submit" class="btn btn-primary" id="st-gerar">Gerar as 3 propostas</button>
+        <button type="submit" class="btn btn-primary" id="st-gerar">Gerar as propostas</button>
         <span class="st-nota" id="st-status" role="status" aria-live="polite"></span>
       </div>
     </form>
     <section id="st-resultado" hidden aria-label="Propostas">
       <h2>Escolha uma proposta</h2>
-      <div class="st-acoes"><button type="button" class="btn btn-secondary" id="st-celular" aria-pressed="false">Ver no computador</button><span class="st-nota">As três usam o mesmo conteúdo. Para mudar algo, ajuste acima e gere de novo.</span></div>
+      <div class="st-acoes"><button type="button" class="btn btn-secondary" id="st-celular" aria-pressed="false">Ver no computador</button><span class="st-nota">Todas usam o mesmo conteúdo. Para mudar algo, ajuste acima e gere de novo.</span></div>
       <div class="st-grade" id="st-grade"></div>
     </section>
   </main>

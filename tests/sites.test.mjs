@@ -27,3 +27,16 @@ test('HTML escapa conteúdo do cliente e mostra o texto sem JavaScript', () => {
   assert.ok(html.includes('<p>Olá</p>'));
   assert.ok(!/<\/script>[^]*<\/script>[^]*<\/script>[^]*<\/script>/.test(html.replace(/<script src[^>]*><\/script>/, '')) );
 });
+
+import { organizarBriefing, lerBriefing } from '../src/sites/briefing.mjs';
+test('briefing dirigido: organiza texto e áudio sem inventar; recusa vazio', async () => {
+  const resp = JSON.stringify({ igreja: 'IASD Central', tema: 'Semana Santa', data: '', programacao: [{ quando: 'Sex', titulo: 'Abertura' }], perguntas: [] });
+  const clientes = { gemini: async ({ user }) => { assert.ok(user.includes('falado no áudio')); return '```json\n' + resp + '\n```'; } };
+  const r = await organizarBriefing({ texto: 'Pedido', audio: Buffer.from('x') }, { clientes, transcrever: async () => ({ texto: 'falado no áudio' }), env: {} });
+  assert.equal(r.campos.igreja, 'IASD Central');
+  assert.equal(r.campos.data, '');
+  assert.equal(r.campos.programacao.length, 1);
+  assert.equal(r.transcricao, 'falado no áudio');
+  await assert.rejects(() => organizarBriefing({}, { clientes, env: {} }), /Escreva algo/);
+  assert.deepEqual(lerBriefing('{"igreja":5}').igreja, '');
+});

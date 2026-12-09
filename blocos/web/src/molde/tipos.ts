@@ -1,4 +1,4 @@
-export type Variante = 'cinematico' | 'luz' | 'impacto';
+export type Variante = 'vitrine' | 'cinematico' | 'luz' | 'impacto';
 
 export type Conteudo = {
   igreja: string;

@@ -8,6 +8,7 @@ import type { Conteudo, Variante } from './tipos';
 
 const CURVA = 'ease-[cubic-bezier(0.16,1,0.3,1)]';
 const TEMAS: Record<Variante, { fundo: string; texto: string; suave: string; cartao: string; titulo: string; acento: 'corNoEscuro' | 'corNoClaro' }> = {
+  vitrine: { fundo: 'bg-[#0a0b0f]', texto: 'text-[#f5f3ee]', suave: 'text-neutral-300', cartao: 'bg-white/[0.07] border-white/15', titulo: 'font-sans', acento: 'corNoEscuro' },
   cinematico: { fundo: 'bg-neutral-950', texto: 'text-neutral-50', suave: 'text-neutral-300', cartao: 'bg-white/[0.06] border-white/15', titulo: 'font-sans', acento: 'corNoEscuro' },
   luz: { fundo: 'bg-[#faf6ef]', texto: 'text-neutral-900', suave: 'text-neutral-700', cartao: 'bg-white border-neutral-200 shadow-sm', titulo: 'font-serif', acento: 'corNoClaro' },
   impacto: { fundo: 'bg-[#0b0b10]', texto: 'text-white', suave: 'text-neutral-200', cartao: 'bg-white/10 border-white/25', titulo: 'font-sans uppercase tracking-tight', acento: 'corNoEscuro' },
@@ -37,7 +38,8 @@ export function Site({ c, variante, estatico }: { c: Conteudo; variante: Variant
   const zap = c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Olá! Quero saber mais sobre ${c.tema}.`)}` : '';
   const frase = [c.tema, c.data, c.local].filter(Boolean).join('   •   ');
   const botao = cn('inline-flex min-h-12 items-center justify-center rounded-xl px-6 font-bold transition-[transform,box-shadow] duration-[400ms] hover:-translate-y-0.5 active:translate-y-0 active:scale-[.98] focus-visible:outline-3 focus-visible:outline-offset-4', CURVA);
-  const titulo = cn('text-balance leading-[1.02] font-extrabold', t.titulo);
+  const titulo = cn('text-balance font-extrabold', t.titulo);
+  const entre = { lineHeight: 1.05 };
   const secao = 'mx-auto w-full max-w-5xl px-5 py-[clamp(56px,8vw,104px)]';
 
   return (
@@ -52,12 +54,14 @@ export function Site({ c, variante, estatico }: { c: Conteudo; variante: Variant
 
         <main id="conteudo">
           <section className="relative isolate flex min-h-[92vh] items-center overflow-hidden pt-24 pb-12">
+            {variante === 'vitrine' && c.imagem && <img aria-hidden alt="" src={`imagens/${c.imagem}`} className="absolute inset-[-60px] -z-20 h-[calc(100%+120px)] w-[calc(100%+120px)] max-w-none object-cover opacity-70 blur-[46px] saturate-[1.2]" />}
+            {variante === 'vitrine' && <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,11,15,.9),rgba(10,11,15,.45)),linear-gradient(0deg,#0a0b0f,transparent_40%)]" />}
             {variante === 'cinematico' && <Spotlight className="-top-40 left-0 md:-top-20 md:left-60" fill={acento} />}
             {variante === 'impacto' && <div aria-hidden className="absolute inset-0 -z-10 opacity-40" style={{ background: `radial-gradient(60% 60% at 80% 10%, ${c.cor}, transparent)` }} />}
             <div className={cn('mx-auto grid w-full max-w-6xl items-center gap-10 px-5', c.imagem ? 'md:grid-cols-[1.1fr_1fr]' : 'text-center')}>
               <div className="min-w-0">
                 <Revela estatico={estatico}><p className="mb-3 font-bold" style={{ color: acento }}>{quando || c.igreja}</p></Revela>
-                <Revela estatico={estatico} delay={0.13}><h1 className={cn(titulo, 'text-[clamp(2.4rem,7vw,5.5rem)]')}>{c.tema}</h1></Revela>
+                <Revela estatico={estatico} delay={0.13}><h1 style={entre} className={cn(titulo, 'text-[clamp(2.4rem,7vw,5.5rem)]')}>{c.tema}</h1></Revela>
                 {c.subtitulo && <Revela estatico={estatico} delay={0.26}><p className={cn('mt-5 max-w-[46ch] text-pretty text-lg', t.suave, !c.imagem && 'mx-auto')}>{c.subtitulo}</p></Revela>}
                 <Revela estatico={estatico} delay={0.39} className={cn('mt-8 flex flex-wrap gap-3', !c.imagem && 'justify-center')}>
                   {zap && <a href={zap} className={botao} style={{ background: c.cor, color: c.corTexto, boxShadow: `0 10px 34px -10px ${c.cor}` }}>Quero participar</a>}
@@ -90,7 +94,7 @@ export function Site({ c, variante, estatico }: { c: Conteudo; variante: Variant
           {(quando || c.local || c.endereco) && (
             <section className={secao} aria-labelledby="onde">
               <Revela estatico={estatico}>
-                <h2 id="onde" className={cn(titulo, 'mb-6 text-[clamp(1.8rem,4vw,3rem)]')}>Quando e onde</h2>
+                <h2 style={entre} id="onde" className={cn(titulo, 'mb-6 text-[clamp(1.8rem,4vw,3rem)]')}>Quando e onde</h2>
                 <div className={cn('grid gap-4 rounded-2xl border p-6 md:grid-cols-2', t.cartao)}>
                   {quando && <div><p className={cn('text-sm', t.suave)}>Quando</p><p className="text-2xl font-bold">{quando}</p></div>}
                   {(c.local || c.endereco) && <div><p className={cn('text-sm', t.suave)}>Onde</p><p className="text-2xl font-bold">{c.local}</p>{c.endereco && <p className={t.suave}>{c.endereco}</p>}</div>}
@@ -102,11 +106,11 @@ export function Site({ c, variante, estatico }: { c: Conteudo; variante: Variant
 
           {c.programacao.length > 0 && (
             <section className={secao} aria-labelledby="prog">
-              <h2 id="prog" className={cn(titulo, 'mb-8 text-[clamp(1.8rem,4vw,3rem)]')}>Programação</h2>
-              <ol className="grid gap-4">
+              <h2 style={entre} id="prog" className={cn(titulo, 'mb-8 text-[clamp(1.8rem,4vw,3rem)]')}>Programação</h2>
+              <ol className={variante === 'vitrine' ? '-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4' : 'grid gap-4'}>
                 {c.programacao.map((p, i) => (
                   <li key={i}><Revela estatico={estatico} delay={0.05 * i}>
-                    <div className={cn('grid gap-1 rounded-2xl border p-5 md:grid-cols-[170px_1fr] md:gap-6', t.cartao)}>
+                    <div className={cn('rounded-2xl border p-5', t.cartao, variante === 'vitrine' ? 'flex min-h-48 w-[min(78vw,280px)] shrink-0 snap-start flex-col justify-end gap-1 transition-transform duration-500 hover:-translate-y-1.5 hover:scale-[1.03]' : 'grid gap-1 md:grid-cols-[170px_1fr] md:gap-6', CURVA)}>
                       <p className="font-bold" style={{ color: acento }}>{p.quando}</p>
                       <div><h3 className="text-xl font-bold">{p.titulo}</h3>{p.detalhe && <p className={t.suave}>{p.detalhe}</p>}</div>
                     </div>
@@ -118,7 +122,7 @@ export function Site({ c, variante, estatico }: { c: Conteudo; variante: Variant
 
           {c.perguntas.length > 0 && (
             <section className={secao} aria-labelledby="duv">
-              <h2 id="duv" className={cn(titulo, 'mb-8 text-[clamp(1.8rem,4vw,3rem)]')}>Perguntas frequentes</h2>
+              <h2 style={entre} id="duv" className={cn(titulo, 'mb-8 text-[clamp(1.8rem,4vw,3rem)]')}>Perguntas frequentes</h2>
               <div className="grid gap-3">
                 {c.perguntas.map((q, i) => (
                   <details key={i} className={cn('group rounded-xl border p-5', t.cartao)}>

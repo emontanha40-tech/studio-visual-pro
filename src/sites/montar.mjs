@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createZip } from '../kit/zip.mjs';
 
-export const VARIANTES = [['cinematico', 'Cinematográfico'], ['luz', 'Luz'], ['impacto', 'Impacto']];
+export const VARIANTES = [['vitrine', 'Vitrine (estilo Netflix)'], ['cinematico', 'Cinematográfico'], ['luz', 'Luz'], ['impacto', 'Impacto']];
 export const dirMolde = () => fileURLToPath(new URL('../../blocos/web/molde', import.meta.url));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const FUNDOS = { cinematico: ['#0a0a0a', '#fafafa'], luz: ['#faf6ef', '#171717'], impacto: ['#0b0b10', '#ffffff'] };
+const FUNDOS = { vitrine: ['#0a0b0f', '#f5f3ee'], cinematico: ['#0a0a0a', '#fafafa'], luz: ['#faf6ef', '#171717'], impacto: ['#0b0b10', '#ffffff'] };
 
 function semJs(c) {
   const zap = c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Olá! Quero saber mais sobre ${c.tema}.`)}` : '';
@@ -39,7 +39,7 @@ export function montarHtml(c, variante) {
 <title>${esc(c.tema)} · ${esc(c.igreja)}</title>
 <meta name="description" content="${esc((c.subtitulo || c.texto || c.tema).slice(0, 150))}">
 <link rel="stylesheet" href="molde.css">
-<style>html{background:${fundo}}body{margin:0;background:${fundo};color:${texto};font:18px/1.6 system-ui,sans-serif}#root>*{max-width:46rem;margin-inline:auto;padding:1rem 1.25rem}#root img{max-width:100%;height:auto}#root a{color:${c.cor}}</style>
+<style>html{background:${fundo}}body{margin:0;background:${fundo};color:${texto};font:18px/1.6 system-ui,sans-serif}html:not(.js) #root>*{max-width:46rem;margin-inline:auto;padding:1rem 1.25rem}html:not(.js) #root img{max-width:100%;height:auto}html:not(.js) #root a{color:${c.cor}}</style>
 </head>
 <body>
 <div id="root">
