@@ -54,7 +54,7 @@ function cartao(c) {
   const arq = el('input', { type: 'file', multiple: true, accept: '.png,.jpg,.jpeg,.pdf,.mp4,.pptx', className: 'ctl' });
   arq.addEventListener('change', enviarArquivos(c, arq, status));
   const dep = departamentos.find((d) => d.id === c.departamento)?.nome || '';
-  const logos = c.logos ? el('p', { className: 'muted', textContent: `Logos: IASD ${c.logos.iasd ? 'ok' : 'falta'} · departamento ${c.logos.departamento ? 'ok' : 'falta'} · campanha ${temBase || c.logos.campanha ? 'ok' : 'falta'}` }) : null;
+  const logos = c.logos ? el('p', { className: 'muted', textContent: temBase ? 'Logos: as que vêm na arte oficial, sem alteração.' : `Logos para este pack: IASD ${c.logos.iasd ? 'ok' : 'falta'} · departamento ${c.logos.departamento ? 'ok' : 'falta'} · campanha ${c.logos.campanha ? 'ok' : 'falta'}` }) : null;
   const topo = el('header', {}, el('h2', { textContent: c.nome }), el('span', { className: `cp-selo ${classe}`, textContent: selo }),
     el('span', { className: 'muted', textContent: [dep, c.data, !c.confirmada && 'data a confirmar'].filter(Boolean).join(' · ') }));
 

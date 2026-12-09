@@ -48,13 +48,16 @@ function medidas(b, tipo) {
   return [0, 0];
 }
 
+// As artes aparecem primeiro; documentos e sermões por último.
+const ORDEM = ['Arte quadrada', 'Feed', 'Story', 'Cartaz', 'Convite', 'Cartão de decisão', 'Vídeo: vinheta de abertura', 'Vídeo: telão em loop', 'Vídeo: contagem regressiva', 'Vídeo', 'Telão e fundo de slides', 'Backdrop', 'Wind banner', 'Peça', 'Sermonário', 'Estudo para pequeno grupo', 'Material', 'Apresentação de sermão'];
 const pasta = (dir, id) => path.join(dir, id, 'base');
 
 export async function listarBase(id, { dir }) {
   const d = pasta(dir, id);
   const nomes = (await readdir(d).catch(() => [])).filter((n) => n.endsWith('.json'));
   const itens = await Promise.all(nomes.map((n) => readFile(path.join(d, n), 'utf8').then(JSON.parse).catch(() => null)));
-  return itens.filter(Boolean).sort((a, b) => a.funcao.localeCompare(b.funcao, 'pt-BR') || a.nome.localeCompare(b.nome));
+  const posicao = (x) => { const i = ORDEM.indexOf(x.funcao); return i < 0 ? ORDEM.length : i; };
+  return itens.filter(Boolean).sort((a, b) => posicao(a) - posicao(b) || a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true, sensitivity: 'base' }));
 }
 
 async function paginaPng(buf, pagina, dpi) {
