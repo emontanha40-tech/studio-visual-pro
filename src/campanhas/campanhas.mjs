@@ -85,7 +85,7 @@ export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assin
   const caixa = {
     epico: larga ? 'left:46%;right:4%;top:8%;bottom:8%;justify-content:center;align-items:center;text-align:center' : 'left:7%;right:7%;top:6%;align-items:center;text-align:center',
     editorial: larga ? 'left:6%;width:48%;top:8%;bottom:8%;justify-content:center' : `left:8%;right:8%;bottom:${cartaz ? 21 : 13}%`,
-    impacto: larga ? `right:0;width:46%;top:0;bottom:0;justify-content:center;padding:0 ${u * 5}px;background:${c.cor}` : `left:0;right:0;top:${cartaz ? 52 : 64}%;bottom:0;padding:${u * 4}px ${u * 7}px 0;background:${c.cor}`,
+    impacto: larga ? `right:0;width:46%;top:0;bottom:0;justify-content:center;padding:0 ${u * 5}px;background:${c.cor}` : `left:0;right:0;top:${cartaz ? 43 : 64}%;bottom:0;padding:${u * 4}px ${u * 7}px 0;background:${c.cor}`,
   }[estilo];
   const tinta = estilo === 'impacto' ? '#12131a' : '#fff';
   const palavra = {
@@ -98,7 +98,7 @@ export function htmlPeca(c, a, { estilo, formato, local = '', quando = '', assin
   const rodape = cartaz ? `<div class="onde"><p><b>ONDE:</b> ${esc(local)}</p><p><b>QUANDO:</b> ${esc(data)}</p></div>` : '';
   return `<!doctype html><meta charset="utf-8"><style>${css}
   html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${estilo === 'editorial' ? '#0a0a0e' : '#0b1020'}}
-  .f{position:absolute;inset:0;${estilo === 'impacto' ? (larga ? 'right:46%;' : `bottom:${cartaz ? 48 : 36}%;`) : estilo === 'editorial' && !larga ? 'top:-15%;bottom:15%;' : ''}background:url(${uri(larga ? a.larga : a.alta)}) center ${estilo === 'impacto' ? '84%' : 'center'}/cover}
+  .f{position:absolute;inset:0;${estilo === 'impacto' ? (larga ? 'right:46%;' : `bottom:${cartaz ? 57 : 36}%;`) : estilo === 'editorial' && !larga ? 'top:-15%;bottom:15%;' : ''}background:url(${uri(larga ? a.larga : a.alta)}) center ${estilo === 'impacto' ? '84%' : 'center'}/cover}
   .v{position:absolute;inset:0;background:${veu}}
   .t{position:absolute;display:flex;flex-direction:column;box-sizing:border-box;color:${tinta};font-family:M;gap:${u * 1.8}px;${caixa}}
   .selo{align-self:${estilo === 'epico' ? 'center' : 'flex-start'};border:${u * .18}px solid ${estilo === 'impacto' ? tinta : c.cor};border-radius:99px;padding:${u * .8}px ${u * 2.4}px;font-weight:700;font-size:${u * 2.1}px;letter-spacing:.32em;text-transform:uppercase}
