@@ -113,20 +113,25 @@ export function Catalogo({ c, estatico }: { c: Conteudo; estatico: boolean }) {
               className="cat-pista flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {destaques.map((x, i) => (
                 <div key={x.titulo} role="group" aria-roledescription="slide" aria-label={`${i + 1} de ${destaques.length}: ${x.titulo}`} className={cn('cat-slide relative isolate w-full shrink-0 snap-start snap-always overflow-hidden', i === d && 'ativo')}>
+                  {/* Celular: a arte vertical inteira, nítida, sem cortar; o resto é a mesma arte desfocada. Computador: arte larga em tela cheia. */}
+                  {x.fundoVertical && (
+                    <div aria-hidden className="absolute inset-0 -z-20 md:hidden">
+                      <img alt="" src={`imagens/${x.fundoVertical}`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false} className={cn('absolute inset-0 h-full w-full object-cover', !x.cobreVertical && 'scale-125 blur-3xl brightness-50')} />
+                      {!x.cobreVertical && <img alt="" src={`imagens/${x.fundoVertical}`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false} className="absolute inset-x-0 top-0 h-auto max-h-[64%] w-full object-contain object-top" />}
+                    </div>
+                  )}
                   <img aria-hidden alt="" src={`imagens/${x.fundo}`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false}
-                    className={cn('absolute inset-0 -z-20 h-full w-full object-cover object-[60%_40%]', x.claro && 'brightness-[.5] saturate-[.85]', i === d && !estatico && 'cat-clima-lento')} />
-                  <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,11,15,.9)_0%,rgba(10,11,15,.55)_38%,rgba(10,11,15,.1)_75%),linear-gradient(0deg,#0a0b0f_1%,transparent_40%),linear-gradient(180deg,rgba(10,11,15,.6),transparent_20%)]" />
-                  <div className="cat-conteudo mx-auto grid min-h-[min(92vh,860px)] w-full max-w-7xl items-center gap-6 px-[clamp(16px,4vw,56px)] pt-24 pb-40 md:grid-cols-[1fr_auto] md:gap-12">
-                    <div className="order-2 min-w-0 md:order-1">
-                      <h1 className="text-balance text-[clamp(2.4rem,6vw,5rem)] font-extrabold drop-shadow-[0_4px_24px_rgba(0,0,0,.6)]" style={{ lineHeight: 1.03 }}>{x.titulo}</h1>
+                    className={cn('absolute inset-0 -z-20 h-full w-full object-cover', x.fundoVertical && 'max-md:hidden', x.lado === 'direita' ? 'object-[30%_40%]' : 'object-[62%_40%]', x.claro && 'brightness-[.62] saturate-[.9]', i === d && !estatico && 'cat-clima-lento')} />
+                  <div aria-hidden className={cn('absolute inset-0 -z-10', x.lado === 'direita' ? 'bg-[linear-gradient(0deg,#0a0b0f_2%,rgba(10,11,15,.8)_34%,transparent_58%)] md:bg-[linear-gradient(270deg,rgba(10,11,15,.88)_0%,rgba(10,11,15,.45)_36%,transparent_66%),linear-gradient(0deg,#0a0b0f_1%,transparent_38%),linear-gradient(180deg,rgba(10,11,15,.55),transparent_18%)]' : 'bg-[linear-gradient(0deg,#0a0b0f_2%,rgba(10,11,15,.8)_34%,transparent_58%)] md:bg-[linear-gradient(90deg,rgba(10,11,15,.88)_0%,rgba(10,11,15,.45)_36%,transparent_66%),linear-gradient(0deg,#0a0b0f_1%,transparent_38%),linear-gradient(180deg,rgba(10,11,15,.55),transparent_18%)]')} />
+                  <div className={cn('cat-conteudo mx-auto flex min-h-[min(94vh,880px)] w-full max-w-7xl items-end px-[clamp(16px,4vw,56px)] pt-24 pb-36 md:items-center', x.lado === 'direita' && 'md:justify-end')}>
+                    <div className="min-w-0 max-w-[min(100%,560px)]">
+                      <p className="mb-3 text-sm font-bold tracking-wide" style={{ color: acento }}>{x.etiqueta}</p>
+                      <h1 className={cn('text-balance text-[clamp(2.4rem,6vw,5rem)] font-extrabold drop-shadow-[0_4px_24px_rgba(0,0,0,.6)]', x.tituloNaArte && 'max-md:sr-only')} style={{ lineHeight: 1.03 }}>{x.titulo}</h1>
+                      <p className="mt-4 max-w-[46ch] text-[clamp(1rem,1.5vw,1.2rem)] leading-relaxed text-neutral-100 drop-shadow-[0_2px_12px_rgba(0,0,0,.7)]">{x.descricao}</p>
                       <div className="mt-7 flex flex-wrap gap-3">
-                        <button type="button" className={botao} style={{ background: c.cor, color: c.corTexto, boxShadow: `0 10px 34px -10px ${c.cor}` }} onClick={() => setAberto({ titulo: x.titulo, imagem: x.imagem })}>Ver o kit</button>
+                        <button type="button" className={botao} style={{ background: c.cor, color: c.corTexto, boxShadow: `0 10px 34px -10px ${c.cor}` }} onClick={() => setAberto({ titulo: x.titulo, imagem: x.capa })}>Ver o kit</button>
                         {zap && <a href={zap} className={cn(botao, 'border border-white/25 bg-white/10')}>Pedir para a minha igreja</a>}
                       </div>
-                    </div>
-                    <div className="order-1 mx-auto md:order-2">
-                      <img src={`imagens/${x.imagem}`} alt={`Arte principal: ${x.titulo}`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false}
-                        className="mx-auto block h-auto max-h-[44vh] w-auto max-w-full rounded-xl shadow-[0_30px_90px_rgba(0,0,0,.65)] ring-1 ring-white/15 md:max-h-[62vh]"  />
                     </div>
                   </div>
                 </div>

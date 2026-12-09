@@ -25,6 +25,47 @@ const CLASSICO = [
 ];
 import { aplicarIcones, svgIcone } from '/icones.mjs';
 
+// ---- Abertura animada (uma vez por sessão): kits desfocados passando ao fundo, marca SVP em destaque, entrada elegante no painel ----
+const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const querIntro = !reduzir && !sessionStorage.getItem('svp-intro') && !new URLSearchParams(location.search).has('static');
+let intro = null;
+if (querIntro) {
+  try { sessionStorage.setItem('svp-intro', '1'); } catch { /* sem sessionStorage: tudo bem */ }
+  intro = document.createElement('div');
+  intro.id = 'svp-intro'; intro.setAttribute('role', 'presentation');
+  const fundo = document.createElement('div'); fundo.className = 'svp-i-fundo'; fundo.setAttribute('aria-hidden', 'true');
+  const tiles = [];
+  for (let f = 0; f < 4; f++) {
+    const fila = document.createElement('div'); fila.className = 'svp-i-fila';
+    for (let t = 0; t < 24; t++) { const i = document.createElement('i'); i.style.setProperty('--h', String(((t % 12) * 29 + f * 47) % 360)); fila.append(i); tiles.push(i); }
+    fundo.append(fila);
+  }
+  const veu = document.createElement('div'); veu.className = 'svp-i-veu';
+  const marca = document.createElement('div'); marca.className = 'svp-i-marca';
+  const logo = document.createElement('div'); logo.className = 'svp-i-logo'; logo.append('SV'); const pp = document.createElement('span'); pp.textContent = 'P'; logo.append(pp);
+  const linha = document.createElement('div'); linha.className = 'svp-i-linha';
+  const nome = document.createElement('div'); nome.className = 'svp-i-nome'; nome.textContent = 'Studio Visual Pro';
+  marca.append(logo, linha, nome);
+  intro.append(fundo, veu, marca);
+  document.body.append(intro);
+  document.body.classList.add('svp-pronto');
+  // Capas reais dos kits no fundo, quando chegam a tempo; antes disso, blocos de cor da marca.
+  fetch('/api/campanhas').then((r) => r.json()).then(({ campanhas }) => {
+    const urls = [];
+    for (const c of campanhas || []) for (const b of c.base || []) if (['jpg', 'png'].includes(b.tipo) && ['Arte quadrada', 'Feed', 'Story', 'Banner'].includes(b.funcao)) urls.push(`/api/campanhas/${c.id}/base/${b.chave}/mini`);
+    urls.slice(0, 14).forEach((u, k) => { const im = new Image(); im.onload = () => tiles.forEach((t, j) => { if (j % 14 === k) t.style.backgroundImage = `url("${u}")`; }); im.src = u; });
+  }).catch(() => {});
+  const sair = () => {
+    if (!intro) return;
+    const el = intro; intro = null;
+    el.classList.add('saindo'); document.body.classList.add('svp-entra');
+    setTimeout(() => { el.remove(); document.body.classList.remove('svp-entra'); }, 1300);
+  };
+  intro.addEventListener('click', sair);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter') sair(); }, { once: true });
+  setTimeout(sair, 3600);
+}
+
 const path = location.pathname.replace(/\/$/, '') || '/';
 const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/campanhas': 'campanhas', '/time': 'time', '/sites': 'sites', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
@@ -76,6 +117,7 @@ document.body.prepend(aside);
 document.body.append(barra);
 aplicarIcones();
 document.body.classList.add('has-shell');
+requestAnimationFrame(() => document.body.classList.add('svp-pronto'));
 
 function ativar(key) {
   for (const l of links) {

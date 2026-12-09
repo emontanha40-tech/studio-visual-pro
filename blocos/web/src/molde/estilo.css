@@ -82,4 +82,4 @@ dialog.cat-dialogo[open] { animation: cat-surge 0.6s var(--curva); }
 .cat-heroi-seta { position: absolute; top: 45%; width: 48px; height: 64px; border: 0; border-radius: 8px; background: rgba(10, 11, 15, 0.45); color: #fff; font-size: 30px; cursor: pointer; z-index: 10; opacity: 0; transition: opacity 0.4s var(--curva); backdrop-filter: blur(8px); }
 .cat-heroi-seta.e { left: 12px; } .cat-heroi-seta.d { right: 12px; transform: scaleX(-1); }
 section[aria-roledescription='carrossel']:hover .cat-heroi-seta, .cat-heroi-seta:focus-visible { opacity: 1; }
-@media (hover: none) { .cat-heroi-seta { display: none; } }
+@media (hover: none), (max-width: 767px) { .cat-heroi-seta { display: none; } }
