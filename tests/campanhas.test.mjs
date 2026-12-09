@@ -6,7 +6,7 @@ import path from 'node:path';
 import { CAMPANHAS, ESTILOS, FORMATOS } from '../src/campanhas/catalogo.mjs';
 import { listarCampanhas, gerarArte, guardarOficial, htmlPeca, peca, aprovar, kitZip } from '../src/campanhas/campanhas.mjs';
 import { guardarBase, arquivoDe, packBase, funcaoDe } from '../src/campanhas/base.mjs';
-import { salvarAgenda, lerAgendas, cruzar, conflitos } from '../src/campanhas/agenda.mjs';
+import { salvarAgenda, lerAgendas, cruzar, conflitos, departamentoDe } from '../src/campanhas/agenda.mjs';
 import { departamentoPorId } from '../src/clientes/iasd.mjs';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
@@ -94,6 +94,8 @@ test('agenda: valida, cruza por Divisão, União e sede, e aponta data divergent
   assert.deepEqual(cruzar(ags, 'acp').map((e) => e.nome), ['10 Dias de Clamor', 'Semana de Evangelismo']); // mesma União
   assert.deepEqual(cruzar(ags, 'apac').map((e) => e.nome), ['10 Dias de Clamor']); // outra União
   assert.equal(cruzar(ags, 'anp').find((e) => e.nome === 'Campori ANP').departamento, 'desbravadores');
+  for (const n of ['Semana Santa', 'Semana de Evangelismo', 'Semana de Evangelismo da Primavera', 'Final de Semana de Reavivamento']) assert.equal(departamentoDe(n), 'evangelismo', n);
+  assert.equal(departamentoDe('Término do Maná'), 'ministerio-de-publicacoes');
   assert.match(conflitos(ags)['quebrando-silencio'], /28 de agosto.*16\/08/);
   assert.equal(conflitos(ags)['dez-dias'], undefined);
 });

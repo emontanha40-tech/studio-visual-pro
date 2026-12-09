@@ -14,8 +14,8 @@ const DATA = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 // A primeira regra que casar define o departamento.
 const DEPARTAMENTO = [
   [/aventur/, 'aventureiros'], [/campori|desbravador|lenco|dbv/, 'desbravadores'], [/calebe|\bja\b|jovem|acamps|teen|mega vigilia|universit/, 'ministerio-jovem'],
-  [/mulher|feminina|quebrando o silencio/, 'ministerio-da-mulher'], [/homens/, 'ministerio-do-homem'], [/crianca|crista de ferias|\bmca\b/, 'ministerio-da-crianca'],
-  [/familia|casais|noivos|13o? sabado|13º sabado/, 'ministerio-da-familia'], [/impacto esperanca|colportor|recolta|semeadura|mana/, 'ministerio-de-publicacoes'],
+  [/semana santa|semana de evangelismo|evangelismo da primavera/, 'evangelismo'], [/mulher|feminina|quebrando o silencio/, 'ministerio-da-mulher'], [/homens/, 'ministerio-do-homem'], [/crianca|crista de ferias|\bmca\b/, 'ministerio-da-crianca'],
+  [/familia|casais|noivos|13o? sabado|13º sabado/, 'ministerio-da-familia'], [/impacto esperanca|colportor|recolta|semeadura|\bmana\b/, 'ministerio-de-publicacoes'],
   [/evangelis|batismo|semana santa|one voice|reavivamento/, 'evangelismo'], [/ministerio pessoal|missionario|\bmipes\b|classes biblicas|estudos biblicos|acolhedora|plantio|\bmda\b|cozinha/, 'ministerio-pessoal'],
   [/natal|\basa\b/, 'asa'], [/mordomia|convocacao|empreendedores/, 'mordomia-crista'], [/vida e saude/, 'saude'], [/music|cantata|louvor/, 'ministerio-da-musica'],
   [/comunicador/, 'comunicacao'], [/anciona|pastor|ministerial|espirito de profecia/, 'ministerio-pastoral'], [/educacao|criacion|criacao/, 'educacao'], [/secretari/, 'secretaria'], [/surdos|\bmap\b/, 'possibilidades'],
