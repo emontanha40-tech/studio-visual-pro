@@ -444,3 +444,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Latência: servidor passou a entregar estáticos com Brotli/gzip, ETag e 304 (`src/http-comprimir.mjs`); antes era `no-store` sem compressão (molde.js 420 KB). Medida local: resposta em ~2 ms; o gargalo percebido vem da rede/Tailscale e do tamanho, agora reduzido. Capas animadas só usam CSS (transform/opacity), sem vídeo.
 - Verificação: `npm run check` ok; suíte 248 ok, 0 falhas; fiscal aprovou o catálogo; capturas em 1440 px e 390 px conferidas.
 - Limites: dados fictícios (nada real), sem preview em vídeo nas capas (só movimento de luz), PDF de slide do dono ainda não recebido, sem teste no iPhone, não publicado no servidor.
+
+## Vitrine com imagens reais (2026-12-09)
+- Ordem do dono: protótipo da vitrine com imagens reais, sem gasto, 5 blocos x 10 capas todas preenchidas e destaque com fundo grande como a Netflix.
+- Feito: `scripts/vitrine-prototipo.mjs` monta `data/sites/7a5e00000001` (fora do Git): 4 destaques (Semana Santa "Jesus faz tudo novo", 10 Dias de Clamor e OneVoice27 com arte OFICIAL da base; Batismo da Primavera como rascunho do SVP) e 50 capas de séries FICTÍCIAS, recortes das artes-mãe já geradas (sem nova geração paga) com tratamentos de cor. Hero com fundo em tela cheia, giro lento e blur-to-sharp; capas com zoom lento e varredura de luz; no celular a capa central anima sozinha. Arte oficial só aparece nos destaques; as séries fictícias não usam arte com texto oficial.
+- Servidor: `lerSite` lê `catalogo.json` e `imagens/`; imagens servidas uma a uma, comprimidas e com cache; fiscal aprovou.
+- Pendente: capas com mini-vídeo de verdade (hoje só movimento sobre a foto); trocar séries fictícias por campanhas reais; imagens de IA novas só com autorização de custo (~US$ 0,07 cada).

@@ -61,17 +61,20 @@ export async function guardarImagem(id, buf, { dir }) {
   await writeFile(path.join(d, 'arte.jpg'), await prepararImagem(buf));
 }
 
-export async function lerSite(id, { dir }) {
+export async function lerSite(id, { dir, extras = false }) {
   const d = pasta(dir, id);
   const brief = JSON.parse(await readFile(path.join(d, 'brief.json'), 'utf8').catch(() => { throw erro('Site não encontrado.', 404); }));
   const imagem = await readFile(path.join(d, 'arte.jpg')).catch(() => null);
-  return { brief, imagem, conteudo: conteudoDe(brief, { imagem: imagem ? 'arte.jpg' : '' }) };
+  const catalogo = brief.catalogo ? await readFile(path.join(d, 'catalogo.json'), 'utf8').then(JSON.parse).catch(() => null) : null;
+  const lista = extras && catalogo ? await readdir(path.join(d, 'imagens')).catch(() => []) : [];
+  const ex = await Promise.all(lista.filter((n) => /^[a-z0-9._-]{1,40}$/.test(n)).map(async (n) => ({ name: `imagens/${n}`, data: await readFile(path.join(d, 'imagens', n)) })));
+  return { brief, imagem, extras: ex, conteudo: conteudoDe(brief, { imagem: imagem ? 'arte.jpg' : '', catalogo }) };
 }
 
-export const proposta = async (id, variante, { dir, comLeia = false }) => {
-  const s = await lerSite(id, { dir });
+export const proposta = async (id, variante, { dir, comLeia = false, extras = false }) => {
+  const s = await lerSite(id, { dir, extras });
   if (!variantesDe(s.brief).some(([v]) => v === variante)) throw erro('Proposta não encontrada.', 404);
-  return { ...s, arquivos: await arquivosDoSite(s.conteudo, variante, { imagem: s.imagem, comLeia }) };
+  return { ...s, arquivos: await arquivosDoSite(s.conteudo, variante, { imagem: s.imagem, extras: s.extras, comLeia }) };
 };
 
 export async function listarSites({ dir }) {
@@ -83,15 +86,15 @@ export async function listarSites({ dir }) {
 // ---------- fiscal: abre o site como o cliente abriria (duplo clique, file://) ----------
 const NAO_VERIFICADO = ['Contraste medido na tela (as cores são ajustadas por cálculo)', 'Leitura em celular de verdade', 'Revisão ortográfica por pessoa'];
 
-export async function fiscalSite(conteudo, variante, imagem, { env = process.env } = {}) {
-  const arquivos = await arquivosDoSite(conteudo, variante, { imagem });
+export async function fiscalSite(conteudo, variante, imagem, { env = process.env, extras = [] } = {}) {
+  const arquivos = await arquivosDoSite(conteudo, variante, { imagem, extras });
   const t = await mkdtemp(path.join(tmpdir(), 'site-fiscal-'));
   const itens = [];
   const marca = (nome, ok, detalhe = '', grave = true) => itens.push({ nome, ok, detalhe, grave });
   try {
     for (const a of arquivos) { await mkdir(path.dirname(path.join(t, a.name)), { recursive: true }); await writeFile(path.join(t, a.name), a.data); }
     const peso = arquivos.reduce((s, a) => s + a.data.length, 0);
-    marca('Peso total do site', peso <= 3 * 1024 * 1024, `${(peso / 1048576).toFixed(1)} MB`, false);
+    marca('Peso total do site', peso <= (extras.length ? 9 : 3) * 1024 * 1024, `${(peso / 1048576).toFixed(1)} MB`, false);
     const { chromium } = await import('playwright-core');
     const browser = await chromium.launch({ timeout: 30000, ...(env.SVP_CHROMIUM_PATH ? { executablePath: env.SVP_CHROMIUM_PATH } : {}) });
     const url = `file://${path.join(t, 'index.html')}`;
@@ -107,7 +110,7 @@ export async function fiscalSite(conteudo, variante, imagem, { env = process.env
         return { p, ctx };
       };
       const desk = await pagina({ viewport: { width: 1440, height: 900 } });
-      marca('Título aparece no site animado', await desk.p.locator('h1').first().textContent().then((x) => x.trim() === (conteudo.blocos?.[0]?.itens?.[0]?.titulo || conteudo.tema)).catch(() => false));
+      marca('Título aparece no site animado', await desk.p.locator('h1').first().textContent().then((x) => x.trim() === (conteudo.destaques?.[0]?.titulo || conteudo.blocos?.[0]?.itens?.[0]?.titulo || conteudo.tema)).catch(() => false));
       marca('Sem estouro lateral no computador', await desk.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (conteudo.imagem) marca('Imagem carregou', await desk.p.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)));
       await desk.ctx.close();

@@ -50,5 +50,22 @@ test('catálogo de demonstração: 5 departamentos x 10 kits e só a proposta de
   assert.deepEqual(variantesDe({ catalogo: true }).map((v) => v[0]), ['catalogo']);
   const c = conteudoDe(BriefSchema.parse({ ...base, catalogo: true }));
   assert.equal(c.blocos.length, 5);
-  assert.ok(montarHtml(c, 'catalogo').includes('exemplo fictício'));
+  assert.ok(montarHtml(c, 'catalogo').includes('Kits por departamento (protótipo)'));
+});
+
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { lerSite } from '../src/sites/sites.mjs';
+test('catálogo com imagens: lê catalogo.json e lista só imagens seguras', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'cat-'));
+  const id = 'abcdef012345', d = path.join(dir, id);
+  await mkdir(path.join(d, 'imagens'), { recursive: true });
+  await writeFile(path.join(d, 'brief.json'), JSON.stringify(BriefSchema.parse({ ...base, catalogo: true })));
+  await writeFile(path.join(d, 'catalogo.json'), JSON.stringify({ blocos: [{ titulo: 'A', itens: [{ titulo: 'x', subtitulo: 's', hue: 1, pecas: [], imagem: 'c01.jpg' }] }], destaques: [{ titulo: 'D', chamada: 'C', subtitulo: 's', bloco: 'A', oficial: true, selo: 'Oficial', fundo: 'd1.jpg', imagem: 'd1.jpg', pecas: [] }] }));
+  await writeFile(path.join(d, 'imagens', 'c01.jpg'), 'x'); await writeFile(path.join(d, 'imagens', 'Mau Nome.jpg'), 'x');
+  const s = await lerSite(id, { dir, extras: true });
+  assert.equal(s.conteudo.blocos[0].itens[0].imagem, 'c01.jpg');
+  assert.equal(s.conteudo.destaques[0].titulo, 'D');
+  assert.deepEqual(s.extras.map((e) => e.name), ['imagens/c01.jpg']);
 });

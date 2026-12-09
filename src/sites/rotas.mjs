@@ -12,10 +12,10 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 let ocupado = false;
 
 async function propostas(id, { dir, env }) {
-  const s = await lerSite(id, { dir });
+  const s = await lerSite(id, { dir, extras: true });
   const lista = [];
   for (const [variante, nome] of variantesDe(s.brief)) {
-    const fiscal = await fiscalSite(s.conteudo, variante, s.imagem, { env });
+    const fiscal = await fiscalSite(s.conteudo, variante, s.imagem, { env, extras: s.extras });
     await writeFile(path.join(dir, id, `fiscal-${variante}.json`), JSON.stringify({ situacao: fiscal.situacao }));
     lista.push({ variante, nome, url: `/api/sites/${id}/${variante}/index.html`, zip: `/api/sites/${id}/${variante}/zip`, fiscal });
   }
@@ -67,14 +67,15 @@ export async function tratarSites(req, res, { pathname, env, sendJson, readJsonB
     if (req.method === 'GET' && (m = pathname.match(/^\/api\/sites\/([a-f0-9]{12})\/([a-z]{1,12})\/zip$/))) {
       const laudo = await readFile(path.join(dir, m[1], `fiscal-${m[2]}.json`), 'utf8').then(JSON.parse).catch(() => null);
       if (!laudo || laudo.situacao === 'reprovado') { sendJson(res, 409, { erro: laudo ? 'O fiscal reprovou esta proposta. Corrija antes de baixar.' : 'Esta proposta ainda não passou pelo fiscal.' }); return true; }
-      const s = await proposta(m[1], m[2], { dir, comLeia: true });
+      const s = await proposta(m[1], m[2], { dir, comLeia: true, extras: true });
       const slug = s.conteudo.tema.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 40) || 'site';
       res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="site-${slug}-${m[2]}.zip"`, 'x-content-type-options': 'nosniff' });
       res.end(createZip(s.arquivos)); return true;
     }
     if (req.method === 'GET' && (m = pathname.match(/^\/api\/sites\/([a-f0-9]{12})\/([a-z]{1,12})\/((?:imagens\/)?[a-z0-9._-]{1,40})$/))) {
       const s = await proposta(m[1], m[2], { dir });
-      const a = s.arquivos.find((x) => x.name === m[3]);
+      let a = s.arquivos.find((x) => x.name === m[3]);
+      if (!a && /^imagens\/[a-z0-9._-]{1,40}$/.test(m[3])) { const dados = await readFile(path.join(dir, m[1], m[3])).catch(() => null); if (dados) a = { name: m[3], data: dados }; }
       if (!a) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return true; }
       enviarEstatico(req, res, 200, { 'content-type': MIME[m[3].slice(m[3].lastIndexOf('.'))] || 'application/octet-stream', 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' }, a.data); return true;
     }

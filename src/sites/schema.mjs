@@ -42,7 +42,7 @@ export function ajustar(cor, fundo) {
 export const textoSobre = (cor) => (contraste('#000000', cor) >= contraste('#ffffff', cor) ? '#000000' : '#ffffff');
 
 /** Conteúdo final que o molde lê: brief validado + cores calculadas. */
-export function conteudoDe(brief, { imagem = '' } = {}) {
+export function conteudoDe(brief, { imagem = '', catalogo = null } = {}) {
   const cor = brief.cor.toUpperCase();
-  return { ...brief, campanha: undefined, catalogo: undefined, blocos: brief.catalogo ? blocosDemo() : undefined, imagem: imagem || undefined, cor, corTexto: textoSobre(cor), corNoEscuro: ajustar(cor, FUNDO_ESCURO), corNoClaro: ajustar(cor, FUNDO_CLARO) };
+  return { ...brief, campanha: undefined, catalogo: undefined, blocos: brief.catalogo ? (catalogo?.blocos || blocosDemo()) : undefined, destaques: brief.catalogo ? catalogo?.destaques : undefined, imagem: imagem || undefined, cor, corTexto: textoSobre(cor), corNoEscuro: ajustar(cor, FUNDO_ESCURO), corNoClaro: ajustar(cor, FUNDO_CLARO) };
 }

@@ -22,7 +22,8 @@ function semJs(c) {
     ...(c.texto ? c.texto.split(/\n{2,}/).map((p) => `<p>${esc(p)}</p>`) : []),
     c.versiculo && `<blockquote>${esc(c.versiculo)}</blockquote>`,
     (c.local || c.endereco) && `<h2>Onde</h2><p>${esc(c.local)}${c.endereco ? `<br>${esc(c.endereco)}` : ''}</p>`,
-    c.blocos?.length && `<h2>Kits por departamento (exemplo fictício)</h2>${c.blocos.map((b) => `<h3>${esc(b.titulo)}</h3><ul>${b.itens.map((i) => `<li>${esc(i.titulo)} · ${esc(i.subtitulo)}</li>`).join('')}</ul>`).join('')}`,
+    c.destaques?.length && `<h2>Em destaque</h2><ul>${c.destaques.map((d) => `<li>${esc(d.chamada)} · ${esc(d.titulo)}</li>`).join('')}</ul>`,
+    c.blocos?.length && `<h2>Kits por departamento (protótipo)</h2>${c.blocos.map((b) => `<h3>${esc(b.titulo)}</h3><ul>${b.itens.map((i) => `<li>${esc(i.titulo)} · ${esc(i.subtitulo)}</li>`).join('')}</ul>`).join('')}`,
     c.programacao.length && `<h2>Programação</h2><ol>${c.programacao.map((p) => `<li><strong>${esc(p.quando)}</strong> ${esc(p.titulo)}${p.detalhe ? ` · ${esc(p.detalhe)}` : ''}</li>`).join('')}</ol>`,
     c.perguntas.length && `<h2>Perguntas frequentes</h2>${c.perguntas.map((q) => `<details><summary>${esc(q.p)}</summary><p>${esc(q.r)}</p></details>`).join('')}`,
     zap && `<p><a href="${esc(zap)}">Falar no WhatsApp</a></p>`,
@@ -56,13 +57,14 @@ ${semJs(c)}
 }
 
 /** Arquivos do site, na mesma estrutura do preview e do ZIP. */
-export async function arquivosDoSite(c, variante, { imagem = null, comLeia = false } = {}) {
+export async function arquivosDoSite(c, variante, { imagem = null, extras = [], comLeia = false } = {}) {
   const molde = dirMolde();
   const [js, css] = await Promise.all([readFile(path.join(molde, 'molde.js')), readFile(path.join(molde, 'molde.css'))]).catch(() => {
     throw Object.assign(new Error('O molde de sites ainda não foi compilado (blocos/web).'), { status: 503 });
   });
   const arquivos = [{ name: 'index.html', data: Buffer.from(montarHtml(c, variante), 'utf8') }, { name: 'molde.css', data: css }, { name: 'molde.js', data: js }];
   if (imagem) arquivos.push({ name: `imagens/${c.imagem}`, data: imagem });
+  arquivos.push(...extras);
   if (comLeia) arquivos.push({ name: 'LEIA-ME.txt', data: Buffer.from([
     c.tema, '',
     'Como abrir: dê dois cliques em index.html. Funciona no computador, no tablet e no celular, sem internet.',

@@ -4,12 +4,14 @@ import { cn } from '@/lib/utils';
 import type { Conteudo } from './tipos';
 
 type Item = NonNullable<Conteudo['blocos']>[number]['itens'][number];
+type Dest = { titulo: string; chamada: string; subtitulo: string; bloco: string; selo: string; fundo: string; imagem: string; hue: number; pecas: string[]; oficial: boolean; lado?: 'direita' };
 const estiloCapa = (hue: number) => ({ ['--h1' as string]: hue, ['--h2' as string]: (hue + 42) % 360 }) as CSSProperties;
 
-function Capa({ item, viva = false }: { item: Item; viva?: boolean }) {
+function Capa({ item, viva = false, prioridade = false }: { item: Item; viva?: boolean; prioridade?: boolean }) {
   return (
-    <span className={cn('capa', viva && 'viva')} style={estiloCapa(item.hue)} aria-hidden>
-      <span className="capa-forma" /><span className="capa-luz" /><span className="capa-letra">{item.titulo.charAt(0)}</span>
+    <span className={cn('capa', viva && 'viva', item.imagem && 'com-foto')} style={estiloCapa(item.hue)} aria-hidden>
+      {item.imagem ? <img className="capa-foto" src={`imagens/${item.imagem}`} alt="" loading={prioridade ? 'eager' : 'lazy'} decoding="async" draggable={false} /> : <><span className="capa-forma" /><span className="capa-letra">{item.titulo.charAt(0)}</span></>}
+      <span className="capa-luz" />
     </span>
   );
 }
@@ -51,9 +53,12 @@ function Fila({ titulo, itens, onAbrir, estatico, indice, id }: { titulo: string
 
 export function Catalogo({ c, estatico }: { c: Conteudo; estatico: boolean }) {
   const blocos = c.blocos ?? [];
-  const destaques = blocos.map((b) => ({ item: b.itens[0], bloco: b.titulo }));
+  const destaques: Dest[] = c.destaques?.length
+    ? c.destaques.map((d, i) => ({ ...d, hue: (205 + i * 70) % 360 }))
+    : blocos.map((b) => ({ titulo: b.itens[0].titulo, chamada: b.titulo, subtitulo: b.itens[0].subtitulo, bloco: b.titulo, selo: 'Protótipo', fundo: b.itens[0].imagem ?? '', imagem: b.itens[0].imagem ?? '', hue: b.itens[0].hue, pecas: b.itens[0].pecas, oficial: false }));
+  const comoItem = (d: Dest): Item => ({ titulo: d.titulo, subtitulo: d.subtitulo, hue: d.hue, pecas: d.pecas, imagem: d.fundo || d.imagem });
   const [d, setD] = useState(0);
-  const [aberto, setAberto] = useState<{ item: Item; bloco: string } | null>(null);
+  const [aberto, setAberto] = useState<{ item: Item; bloco: string; selo?: string } | null>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const [rolou, setRolou] = useState(false);
   const [progresso, setProgresso] = useState(0);
@@ -68,11 +73,12 @@ export function Catalogo({ c, estatico }: { c: Conteudo; estatico: boolean }) {
     if (estatico || destaques.length < 2 || aberto) return;
     const t = setInterval(() => setD((x) => (x + 1) % destaques.length), 8000);
     return () => clearInterval(t);
-  }, [estatico, destaques.length, aberto]);
+  }, [estatico, destaques.length, aberto, d]);
   useEffect(() => { const el = dialogo.current; if (!el) return; if (aberto && !el.open) el.showModal(); if (!aberto && el.open) el.close(); }, [aberto]);
 
   const atual = destaques[d];
   if (!atual) return null;
+  const temFundo = Boolean(atual.fundo);
   const zap = c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent('Olá! Quero saber mais sobre os kits.')}` : '';
   const botao = 'inline-flex min-h-12 items-center justify-center rounded-lg px-6 font-bold transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 active:scale-[.98] focus-visible:outline-3 focus-visible:outline-offset-4';
 
@@ -89,32 +95,37 @@ export function Catalogo({ c, estatico }: { c: Conteudo; estatico: boolean }) {
       </header>
 
       <main id="vitrine">
-        <section className="relative isolate flex min-h-[min(86vh,820px)] items-center overflow-hidden pt-24 pb-28" aria-label="Destaque">
-          <div key={`fundo-${d}`} aria-hidden className={cn('absolute inset-[-8%] -z-20 opacity-80 blur-[60px]', !estatico && 'cat-heroi-entra')} style={{ ...estiloCapa(atual.item.hue), background: 'radial-gradient(60% 70% at 70% 40%, hsl(var(--h2) 80% 40%), hsl(var(--h1) 70% 16%) 70%)' }} />
-          <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(10,11,15,.88),rgba(10,11,15,.35)),linear-gradient(0deg,#0a0b0f,transparent_38%)]" />
-          <div key={d} className={cn('mx-auto grid w-full max-w-7xl items-center gap-8 px-[clamp(16px,4vw,56px)] md:grid-cols-[1.15fr_1fr]', !estatico && 'cat-heroi-entra')}>
-            <div className="min-w-0">
-              <p className="mb-3 font-bold" style={{ color: acento }}>Em destaque · {atual.bloco}</p>
-              <h1 className="text-balance text-[clamp(2.4rem,6.5vw,5.2rem)] font-extrabold" style={{ lineHeight: 1.04 }}>{atual.item.titulo}</h1>
-              <p className="mt-4 max-w-[46ch] text-lg text-neutral-200">{atual.item.subtitulo}. {c.subtitulo || 'Kits prontos para a sua igreja.'}</p>
+        <section className="relative isolate flex min-h-[min(88vh,840px)] items-end overflow-hidden pt-24 pb-32 md:items-center" aria-label="Destaque">
+          {destaques.map((x, i) => x.fundo && (
+            <img key={x.fundo} aria-hidden alt="" src={`imagens/${x.fundo}`} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" draggable={false}
+              className={cn('absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-[1800ms] ease-[cubic-bezier(0.16,1,0.3,1)]', x.lado === 'direita' ? 'object-[30%_40%]' : 'object-[68%_40%]', i === d ? 'opacity-100' : 'opacity-0', i === d && !estatico && 'cat-clima-lento')} />
+          ))}
+          {!temFundo && <div aria-hidden className="absolute inset-0 -z-20" style={{ ...estiloCapa(atual.hue), background: 'radial-gradient(60% 70% at 70% 40%, hsl(var(--h2) 80% 40%), hsl(var(--h1) 70% 16%) 70%)' }} />}
+          <div aria-hidden className={cn('absolute inset-0 -z-10', atual.lado === 'direita' ? 'bg-[linear-gradient(0deg,#0a0b0f_2%,transparent_42%),linear-gradient(180deg,rgba(10,11,15,.55),transparent_22%)] md:bg-[linear-gradient(270deg,rgba(10,11,15,.94)_0%,rgba(10,11,15,.7)_32%,rgba(10,11,15,.05)_68%),linear-gradient(0deg,#0a0b0f_2%,transparent_42%),linear-gradient(180deg,rgba(10,11,15,.55),transparent_22%)]' : 'bg-[linear-gradient(90deg,rgba(10,11,15,.94)_0%,rgba(10,11,15,.7)_32%,rgba(10,11,15,.05)_68%),linear-gradient(0deg,#0a0b0f_2%,transparent_42%),linear-gradient(180deg,rgba(10,11,15,.55),transparent_22%)]')} />
+          <div key={d} className={cn('mx-auto w-full max-w-7xl px-[clamp(16px,4vw,56px)]', !estatico && 'cat-heroi-entra')}>
+            <div className={cn('max-w-[min(100%,620px)] min-w-0', atual.lado === 'direita' && 'md:ml-auto')}>
+              <p className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold">
+                <span style={{ color: acento }}>{atual.chamada}</span>
+                <span className="rounded border border-white/30 bg-black/45 px-2 py-0.5 text-xs font-semibold text-neutral-100">{atual.selo}</span>
+              </p>
+              <h1 className="text-balance text-[clamp(2.5rem,6.6vw,5.4rem)] font-extrabold drop-shadow-[0_4px_24px_rgba(0,0,0,.55)]" style={{ lineHeight: 1.03 }}>{atual.titulo}</h1>
+              <p className="mt-4 max-w-[48ch] text-[clamp(1rem,1.5vw,1.2rem)] text-neutral-100">{atual.subtitulo}</p>
+              <p className="mt-2 text-sm text-neutral-300">{atual.bloco} · {atual.pecas.length} tipos de peça</p>
               <div className="mt-7 flex flex-wrap gap-3">
-                <button type="button" className={botao} style={{ background: c.cor, color: c.corTexto, boxShadow: `0 10px 34px -10px ${c.cor}` }} onClick={() => setAberto(atual)}>Ver o kit</button>
+                <button type="button" className={botao} style={{ background: c.cor, color: c.corTexto, boxShadow: `0 10px 34px -10px ${c.cor}` }} onClick={() => setAberto({ item: comoItem(atual), bloco: atual.bloco, selo: atual.selo })}>Ver o kit</button>
                 {zap && <a href={zap} className={cn(botao, 'border border-white/25 bg-white/10')}>Pedir para a minha igreja</a>}
               </div>
               {destaques.length > 1 && (
                 <div className="mt-6 flex" role="group" aria-label="Escolher destaque">
-                  {destaques.map((x, i) => <button key={x.item.titulo} type="button" className="h-6 w-9 p-0" aria-label={`Destaque ${i + 1}: ${x.item.titulo}`} aria-current={i === d} onClick={() => setD(i)}><span className="block h-1 rounded-full" style={{ background: i === d ? acento : 'rgba(255,255,255,.3)' }} /></button>)}
+                  {destaques.map((x, i) => <button key={x.titulo} type="button" className="h-6 w-9 p-0" aria-label={`Destaque ${i + 1}: ${x.titulo}`} aria-current={i === d} onClick={() => setD(i)}><span className="block h-1 rounded-full" style={{ background: i === d ? acento : 'rgba(255,255,255,.3)' }} /></button>)}
                 </div>
               )}
-            </div>
-            <div className="mx-auto hidden w-full max-w-[min(100%,360px)] md:block">
-              <div className="relative aspect-[4/5] overflow-hidden rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,.6)]"><Capa item={atual.item} viva={!estatico} /></div>
             </div>
           </div>
         </section>
 
         <div className="relative z-10 -mt-24">
-          <p className="mx-[clamp(16px,4vw,56px)] mb-3 inline-block rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs text-neutral-200">Protótipo com dados fictícios: nenhum kit abaixo é real nem oficial.</p>
+          <p className="mx-[clamp(16px,4vw,56px)] mb-3 inline-block rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs text-neutral-200">Protótipo: as séries das fileiras são fictícias; o destaque do topo usa material oficial e rascunhos do SVP, sempre identificados.</p>
           {blocos.map((b, i) => <Fila key={b.titulo} id={`bloco-${i}`} titulo={b.titulo} itens={b.itens} indice={i} estatico={estatico} onAbrir={(item, bloco) => setAberto({ item, bloco })} />)}
         </div>
       </main>
@@ -123,12 +134,13 @@ export function Catalogo({ c, estatico }: { c: Conteudo; estatico: boolean }) {
       <dialog ref={dialogo} className="cat-dialogo" aria-labelledby="cat-dt" onClose={() => setAberto(null)} onClick={(e) => { if (e.target === dialogo.current) setAberto(null); }}>
         {aberto && (
           <div>
-            <div className="relative aspect-[16/8]"><Capa item={aberto.item} viva={!estatico} /></div>
+            <div className="relative aspect-[16/8]"><Capa item={aberto.item} viva={!estatico} prioridade /></div>
             <div className="p-6">
-              <p className="text-sm font-bold" style={{ color: acento }}>{aberto.bloco}</p>
+              <p className="text-sm font-bold" style={{ color: acento }}>{aberto.bloco}{aberto.selo ? ` · ${aberto.selo}` : ''}</p>
               <h2 id="cat-dt" className="mt-1 text-2xl font-extrabold" style={{ lineHeight: 1.15 }}>{aberto.item.titulo}</h2>
-              <p className="mt-2 text-neutral-300">{aberto.item.subtitulo}. Peças de exemplo: {aberto.item.pecas.join(', ')}.</p>
-              <p className="mt-3 text-sm text-neutral-300">Kit fictício, só para mostrar como o catálogo fica.</p>
+              <p className="mt-2 text-neutral-300">{aberto.item.subtitulo}</p>
+              <p className="mt-2 text-sm text-neutral-300">Peças: {aberto.item.pecas.join(', ')}.</p>
+              {!aberto.selo && <p className="mt-3 text-sm text-neutral-300">Série fictícia, só para mostrar como o catálogo fica.</p>}
               <div className="mt-6 flex flex-wrap gap-3">
                 {zap && <a href={zap} className={botao} style={{ background: c.cor, color: c.corTexto }}>Pedir no WhatsApp</a>}
                 <button type="button" className={cn(botao, 'border border-white/25 bg-white/10')} onClick={() => setAberto(null)}>Fechar</button>
