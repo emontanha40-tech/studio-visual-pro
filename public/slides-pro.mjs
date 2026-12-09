@@ -299,5 +299,14 @@ if (/^\d{1,9}$/.test(projetoId || '')) {
       ? `Preenchido a partir do briefing de ${j.origem.cliente} · ${j.origem.projeto} (versão ${j.origem.versao}). São respostas do cliente: revise tudo antes de gerar. O WhatsApp do cadastro NÃO foi copiado (sai impresso nas artes): preencha só se o cliente autorizar publicar um número. Nada foi gerado nem cobrado ainda.`
       : `O cliente ${j.origem.cliente} ainda não enviou o briefing de ${j.origem.projeto}; preenchi só o tema com o título do projeto.`;
     $('sp-tema').closest('section').prepend(aviso);
+    if (!j.temBriefing) return null;
+    // Os arquivos que o cliente anexou entram sozinhos na criação.
+    return fetch(`/api/projetos/${projetoId}/importar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r2) => r2.json()).then((i) => {
+        anexos.push(...(i.anexos || [])); desenhar();
+        if (i.logo) { logoId = i.logo; $('sp-logo-status').textContent = 'Logo do cliente pronta.'; }
+        const n = (i.anexos?.length || 0) + (i.logo ? 1 : 0);
+        if (n || i.pulados?.length) aviso.textContent += ` Arquivos do cliente incluídos: ${n}.${i.pulados?.length ? ` Não incluídos: ${i.pulados.join('; ')}.` : ''}`;
+      });
   }).catch((e) => { $('sp-status').textContent = e.message; });
 }

@@ -281,6 +281,12 @@ export function abrirClientes(dbPath = process.env.SVP_CLIENTES_DB || path.join(
       const b = this.briefingsDoProjeto(p.id)[0] || null;
       return { ...mapearParaGeracao(c, proj(p), b), temBriefing: Boolean(b) };
     },
+    // Pedidos respondidos que ainda esperam a equipe, os mais novos primeiro.
+    chegaram() {
+      return db.prepare(`SELECT p.id, MAX(b.enviado_em) AS enviado FROM projetos p JOIN briefings b ON b.projeto_id = p.id
+        WHERE p.status IN ('novo','em_analise') GROUP BY p.id ORDER BY enviado DESC LIMIT 20`).all()
+        .map((r) => ({ projetoId: r.id, ...this.prefillDoProjeto(r.id), anexos: this.listarAnexos(r.id).filter((a) => a.varredura !== 'infectado') }));
+    },
     briefingsDoProjeto(projetoId) {
       return db.prepare('SELECT versao, dados_json, enviado_em FROM briefings WHERE projeto_id = ? ORDER BY versao DESC').all(Number(projetoId))
         .map((b) => ({ versao: b.versao, enviadoEm: b.enviado_em, dados: JSON.parse(b.dados_json) }));

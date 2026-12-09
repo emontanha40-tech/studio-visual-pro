@@ -24,6 +24,8 @@
     .cl-acoes .btn-primary{border-color:transparent;color:#f5f2ea}
     #cl-busca{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #d4d4d8;border-radius:8px;margin-top:4px}
     @media (max-width:560px){.cl-acoes{flex-direction:column;align-items:stretch}}
+    .cl-chegou-lista{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+    .cl-chegou{border:1px solid #e4ddcc;border-left:4px solid #c9ab6e;border-radius:12px;padding:12px 14px;display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}.cl-chegou p{margin:0;font-size:13px}
     .cl-aviso{font-size:13px;padding:10px 14px;border-radius:10px;background:#fff7ed;color:#7c2d12}
     @media (prefers-reduced-motion:reduce){.cl-lista button{transition:none}}
   </style>
@@ -35,6 +37,10 @@
       <h1>Pedidos</h1>
       <p class="lead">Envie o link do briefing ao cliente pelo WhatsApp. As respostas e os arquivos chegam aqui.</p>
     </header>
+    <section class="card" id="cl-chegaram" hidden aria-live="polite">
+      <h2>Chegaram para criar</h2>
+      <div class="cl-chegou-lista"></div>
+    </section>
     <section class="card">
       <h2>Enviar briefing</h2>
       <form id="cl-novo" class="cl-form cl-novo">

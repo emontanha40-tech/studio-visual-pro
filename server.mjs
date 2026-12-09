@@ -15,6 +15,7 @@ import { openKitHistoryStore, isBatchId, createBatchSlug, publishKitSite } from 
 import { fillQuickBrief } from './src/brand/quickBrief.mjs';
 import { generateKit } from './src/brand/kitService.mjs';
 import { openProjectStore, isKitId } from './src/brand/projectStore.mjs';
+import { lerBriefing } from './src/clientes/leitura.mjs';
 import { lerSegredo, abrirClientes } from './src/clientes/store.mjs';
 import { openStyleStore, isPresetId } from './src/style-lab/store.mjs';
 import { extractStyleFromUrl } from './src/style-lab/urlExtractor.mjs';
@@ -688,6 +689,26 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/status$/)) && req.method === 'POST') {
           sendJson(res, 200, { ok: true, projeto: cl.mudarStatus(m[1], (await readJsonBody(req, 4 * 1024)).status) }); return;
+        }
+        if (pathname === '/api/projetos/chegaram' && req.method === 'GET') {
+          const pedidos = cl.chegaram().map((p) => ({ projetoId: p.projetoId, ...p.origem, tema: p.campos.tema, data: p.campos.data, local: p.campos.local, leitura: lerBriefing(p) }));
+          sendJson(res, 200, { ok: true, pedidos }); return;
+        }
+        // Leva os arquivos do cliente para a criação (o da logo, pelo nome, entra como logo oficial).
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/importar$/)) && req.method === 'POST') {
+          const salvar = kitDeps.slidesProSalvar || salvarAnexo;
+          const anexos = [], pulados = [];
+          let logo = null;
+          for (const a of cl.listarAnexos(m[1]).slice(0, 12)) {
+            const f = cl.lerAnexo(m[1], a.id);
+            if (!f || f.varredura !== 'limpo') { pulados.push(`${a.nome}: sem verificação de antivírus; baixe e confira antes de usar`); continue; }
+            const ehLogo = !logo && /logo|marca/i.test(f.nome) && /^image\//.test(f.tipo);
+            try {
+              const meta = await salvar(await readFile(f.caminho), { nome: f.nome, mime: f.tipo, papel: ehLogo ? 'logo' : '' });
+              if (ehLogo) logo = meta.id; else anexos.push(meta);
+            } catch (e) { pulados.push(`${a.nome}: ${String(e.message).slice(0, 120)}`); }
+          }
+          sendJson(res, 200, { ok: true, anexos, logo, pulados }); return;
         }
         if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'GET') {
           const l = cl.linkAtual(m[1]);

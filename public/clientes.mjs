@@ -110,6 +110,20 @@ async function briefings(p) {
       el('dl', {}, Object.entries(b.dados).filter(([, v]) => v).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])));
   } catch (e) { aviso(e.message); }
 }
+// Pedidos respondidos aparecem sozinhos no alto da tela, já lidos.
+async function chegaram() {
+  const { pedidos } = await api('/api/projetos/chegaram');
+  const caixa = $('cl-chegaram'); caixa.hidden = !pedidos.length;
+  caixa.querySelector('.cl-chegou-lista').replaceChildren(...pedidos.map((p) => el('article', { class: 'cl-chegou' },
+    el('p', { class: 'muted' }, `${p.cliente} · ${p.projeto} · ${new Date(p.enviadoEm).toLocaleDateString('pt-BR')}`),
+    el('b', {}, p.tema),
+    el('p', {}, [p.data, p.local].filter(Boolean).join(' · ') || 'Sem data e local'),
+    p.leitura.campanha ? el('p', {}, `Combina com: ${p.leitura.campanha}`) : null,
+    el('p', {}, `${p.leitura.arquivos} arquivo(s) do cliente${p.leitura.falta.length ? ` · falta: ${p.leitura.falta.join(', ')}` : ' · completo'}`),
+    el('div', { class: 'cl-acoes' }, el('a', { class: 'btn btn-primary', href: `/?projeto=${p.projetoId}` }, 'Criar arte e kit')))));
+}
+chegaram().catch((x) => aviso(x.message));
+setInterval(() => { if (!document.hidden) chegaram().catch(() => {}); }, 60_000);
 $('cl-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   try { const { cliente } = await api('/api/clientes', Object.fromEntries(new FormData(e.target))); e.target.reset(); await abrir(cliente.id); }

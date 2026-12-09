@@ -64,9 +64,18 @@ Datas locais: confirmar com a Associação ou Missão antes de imprimir.
 4. Geração: tema, data e local do briefing; logo oficial enviado pela igreja; identidade única nas peças.
 5. Revisão humana antes de publicar; kit oficial da campanha é baixado por uma pessoa quando a igreja quiser usá-lo.
 
+## 5. O que as artes enviadas pelo dono mostram (2026-12-09)
+23 peças recentes (a maioria da União Sul-Brasileira e associações), vistas uma a uma:
+- Uma ideia por peça, título dominante, mistura de pesos, detalhe manuscrito pontual.
+- Foto de pessoas é o recurso principal; carrosséis seguem capa com pergunta, um ponto por tela e fechamento.
+- Cor muda por público e campanha, confirmando a liberdade descrita na seção 2.
+- Evidência de IA em peça oficial: uma arte traz o aviso lateral "MKT CPB | Imagem generativa".
+Guia OneVoice27 (DSA, 27/08/2026): página e lista de 26 arquivos lidas; o PDF do guia ainda não foi lido.
+
 ## Fontes principais
 - Manual de marca: https://s3.amazonaws.com/deptos.adventistas.org/comunicacao/Manual-Pratico-de-Marca-Versao1ponto2.pdf
 - Manual de redes sociais 2026: https://downloads.adventistas.org/pt/comunicacao/manuais-e-guias/manual-de-redes-sociais-2026-igreja-adventista-do-setimo-dia/
 - Downloads: https://downloads.adventistas.org/pt/ · Notícias: https://noticias.adventistas.org/pt/
 - Semana Santa 2027: https://downloads.adventistas.org/pt/ministerio-pessoal/materiais-de-divulgacao/semana-santa-2027/
 - Concílio e plano 2027: https://noticias.adventistas.org/pt/concilio-anual-avalia-ano-e-projeta-2027/
+- Guia OneVoice27: https://downloads.adventistas.org/pt/comunicacao/manuais-e-guias/onevoice27-missao-para-todos-guia-para-equipes-de-comunicacao/

@@ -399,3 +399,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Pedidos: enviar briefing em uma tela (2026-12-08)
 - Pedido do dono. Formulário único (igreja, responsável, WhatsApp, projeto) gera o link; botões enviar no WhatsApp (com 55), copiar, abrir como o cliente; "Ver o que o cliente vê" (`/previa-briefing`). O link em vigor pode ser revisto: é derivado de um segredo em `data/link.segredo` (fora do Git); o banco segue só com o hash. Corrigido o texto "null" na ficha. 230/230.
+
+## Artes de referência e briefing lido (2026-12-09)
+- Dono enviou 23 artes: recortadas (sem interface do Instagram) e guardadas no Cérebro. Cérebro agora escolhe as 6 pelo tema do pedido. Padrões e OneVoice27 em itens de texto.
+- Pedidos mostra "Chegaram para criar" com leitura automática (campanha, o que falta); "Criar arte e kit" traz os arquivos do cliente (logo pelo nome). Não gera sozinho nem custa nada até o clique. 231/231.
+- PDF do guia OneVoice27 não baixado: bloqueado pela proteção de permissões da sessão.
