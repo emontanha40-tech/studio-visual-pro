@@ -129,3 +129,6 @@ Ao iniciar, leia `docs/REGRAS_ENGENHEIRO_SENIOR.md` e `docs/REGRAS_ENGENHEIRO.md
 - Ao final, audite: sintaxe, testes e ausência de segredos; responda de forma resumida.
 - Ações com efeito fora do projeto (enviar ao GitHub, juntar Pull Request, reiniciar produção) pedem confirmação do pastor Eduardo.
 <!-- /regras-engenheiro-senior-v1 -->
+
+## Especialista Web (bloco isolado)
+- Sites, landing pages, animações web e 3D: delegar ao agente `especialista-web`, que trabalha só em `blocos/web/`. Não carregar as instruções nem as dependências desse bloco em outras tarefas.

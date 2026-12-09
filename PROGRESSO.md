@@ -422,3 +422,6 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Só material 2027 (2026-12-09)
 - Ordem do dono. Envio de arquivo de outro ano é recusado; fiscal reprova; botão "Retirar" move para `retirados/`. Saíram 8 arquivos "2026" dos 10 Dias (mesma arte do pacote 2027; confirmar com o dono se quer restaurar) e 12 peças do lançamento de 05/09/2026 do OneVoice27. 244 testes.
+
+## Bloco de Criação Web isolado (2026-12-09)
+- Ordem do dono. `blocos/web/` (Vite, React, Tailwind) com registros Aceternity e Magic UI e MCP próprio; agente `.claude/agents/especialista-web.md` liga o MCP só nele. Raiz do SVP sem dependências de UI. Cérebro do app não recebeu o arsenal. Ainda sem molde de site.
