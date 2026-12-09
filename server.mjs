@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { opcoesIASD } from './src/clientes/iasd.mjs';
-import { temLogoOficial, lerLogoOficial, guardarLogoOficial } from './src/cerebro/logo-oficial.mjs';
+import { temLogoOficial, lerLogoOficial, guardarLogoOficial, guardarLogoDepartamento } from './src/cerebro/logo-oficial.mjs';
 import { existsSync, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream';
 import { randomUUID } from 'node:crypto';
@@ -33,6 +33,8 @@ import { statusTime, conversarCeo } from './src/time/time.mjs';
 import { salvarAnexo, carregarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
 import * as cerebro from './src/cerebro/cerebro.mjs';
 import * as campanhas from './src/campanhas/campanhas.mjs';
+import * as agenda from './src/campanhas/agenda.mjs';
+import { guardarBase, miniDe, arquivoDe, packBase, MAX_BASE } from './src/campanhas/base.mjs';
 import { descobrirPadrao } from './src/cerebro/detetive.mjs';
 import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
 import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
@@ -645,7 +647,31 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const ctx = { dir: campanhas.dirCampanhas(env), cerebroDir: cerebro.dirCerebro(env) };
         const dados = Object.fromEntries(urlObj.searchParams);
         let m;
-        if (pathname === '/api/campanhas' && req.method === 'GET') { sendJson(res, 200, { ok: true, campanhas: await campanhas.listarCampanhas(ctx) }); return; }
+        if (pathname === '/api/campanhas' && req.method === 'GET') {
+          const agendas = await agenda.lerAgendas({ dir: agenda.dirAgendas(env) });
+          const divergencias = agenda.conflitos(agendas);
+          sendJson(res, 200, { ok: true, campanhas: (await campanhas.listarCampanhas(ctx)).map((c) => ({ ...c, conflito: divergencias[c.id] || '' })) }); return;
+        }
+        if (pathname === '/api/campanhas/agenda' && req.method === 'GET') {
+          const agendas = await agenda.lerAgendas({ dir: agenda.dirAgendas(env) });
+          sendJson(res, 200, { ok: true, agendas: agendas.map((a) => ({ sede: a.sede, ano: a.ano, fonte: a.fonte, eventos: a.eventos.length })), eventos: agenda.cruzar(agendas, urlObj.searchParams.get('sede') || ''), kits: agenda.KIT_POR_TIPO }); return;
+        }
+        if (pathname === '/api/campanhas/agenda' && req.method === 'POST') { sendJson(res, 201, { ok: true, ...(await agenda.salvarAgenda(await readJsonBody(req, 200 * 1024), { dir: agenda.dirAgendas(env) })) }); return; }
+        if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/logo-departamento\/([a-z-]{2,40})$/))) { await guardarLogoDepartamento(m[1], await readRawBody(req, 6 * 1024 * 1024), { dir: ctx.cerebroDir }); sendJson(res, 201, { ok: true }); return; }
+        if (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/(base|pack|aprovar)(?:\/([a-f0-9]{16})(\/mini)?)?$/)) {
+          const [, id, acao, chave, mini] = m;
+          if (!campanhas.existe(id)) { sendJson(res, 404, { erro: 'Campanha não encontrada.' }); return; }
+          if (acao === 'base' && req.method === 'POST' && !chave) { sendJson(res, 201, { ok: true, item: await guardarBase(id, urlObj.searchParams.get('nome'), await readRawBody(req, MAX_BASE + 1024), { ...ctx, fonte: urlObj.searchParams.get('fonte') || undefined }) }); return; }
+          if (acao === 'base' && req.method === 'GET' && chave) {
+            const a = mini ? { data: await miniDe(id, chave, ctx), mime: 'image/jpeg' } : await arquivoDe(id, chave, ctx);
+            res.writeHead(200, { 'content-type': a.mime, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...(mini ? {} : { 'content-disposition': `inline; filename="${a.item.nome}"` }) }); res.end(a.data); return;
+          }
+          if (acao === 'pack' && req.method === 'GET') {
+            const zip = await packBase(id, { local: String(dados.local || '').slice(0, 70), quando: String(dados.quando || '').slice(0, 50) }, ctx);
+            res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${id}_pack_oficial.zip"`, 'x-content-type-options': 'nosniff' }); res.end(zip); return;
+          }
+          if (acao === 'aprovar' && req.method === 'POST') { await campanhas.aprovar(id, urlObj.searchParams.get('versao'), ctx); sendJson(res, 200, { ok: true }); return; }
+        }
         if (req.method === 'GET' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/previa\/([a-z]{1,20})\/([a-z]{1,20})$/))) {
           const jpg = await campanhas.peca(m[1], m[2], m[3], dados, ctx);
           res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); res.end(jpg); return;

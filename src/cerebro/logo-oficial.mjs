@@ -8,6 +8,14 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 
 export async function temLogoOficial({ dir }) { return access(path.join(dir, ARQUIVO)).then(() => true, () => false); }
+const arquivoDep = (dep) => { if (!/^[a-z-]{2,40}$/.test(dep)) throw erro('Departamento inválido.'); return `logo-dep-${dep}.png`; };
+export async function temLogoDepartamento(dep, { dir }) { return access(path.join(dir, arquivoDep(dep))).then(() => true, () => false); }
+export async function guardarLogoDepartamento(dep, buf, { dir }) {
+  if (!buf?.length || !buf.subarray(0, 8).equals(PNG)) throw erro('Envie a logo do departamento em PNG.');
+  if (buf.length > 5 * 1024 * 1024) throw erro('Logo acima de 5 MB.', 413);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, arquivoDep(dep)), buf);
+}
 export const lerLogoOficial = ({ dir }) => readFile(path.join(dir, ARQUIVO)).catch(() => null);
 
 export async function guardarLogoOficial(buf, { dir }) {

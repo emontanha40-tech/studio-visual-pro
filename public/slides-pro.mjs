@@ -310,6 +310,16 @@ if (campanhaId) {
   }).catch(() => {});
 }
 
+// ---- "Criar kit" vindo de um evento da agenda (/?tema=&quando=&dep=) ----
+const daAgenda = new URLSearchParams(location.search);
+if (daAgenda.get('tema')) {
+  quemPronto.then(() => {
+    $('sp-tema').value = daAgenda.get('tema').slice(0, 120);
+    $('sp-k-data').value = (daAgenda.get('quando') || '').slice(0, 40);
+    quem?.definir({ departamento: daAgenda.get('dep') || '', programa: daAgenda.get('tema').slice(0, 80) });
+  });
+}
+
 // ---- Preenchimento a partir do briefing do cliente (/?projeto=<id>): só preenche; quem gera é a equipe, depois de revisar ----
 const projetoId = new URLSearchParams(location.search).get('projeto');
 if (/^\d{1,9}$/.test(projetoId || '')) {
