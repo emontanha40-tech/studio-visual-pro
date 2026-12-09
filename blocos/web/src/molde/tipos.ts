@@ -20,7 +20,7 @@ export type Conteudo = {
   /** catálogo (vitrine): fileiras de capas; o título já vem escrito na própria arte */
   blocos?: { titulo: string; itens: { titulo: string; imagem?: string; hue?: number }[] }[];
   /** destaques do topo, deslizáveis: fundo em tela cheia + arte principal nítida */
-  destaques?: { titulo: string; etiqueta: string; descricao: string; fundo: string; fundoVertical?: string; cobreVertical?: boolean; capa: string; claro?: boolean; lado?: 'direita'; tituloNaArte?: boolean }[];
+  destaques?: { titulo: string; etiqueta: string; descricao: string; fundo: string; fundoVertical?: string; cobreVertical?: boolean; focoMobile?: string; capa: string; claro?: boolean; lado?: 'direita'; tituloNaArte?: boolean }[];
   programacao: { quando: string; titulo: string; detalhe?: string }[];
   perguntas: { p: string; r: string }[];
 };

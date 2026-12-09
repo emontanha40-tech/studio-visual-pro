@@ -146,12 +146,12 @@ for (const [titulo, hue, itens] of SERIES) {
 // ---- Destaques: arte em TELA CHEIA no maior tamanho disponível. Computador: arte larga; celular: a arte vertical inteira. ----
 const vertical = (nome, src, w) => ajustar(nome, src, `scale=${w}:-2:flags=lanczos`, 2);
 const destaques = [
-  { titulo: 'Jesus faz tudo novo', etiqueta: 'Semana Santa 2027 · Evangelismo', descricao: 'Uma semana para olhar de perto a cruz, o túmulo vazio e a esperança de quem faz novas todas as coisas.', tituloNaArte: true, capa: 'k1.jpg',
-    fundo: await ajustar('d1-fundo', base('semana-santa', 'e6532db088a8463f'), 'scale=1920:1080:flags=lanczos', 2), fundoVertical: await vertical('d1-vert', base('semana-santa', 'e08f6c72fb5659c5'), 1440) },
-  { titulo: 'Nossa identidade em Jesus', etiqueta: 'Campanha 2027 · 10 Dias de Clamor', descricao: 'Dez dias de oração e jejum para lembrar quem somos e a quem pertencemos.', tituloNaArte: true, lado: 'direita', capa: 'k2.jpg',
-    fundo: await ajustar('d2-fundo', base('dez-dias', '3858ea6852b37bc6'), 'scale=1920:1080:flags=lanczos', 2), fundoVertical: await vertical('d2-vert', base('dez-dias', '543c0b64b6a1cfa2'), 2000) },
-  { titulo: 'OneVoice27', etiqueta: 'Campanha 2027 · Comunicação', descricao: 'A identidade oficial da comunicação mundial, com banner, story e molduras prontos para a sua igreja.', tituloNaArte: true, capa: 'k3.jpg',
-    fundo: await largo('d3-fundo', base('onevoice27', '31ce39bf73bd6210'), { cy: 0.2, z: 0.45 }), fundoVertical: await vertical('d3-vert', base('onevoice27', '31ce39bf73bd6210'), 1080) },
+  { titulo: 'Jesus faz tudo novo', etiqueta: 'Semana Santa 2027 · Evangelismo', descricao: 'Uma semana para olhar de perto a cruz, o túmulo vazio e a esperança de quem faz novas todas as coisas.', focoMobile: '72% 40%', capa: 'k1.jpg',
+    fundo: await ajustar('d1-fundo', base('semana-santa', 'e6532db088a8463f'), 'scale=1920:1080:flags=lanczos', 2) },
+  { titulo: 'Nossa identidade em Jesus', etiqueta: 'Campanha 2027 · 10 Dias de Clamor', descricao: 'Dez dias de oração e jejum para lembrar quem somos e a quem pertencemos.', lado: 'direita', focoMobile: '18% 40%', capa: 'k2.jpg',
+    fundo: await ajustar('d2-fundo', base('dez-dias', '3858ea6852b37bc6'), 'scale=1920:1080:flags=lanczos', 2) },
+  { titulo: 'OneVoice27', etiqueta: 'Campanha 2027 · Comunicação', descricao: 'A identidade oficial da comunicação mundial, com banner, story e molduras prontos para a sua igreja.', focoMobile: '62% 40%', capa: 'k3.jpg',
+    fundo: await largo('d3-fundo', base('onevoice27', '31ce39bf73bd6210'), { cy: 0.2, z: 0.45 }) },
   { titulo: 'Batismo da Primavera', etiqueta: 'Campanha 2027 · Evangelismo', descricao: 'Águas tranquilas, flores novas e a decisão de começar uma vida nova em Cristo.', capa: 'k4.jpg', cobreVertical: true,
     fundo: await largo('d4-fundo', L('primavera')), fundoVertical: await vertical('d4-vert', A('primavera'), 768) },
 ];
