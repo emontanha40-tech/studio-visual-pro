@@ -116,8 +116,8 @@ test('Fatia 10: shell único em todas as rotas e preenchimento de identidade', a
   const server = createServer(); await new Promise((r) => server.listen(0, '127.0.0.1', r)); t.after(() => new Promise((r) => server.close(r)));
   assert.equal((await req(server, '/shell.mjs')).status, 200);
   const shell = (await req(server, '/shell.mjs')).body.toString();
-  for (const nome of ['Briefing', 'Direção criativa', 'Aprovações', 'Produção', 'Acervo', 'Criador de Sites', 'Kit em Lote']) assert.ok(shell.includes(nome), nome);
-  for (const rota of ['/', '/classico', '/kit', '/website', '/showcase', '/slides-pro']) {
+  for (const nome of ['Briefing', 'Direção criativa', 'Aprovações', 'Produção', 'Acervo', 'Criar site', 'Kit em Lote']) assert.ok(shell.includes(nome), nome);
+  for (const rota of ['/', '/classico', '/kit', '/sites', '/showcase', '/slides-pro']) {
     const html = (await req(server, rota)).body.toString();
     assert.match(html, /\/shell\.mjs/, rota);
     assert.doesNotMatch(html, /<aside/, rota);

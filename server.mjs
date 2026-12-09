@@ -35,6 +35,7 @@ import * as cerebro from './src/cerebro/cerebro.mjs';
 import * as campanhas from './src/campanhas/campanhas.mjs';
 import * as agenda from './src/campanhas/agenda.mjs';
 import { guardarBase, miniDe, arquivoDe, packBase, retirarBase, MAX_BASE } from './src/campanhas/base.mjs';
+import { tratarSites } from './src/sites/rotas.mjs';
 import { inspecionar, pecasParaParecer, lerParecer, PROMPT_FISCAL } from './src/campanhas/fiscal.mjs';
 import { campanhaPorId } from './src/campanhas/catalogo.mjs';
 import { chamar } from './src/slides-pro/planner.mjs';
@@ -78,11 +79,11 @@ function normalizeAllowedHosts(hosts, serverPort) {
 const routes = new Map([
   ['/', ['public/slides-pro.html', 'text/html']],
   ['/classico', ['public/index.html', 'text/html']],
-  ['/website', ['public/website.html', 'text/html']],
+  ['/sites', ['public/sites.html', 'text/html']],
+  ['/sites.mjs', ['public/sites.mjs', 'text/javascript']],
   ['/showcase', ['public/showcase.html', 'text/html']],
   ['/estilo', ['public/estilo.html', 'text/html']],
   ['/app.mjs', ['public/app.mjs', 'text/javascript']],
-  ['/website.mjs', ['public/website.mjs', 'text/javascript']],
   ['/kit', ['public/kit.html', 'text/html']],
   ['/shell.mjs', ['public/shell.mjs', 'text/javascript']],
   ['/kit.mjs', ['public/kit.mjs', 'text/javascript']],
@@ -552,57 +553,9 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
       return;
     }
 
-    if (req.method === 'POST' && pathname === '/api/website/extract') {
-      try {
-        const payload = enrichPreset(await readJsonBody(req));
-        const ast = extractSemanticBriefing(payload);
-        sendJson(res, 200, { ok: true, ast, brand_kits: Object.keys(BRAND_KITS) });
-      } catch (err) {
-        sendJson(res, 400, { ok: false, erro: err instanceof Error ? err.message : 'Falha na extração semântica.' });
-      }
-      return;
-    }
-
-    if (req.method === 'POST' && pathname === '/api/website/build') {
-      try {
-        const payload = await readJsonBody(req);
-        const safeSlug = String(payload.slug || 'connect-oficial').replace(/[^a-zA-Z0-9_-]/g, '') || 'connect-oficial';
-        const outDir = `/home/ubuntu/workspaces/Projetos/site-${safeSlug}`;
-        const pyCode = [
-          'import json, sys',
-          'sys.path.insert(0, "/home/ubuntu/workspaces/Projetos/Assessor-Studio")',
-          'from site_builder.engine import SiteBriefing, build_site',
-          'data = json.loads(sys.argv[1])',
-          'res = build_site(SiteBriefing.from_dict(data), sys.argv[2])',
-          'print(json.dumps(res, ensure_ascii=False))',
-        ].join('; ');
-        const { stdout } = await execFileAsync('python3', ['-c', pyCode, JSON.stringify(payload), outDir]);
-        sendJson(res, 200, JSON.parse(stdout.trim()));
-      } catch (err) {
-        sendJson(res, 400, { ok: false, erro: err instanceof Error ? err.message : 'Falha ao gerar site.' });
-      }
-      return;
-    }
-
-    if (req.method === 'GET' && pathname.startsWith('/api/website/preview/')) {
-      const rest = pathname.slice('/api/website/preview/'.length);
-      const [rawSlug, ...parts] = rest.split('/');
-      const safeSlug = (rawSlug || 'connect-oficial').replace(/[^a-zA-Z0-9_-]/g, '') || 'connect-oficial';
-      const relFile = parts.join('/') || 'index.html';
-      const baseDir = path.resolve(`/home/ubuntu/workspaces/Projetos/site-${safeSlug}`);
-      const target = path.resolve(baseDir, relFile);
-      if (!target.startsWith(baseDir) || !existsSync(target)) {
-        res.writeHead(404);
-        res.end('Não encontrado');
-        return;
-      }
-      const ext = path.extname(target).toLowerCase();
-      const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png' }[ext] || 'application/octet-stream';
-      const data = await readFile(target);
-      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
-      res.end(data);
-      return;
-    }
+    // Criador de sites (bloco web isolado em blocos/web): propostas, fiscal e ZIP.
+    if (await tratarSites(req, res, { pathname, urlObj, env, sendJson, readJsonBody, readRawBody, campanhasDir: campanhas.dirCampanhas(env) })) return;
+    if (pathname === '/website' || pathname.startsWith('/api/website/')) { res.writeHead(pathname === '/website' ? 302 : 410, pathname === '/website' ? { location: '/sites' } : { 'content-type': 'application/json' }); res.end(pathname === '/website' ? '' : JSON.stringify({ erro: 'O criador de sites antigo foi substituído por /sites.' })); return; }
 
     // ---------- Gerador de Slides PRO (docs/REGRAS-SLIDES-PRO.md) ----------
     if (req.method === 'GET' && pathname === '/api/slides-pro/status') {

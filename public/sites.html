@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Criar site · Studio Visual Pro</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .st-bloco{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;margin:0 0 18px;min-width:0}
+    .st-bloco h2{margin:0 0 4px;font-size:clamp(18px,2.2vw,24px)}
+    .st-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+    @media(max-width:1000px){.st-grade{grid-template-columns:minmax(0,1fr)}}
+    .st-prop{border:1px solid var(--line);border-radius:18px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:10px;min-width:0}
+    .st-prop h3{margin:0}
+    .st-tela{position:relative;overflow:hidden;border-radius:12px;background:#111;height:540px}
+    .st-tela iframe{border:0;background:#fff;width:100%;height:100%;transform-origin:0 0}
+    .st-tela.desk iframe{width:1440px;height:900px}
+    .st-selo{font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:#dcfce7;color:#14532d;width:fit-content}
+    .st-selo.atencao{background:#fff7ed;color:#7c2d12}.st-selo.reprovado{background:#fee2e2;color:#7f1d1d}
+    .st-prop ul{margin:0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+    .st-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .st-nota{font-size:13px;color:var(--muted)}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Sites · bloco web</p>
+    <h1>Escreva o básico e receba três propostas de site.</h1>
+    <p class="muted">Cada proposta é testada antes: abre com duplo clique, cabe no celular e mostra tudo sem JavaScript. O site não recebe formulários; o contato é pelo WhatsApp.</p>
+    <form id="st-form" class="st-bloco" novalidate>
+      <h2>1. O que é</h2>
+      <div class="form-grid">
+        <div class="field"><label class="lbl" for="st-campanha">Arte de uma campanha (opcional)</label><select class="ctl" id="st-campanha"><option value="">Nenhuma: usar a imagem que eu enviar</option></select></div>
+        <div class="field"><label class="lbl" for="st-igreja">Igreja ou ministério</label><input class="ctl" id="st-igreja" maxlength="80" required></div>
+        <div class="field full"><label class="lbl" for="st-tema">Título do site</label><input class="ctl" id="st-tema" maxlength="120" required placeholder="Ex.: Semana Santa 2027"></div>
+        <div class="field full"><label class="lbl" for="st-sub">Frase de apoio</label><input class="ctl" id="st-sub" maxlength="200"></div>
+        <div class="field full"><label class="lbl" for="st-texto">Texto de apresentação (separe os parágrafos com uma linha em branco)</label><textarea class="ctl" id="st-texto" maxlength="1500" rows="4"></textarea></div>
+        <div class="field full"><label class="lbl" for="st-versiculo">Versículo ou frase de destaque</label><input class="ctl" id="st-versiculo" maxlength="200"></div>
+      </div>
+      <h2>2. Quando, onde e contato</h2>
+      <div class="form-grid">
+        <div class="field"><label class="lbl" for="st-data">Data</label><input class="ctl" id="st-data" maxlength="60" placeholder="20 a 27 de março"></div>
+        <div class="field"><label class="lbl" for="st-horario">Horário</label><input class="ctl" id="st-horario" maxlength="60" placeholder="19h30"></div>
+        <div class="field"><label class="lbl" for="st-local">Local</label><input class="ctl" id="st-local" maxlength="120"></div>
+        <div class="field"><label class="lbl" for="st-endereco">Endereço</label><input class="ctl" id="st-endereco" maxlength="160"></div>
+        <div class="field"><label class="lbl" for="st-whatsapp">WhatsApp (com DDD)</label><input class="ctl" id="st-whatsapp" inputmode="tel" maxlength="30"></div>
+        <div class="field"><label class="lbl" for="st-cor">Cor da marca</label><input class="ctl" id="st-cor" type="color" value="#e9a23b"></div>
+      </div>
+      <details>
+        <summary>3. Programação, perguntas e imagem (opcional)</summary>
+        <div class="form-grid">
+          <div class="field full"><label class="lbl" for="st-prog">Programação: uma linha por item, assim: quando | título | detalhe</label><textarea class="ctl" id="st-prog" rows="4" placeholder="Sexta 19h30 | Abertura | Louvor e mensagem"></textarea></div>
+          <div class="field full"><label class="lbl" for="st-perg">Perguntas: uma linha por item, assim: pergunta | resposta</label><textarea class="ctl" id="st-perg" rows="3" placeholder="Precisa levar algo? | Apenas a Bíblia."></textarea></div>
+          <div class="field full"><label class="lbl" for="st-imagem">Imagem do site (PNG, JPG ou WebP)</label><input class="ctl" id="st-imagem" type="file" accept="image/png,image/jpeg,image/webp"></div>
+        </div>
+      </details>
+      <div class="st-acoes" style="margin-top:16px">
+        <button type="submit" class="btn btn-primary" id="st-gerar">Gerar as 3 propostas</button>
+        <span class="st-nota" id="st-status" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+    <section id="st-resultado" hidden aria-label="Propostas">
+      <h2>Escolha uma proposta</h2>
+      <div class="st-acoes"><button type="button" class="btn btn-secondary" id="st-celular" aria-pressed="false">Ver no computador</button><span class="st-nota">As três usam o mesmo conteúdo. Para mudar algo, ajuste acima e gere de novo.</span></div>
+      <div class="st-grade" id="st-grade"></div>
+    </section>
+  </main>
+  <script type="module" src="/shell.mjs"></script>
+  <script type="module" src="/sites.mjs"></script>
+</body>
+</html>

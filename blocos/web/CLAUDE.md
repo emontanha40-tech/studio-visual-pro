@@ -20,3 +20,11 @@ Usar só itens gratuitos dos registros. Antes de entregar a cliente, conferir a 
 (há itens pagos) e anotar em `LICENCAS.md` o nome, a origem e a data.
 
 Padrão visual e de movimento: `../../docs/CONSTITUICAO-DESIGN-MOTION.md`.
+
+## Terceiro acervo: React Bits
+- Registro `@react-bits` (https://reactbits.dev/r/{name}.json, nomes como `SplitText-TS-TW`, `Aurora-TS-TW`), ligado em `components.json`. Mesma regra: consultar por MCP sob demanda, puxar só o item necessário.
+- Licença MIT + Commons Clause: serve para sites de clientes; é proibido revender os componentes como biblioteca. Registrar o que for usado em `LICENCAS.md`.
+
+## Molde de site (usado pela tela /sites do SVP)
+- `src/molde/Site.tsx` lê o conteúdo do bloco `#conteudo-site` do HTML e tem 3 visuais (cinematico, luz, impacto). `npm run build` gera `molde/molde.{js,css}`, que o servidor copia para cada site. O site abre com duplo clique (file://).
+- Texto do cliente nunca entra como HTML. O conteúdo também fica em HTML puro dentro de `#root`, visível sem JavaScript.

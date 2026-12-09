@@ -11,7 +11,7 @@ const MAIS = [
   ['agentes', 'Agentes e CEO', '/time#agentes', 'agentes'],
   ['ias', 'Time de IAs', '/time#ias', 'ias'],
   ['lote', 'Kit em Lote', '/kit', 'kit'],
-  ['site', 'Criador de Sites', '/website', 'website'],
+  ['site', 'Criar site', '/sites', 'sites'],
   ['estilo', 'Laboratório de Estilo', '/estilo', 'estilo'],
   ['acervo', 'Acervo', '/classico#acervo', 'acervo'],
   ['painel', 'Painel do servidor', `${location.protocol}//${location.hostname}:4197/`, 'painel'],
@@ -26,7 +26,7 @@ const CLASSICO = [
 import { aplicarIcones, svgIcone } from '/icones.mjs';
 
 const path = location.pathname.replace(/\/$/, '') || '/';
-const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/campanhas': 'campanhas', '/time': 'time', '/website': 'website', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
+const rota = { '/': 'criar', '/slides-pro': 'criar', '/revisao': 'revisao', '/clientes': 'clientes', '/cerebro': 'cerebro', '/campanhas': 'campanhas', '/time': 'time', '/sites': 'sites', '/kit': 'kit', '/showcase': 'showcase', '/estilo': 'estilo' }[path] || 'home';
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -54,7 +54,7 @@ nav.append(mais2);
 const classico = el('details', { class: 'nav-classico' }, el('summary', {}, 'Fluxo clássico'));
 links.push(...CLASSICO.map(link(classico)));
 nav.append(classico);
-if (['kit', 'website', 'estilo', 'time'].includes(rota)) mais2.open = true;
+if (['kit', 'sites', 'estilo', 'time'].includes(rota)) mais2.open = true;
 if (rota === 'home') classico.open = true;
 const brand = el('a', { class: 'brand', href: '/' }, 'SV', el('span', {}, 'P'), el('small', {}, 'STUDIO VISUAL PRO'));
 const toggle = el('button', { type: 'button', class: 'svp-toggle', 'aria-expanded': 'false', 'aria-controls': 'svp-nav', 'aria-label': 'Abrir menu' });

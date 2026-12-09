@@ -48,7 +48,7 @@ export async function aprovar(id, versao, { dir }) {
 export async function listarCampanhas({ dir, cerebroDir = '' }) {
   return Promise.all(CAMPANHAS.map(async (c) => {
     const a = await arte(dir, c.id);
-    return { id: c.id, nome: c.nome, departamento: c.departamento, programa: c.programa, antes: c.antes, titulo: c.titulo, data: c.data, confirmada: c.confirmada, versiculo: c.versiculo,
+    return { id: c.id, nome: c.nome, departamento: c.departamento, programa: c.programa, antes: c.antes, titulo: c.titulo, data: c.data, confirmada: c.confirmada, versiculo: c.versiculo, cor: c.cor,
       pronta: Boolean(a), oficial: Boolean(a?.oficial), tituloOficial: Boolean(a?.titulo), versoes: await versoes(dir, c.id),
       base: await listarBase(c.id, { dir }), aprovada: await aprovada(dir, c.id),
       logos: cerebroDir ? { iasd: await temLogoOficial({ dir: cerebroDir }), departamento: await temLogoDepartamento(c.departamento, { dir: cerebroDir }), campanha: Boolean(a?.titulo) } : null };

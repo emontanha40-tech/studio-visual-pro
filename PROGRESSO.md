@@ -425,3 +425,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Bloco de Criação Web isolado (2026-12-09)
 - Ordem do dono. `blocos/web/` (Vite, React, Tailwind) com registros Aceternity e Magic UI e MCP próprio; agente `.claude/agents/especialista-web.md` liga o MCP só nele. Raiz do SVP sem dependências de UI. Cérebro do app não recebeu o arsenal. Ainda sem molde de site.
+
+## Criador de sites novo (2026-12-09)
+- Ordem do dono: tirar o criador básico e usar o novo padrão. Removidos `public/website.*` e as rotas `/api/website/*` (incluindo a ponte com o Python do Assessor-Studio); `/website` redireciona para `/sites`.
+- Novo: `src/sites/` (schema com contraste calculado, montagem, fiscal em Chromium, rotas), `public/sites.{html,mjs}`, molde React em `blocos/web/src/molde` (Magic UI + Aceternity, 3 visuais), React Bits ligado ao `components.json`. Brief → 3 propostas com prévia → fiscal → ZIP que abre com duplo clique.
+- Verificação: `npm run check` ok; suíte 243 ok, 0 falhas; fiscal aprovou as 3 propostas (computador, 390 px, `?static=true`, sem JavaScript, console limpo).
+- Pendente: `CATALOGO.md` dos três acervos; edição do conteúdo depois de gerado (hoje regera-se pelo formulário); revisão no iPhone; servidor precisa de `npm ci && npm run build` em `blocos/web` (ou levar a pasta `molde/` compilada); não publicado.

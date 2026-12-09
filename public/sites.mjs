@@ -1,0 +1,105 @@
+// Criador de sites. Tudo que vem do servidor entra como texto, nunca como HTML.
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos.filter(Boolean)); return e; };
+let siteId = '';
+let verComputador = false;
+
+async function api(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+const linhas = (txt) => txt.split('\n').map((l) => l.trim()).filter(Boolean);
+const partes = (l) => l.split('|').map((x) => x.trim());
+
+function brief() {
+  return {
+    igreja: $('st-igreja').value, tema: $('st-tema').value, subtitulo: $('st-sub').value, texto: $('st-texto').value, versiculo: $('st-versiculo').value,
+    data: $('st-data').value, horario: $('st-horario').value, local: $('st-local').value, endereco: $('st-endereco').value, whatsapp: $('st-whatsapp').value,
+    cor: $('st-cor').value, campanha: $('st-campanha').value,
+    programacao: linhas($('st-prog').value).map(partes).map(([quando = '', titulo = '', detalhe = '']) => (titulo ? { quando, titulo, detalhe } : { quando: '', titulo: quando, detalhe: '' })),
+    perguntas: linhas($('st-perg').value).map(partes).filter((p) => p[0] && p[1]).map(([p, r]) => ({ p, r })),
+  };
+}
+
+const NIVEL = { ok: 'Aprovado', atencao: 'Atenção', reprovado: 'Reprovado' };
+
+function escalar() {
+  for (const t of document.querySelectorAll('.st-tela')) {
+    const f = t.querySelector('iframe');
+    t.classList.toggle('desk', verComputador);
+    f.style.transform = verComputador ? `scale(${t.clientWidth / 1440})` : '';
+    if (verComputador) t.style.height = `${900 * t.clientWidth / 1440}px`; else t.style.height = '';
+  }
+}
+
+function desenhar(r) {
+  siteId = r.id;
+  $('st-grade').replaceChildren(...r.propostas.map((p) => {
+    const f = p.fiscal;
+    const falhas = f.itens.filter((i) => !i.ok);
+    const baixar = f.situacao === 'reprovado'
+      ? el('span', { className: 'st-nota', textContent: 'Reprovada pelo fiscal: corrija antes de baixar.' })
+      : el('a', { className: 'btn btn-primary', href: p.zip, textContent: 'Baixar site (ZIP)' });
+    return el('article', { className: 'st-prop' },
+      el('h3', { textContent: p.nome }),
+      el('span', { className: `st-selo ${f.situacao}`, textContent: `Fiscal: ${NIVEL[f.situacao]}` }),
+      el('div', { className: 'st-tela' }, el('iframe', { src: p.url, title: `Prévia ${p.nome}`, loading: 'lazy', sandbox: 'allow-scripts allow-popups' })),
+      falhas.length ? el('ul', {}, ...falhas.map((i) => el('li', { textContent: `${i.nome}${i.detalhe ? `: ${i.detalhe}` : ''}` }))) : el('p', { className: 'st-nota', textContent: `${f.itens.length} verificações feitas, nenhuma falhou.` }),
+      el('div', { className: 'st-acoes' }, baixar, el('a', { className: 'btn btn-secondary', href: p.url, target: '_blank', rel: 'noopener', textContent: 'Abrir em tela cheia' })),
+      el('p', { className: 'st-nota', textContent: `Não verificado: ${f.naoVerificado.join('; ')}.` }));
+  }));
+  $('st-resultado').hidden = false;
+  $('st-gerar').textContent = 'Atualizar as 3 propostas';
+  requestAnimationFrame(escalar);
+}
+
+$('st-celular').addEventListener('click', () => {
+  verComputador = !verComputador;
+  $('st-celular').setAttribute('aria-pressed', String(verComputador));
+  $('st-celular').textContent = verComputador ? 'Ver no celular' : 'Ver no computador';
+  escalar();
+});
+addEventListener('resize', escalar);
+
+$('st-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const b = $('st-gerar'), st = $('st-status'); b.disabled = true;
+  st.textContent = 'Montando e testando as três propostas. Leva cerca de 20 segundos.';
+  try {
+    const corpo = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(brief()) };
+    let r = await api(siteId ? `/api/sites/${siteId}` : '/api/sites', corpo);
+    const arq = $('st-imagem').files[0];
+    if (arq) {
+      r = await api(`/api/sites/${r.id}/imagem`, { method: 'POST', headers: { 'content-type': arq.type || 'application/octet-stream' }, body: arq });
+      $('st-imagem').value = '';
+    }
+    desenhar(r);
+    st.textContent = 'Prontas. Veja abaixo.';
+    $('st-resultado').scrollIntoView({ block: 'start' });
+  } catch (x) { st.textContent = x.message; }
+  b.disabled = false;
+});
+
+// ---- Preenchimento vindo de uma campanha (?campanha=) ou de um pedido (?projeto=) ----
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const { campanhas } = await api('/api/campanhas').catch(() => ({ campanhas: [] }));
+  for (const c of campanhas.filter((x) => x.base.some((i) => (i.tipo === 'jpg' || i.tipo === 'png') && ['Arte quadrada', 'Feed', 'Story'].includes(i.funcao)))) $('st-campanha').append(el('option', { value: c.id, textContent: c.nome }));
+  const camp = campanhas.find((c) => c.id === q.get('campanha'));
+  if (camp) {
+    $('st-campanha').value = [...$('st-campanha').options].some((o) => o.value === camp.id) ? camp.id : '';
+    $('st-tema').value = camp.nome; $('st-data').value = camp.data || ''; $('st-versiculo').value = camp.versiculo || '';
+    if (/^#[0-9a-f]{6}$/i.test(camp.cor || '')) $('st-cor').value = camp.cor;
+  }
+  if (/^\d{1,9}$/.test(q.get('projeto') || '')) {
+    try {
+      const j = await api(`/api/projetos/${q.get('projeto')}/prefill`), c = j.campos;
+      $('st-igreja').value = c.marca || ''; $('st-tema').value = c.tema || ''; $('st-texto').value = (c.conteudo || '').slice(0, 1500);
+      $('st-data').value = c.data || ''; $('st-local').value = c.local || '';
+      if (/^#[0-9a-f]{6}$/i.test(c.cor || '')) $('st-cor').value = c.cor;
+      $('st-status').textContent = 'Preenchido a partir do briefing do cliente. São respostas dele: revise tudo antes de gerar.';
+    } catch (x) { $('st-status').textContent = x.message; }
+  }
+})();
