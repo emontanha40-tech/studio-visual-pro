@@ -439,3 +439,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Criar mostra o Cérebro e as bases existentes (2026-12-10)
 - Pedido do dono. Em `/` (Criar), painel somente leitura "Cérebro e bases já existentes" (itens do Cérebro e campanhas de `/api/cerebro` e `/api/campanhas`, texto sem HTML). Fumaça no Chromium 390 px: sem estouro e sem erros (aqui Cérebro 0, 8 campanhas; o Cérebro real fica no servidor). 247/247 antes; check ok.
+
+## Layout "Foto vazada" no motor (2026-12-10)
+- Pedido do dono (arte de culto de despedida do casal pastoral). Novo layout `vazada` em feed/story/WhatsApp: pessoas recortadas em relevo e flutuando, palavra-fantasma em contorno atrás, sombra no chão, texto ancorado embaixo. Ativado por `kit.estilo='vazada'` ou por palavras na direção ("foto vazada", "recortada", "flutuando", "em relevo"); exige foto enviada pelo cliente, senão cai para Moldura com aviso.
+- Recorte: `src/kit/recorte.mjs` + `scripts/svp-recorte.py` (rembg `u2net_human_seg`, local, a foto não sai da máquina). Só funciona com `SVP_RECORTE_PY` apontando para um venv com rembg (NÃO instalado no servidor; precisa de autorização).
+- Verificação: `npm run check` ok; suíte 249 (247 + 2 novos). Artes de teste revisadas a olho.
+- Limites: o recorte automático pode deixar restos de fundo (logo do palco) ao lado da cabeça; o motor não detecta rostos; sem Cérebro/acervo/IA/logo oficial nestas peças (só no servidor); sem fiscal.

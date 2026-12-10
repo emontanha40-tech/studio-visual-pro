@@ -2,7 +2,10 @@
 // o PRINCÍPIO (família de letra, caixa, tipo de composição); sem modelo, a semente varia a disposição a cada versão.
 
 export const LAYOUTS = ['classico', 'faixa', 'editorial', 'moldura'];
-export const NOMES_LAYOUT = { classico: 'Foto cheia', faixa: 'Faixa de texto', editorial: 'Editorial', moldura: 'Moldura' };
+export const NOMES_LAYOUT = { classico: 'Foto cheia', faixa: 'Faixa de texto', editorial: 'Editorial', moldura: 'Moldura', vazada: 'Foto vazada' };
+// Foto vazada (pessoas recortadas, em relevo): só por pedido e com recorte disponível; não entra no sorteio automático.
+export const LAYOUTS_PEDIDO = [...LAYOUTS, 'vazada'];
+export const pedeFotoVazada = (texto = '') => /foto vazada|vazad[oa]|recortad[oa]|flutuan|em relevo/i.test(String(texto));
 export const PECAS_COM_LAYOUT = ['feed', 'story', 'whatsapp'];
 
 // `fator` compensa a largura de cada família na medição do texto (a conferência de geometria é a segunda rede).
@@ -13,7 +16,7 @@ export const FONTES = {
   montserrat: { familia: "'Montserrat', Arial, sans-serif", fator: 1.2, peso: 800 },
   poppins: { familia: "'Poppins', Arial, sans-serif", fator: 1.2, peso: 700 },
 };
-const FONTE_DO_LAYOUT = { classico: 'inter', faixa: 'montserrat', editorial: 'playfair', moldura: 'poppins' };
+const FONTE_DO_LAYOUT = { classico: 'inter', faixa: 'montserrat', editorial: 'playfair', moldura: 'poppins', vazada: 'playfair' };
 
 function fonteDoModelo(titulo) {
   const t = String(titulo || '').toLowerCase();
@@ -37,7 +40,7 @@ function layoutDoModelo(perfil) {
 
 /** Devolve { layout, fonte, caixaAlta, peso, origem } para o kit inteiro (mesma família em todas as peças). */
 export function escolherEstilo({ perfil = null, semente = 0, preferencia = 'auto' } = {}) {
-  const pedido = LAYOUTS.includes(preferencia) ? preferencia : null;
+  const pedido = LAYOUTS_PEDIDO.includes(preferencia) ? preferencia : null;
   const doModelo = layoutDoModelo(perfil);
   const layout = pedido || doModelo || LAYOUTS[Math.abs(Math.trunc(semente)) % LAYOUTS.length];
   const titulo = perfil?.tipografia?.titulo;

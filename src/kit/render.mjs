@@ -87,6 +87,7 @@ ${titleSvg}
   const peso = est?.peso || identity.kit.typography.weightDisplay;
   let layout = est && PECAS_COM_LAYOUT.includes(piece.id) ? est.layout : 'classico';
   if (!uri && (layout === 'faixa' || layout === 'moldura')) layout = 'editorial'; // sem foto, a composição é tipográfica
+  if (layout === 'vazada' && !(photo?.recorte && PECAS_COM_LAYOUT.includes(piece.id))) layout = uri ? 'moldura' : 'editorial'; // sem recorte, a foto vazada vira Moldura
   const centro = layout === 'moldura';
   const k = Math.max(0.5, Math.min(1, Number(ajuste.escala) || 1));
   const wide = W / H > 1.3;
@@ -156,7 +157,28 @@ ${titleSvg}
   const liso = `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.bg}"/><stop offset="1" stop-color="${c.surface}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#bg)"/>`;
   const foto = (x, y, w, h, extraAttr = '') => `<image href="${uri}" x="${px(x)}" y="${px(y)}" width="${px(w)}" height="${px(h)}" preserveAspectRatio="${par(identity.focal.hero.y)}"${extraAttr}/>`;
   let fundo = bg;
-  if (layout === 'faixa') {
+  if (layout === 'vazada') {
+    // Pessoas recortadas, em relevo (brilho + sombra + borda clara) e flutuando; a palavra-título vazada fica ATRÁS delas.
+    const R = photo.recorte, ratio = R.w / R.h, cheio = razao >= 1.5, visivel = cheio ? 1 : 0.6;
+    const areaT = y0 + baseMax * 0.95, areaB = Math.max(areaT + H * 0.25, ty - sizeMax * 0.18), areaH = areaB - areaT;
+    let fh = areaH / visivel, fw = fh * ratio;
+    if (fw > cw * 1.05) { fw = cw * 1.05; fh = fw / ratio; }
+    const fx = (W - fw) / 2, fy = areaB - fh * visivel;
+    const palavra = String(heroBruto || '').split(/\s+/).filter((w) => w.length > 3).sort((a, b) => b.length - a.length)[0] || String(heroBruto || '').split(/\s+/)[0] || '';
+    const palavraTxt = est?.caixaAlta ? palavra.toLocaleUpperCase('pt-BR') : palavra;
+    const fs = Math.min(areaH * 0.5, (W * 1.0) / Math.max(3, palavraTxt.length * 0.56 * (fonteArte?.fator || 1.1)));
+    const rec = `data:image/png;base64,${photo.recorte.bytes.toString('base64')}`;
+    const g = Math.round(W * 0.022), sd = Math.round(W * 0.016), dy = Math.round(H * 0.012);
+    fundo = `<defs><radialGradient id="vz" cx="50%" cy="46%" r="62%"><stop offset="0" stop-color="${c.primary}" stop-opacity=".5"/><stop offset="1" stop-color="${c.primary}" stop-opacity="0"/></radialGradient>
+<filter id="rel" filterUnits="userSpaceOnUse" x="0" y="${px(areaT - H * 0.05)}" width="${W}" height="${px(areaH + H * 0.12)}" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="${g}" result="b1"/><feFlood flood-color="${c.primary}" flood-opacity=".28"/><feComposite in2="b1" operator="in" result="glow"/><feGaussianBlur in="SourceAlpha" stdDeviation="${sd}" result="b2"/><feOffset in="b2" dy="${dy}" result="o2"/><feFlood flood-color="#000" flood-opacity=".6"/><feComposite in2="o2" operator="in" result="sombra"/><feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="borda"/><feFlood flood-color="#fff" flood-opacity=".8"/><feComposite in2="borda" operator="in" result="rim"/><feMerge><feMergeNode in="glow"/><feMergeNode in="sombra"/><feMergeNode in="SourceGraphic"/><feMergeNode in="rim"/></feMerge></filter>
+<linearGradient id="vzm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="${cheio ? 1 : 0.8}" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+<mask id="vzk" maskUnits="userSpaceOnUse" x="0" y="${px(areaT)}" width="${W}" height="${px(areaH)}"><rect x="0" y="${px(areaT)}" width="${W}" height="${px(areaH)}" fill="url(#vzm)"/></mask></defs>
+<rect width="${W}" height="${H}" fill="${c.bg}"/><rect width="${W}" height="${H}" fill="url(#vz)"/>
+<text x="${px(W / 2)}" y="${px(areaT + areaH * 0.42)}" text-anchor="middle" font-family="${escapeXML(fTitulo)}" font-weight="800" font-size="${px(fs)}" fill="${c.text}" fill-opacity=".08" stroke="${c.accent}" stroke-opacity=".55" stroke-width="${Math.max(2, Math.round(W * 0.003))}">${escapeXML(palavraTxt)}</text>
+<ellipse cx="${px(W / 2)}" cy="${px(areaB)}" rx="${px(fw * 0.36)}" ry="${px(H * 0.014)}" fill="#000" opacity=".5" filter="url(#sombraChao)"/>
+<g mask="url(#vzk)"><image href="${rec}" x="${px(fx)}" y="${px(fy)}" width="${px(fw)}" height="${px(fh)}" preserveAspectRatio="xMidYMid meet" filter="url(#rel)"/></g>
+<defs><filter id="sombraChao" x="-30%" y="-300%" width="160%" height="700%"><feGaussianBlur stdDeviation="${Math.round(W * 0.012)}"/></filter></defs>`;
+  } else if (layout === 'faixa') {
     fundo = `${liso}${foto(0, 0, W, corteFaixa)}<rect y="${px(corteFaixa)}" width="${W}" height="${px(H - corteFaixa)}" fill="${c.bg}"/><rect y="${px(corteFaixa)}" width="${W}" height="${Math.max(8, Math.round(H * 0.008))}" fill="${c.primary}"/>`;
   } else if (layout === 'moldura') {
     const fy = y0 + baseMax * 0.75, fh = Math.max(H * 0.2, ty - sizeMax * 0.55 - fy), r = Math.round(W * 0.028);

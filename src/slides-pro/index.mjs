@@ -18,7 +18,8 @@ import { sermonarioHtml, sermonarioPdf, roteiroEmBranco } from './sermonario.mjs
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
 import { tipografiaDoModelo } from './tipografia.mjs';
 import { consultar as consultarCerebro, dirCerebro, REGRAS_FIXAS } from '../cerebro/cerebro.mjs';
-import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
+import { escolherEstilo, NOMES_LAYOUT, pedeFotoVazada } from '../kit/estilos.mjs';
+import { recortarPessoas } from '../kit/recorte.mjs';
 import { buscarFotoBanco } from '../kit/photos.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
@@ -218,10 +219,18 @@ export async function gerarApresentacao(entrada, deps = {}) {
           rastro.avisos.push(`Sem foto anexada: usei uma foto de banco gratuito (${banco.credit}). Confira se combina antes de publicar.`);
         }
       }
+      // Foto vazada: pedida (estilo ou texto do pedido) e só com foto do CLIENTE; sem recorte local, cai na Moldura com aviso.
+      let preferencia = b.kit.estilo;
+      if (pedeFotoVazada(b.direcao) && preferencia === 'auto') preferencia = 'vazada';
+      if (preferencia === 'vazada') {
+        const rec = fotoCliente?.source === 'cliente' ? await (deps.recorte || recortarPessoas)(fotoCliente.bytes, { env }) : { erro: 'Foto vazada exige uma foto enviada pelo cliente.' };
+        if (rec.png) fotoCliente = { ...fotoCliente, recorte: { bytes: rec.png, w: rec.w, h: rec.h } };
+        else { rastro.avisos.push(`${rec.erro} Usei a disposição Moldura.`); preferencia = 'moldura'; }
+      }
       const base = {
         marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema, cores,
         data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp, textos: textosParaMotor(textos), logoOficial,
-        estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia: b.kit.estilo }),
+        estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia }),
       };
       if (b.kit.pecas.some((id) => ['feed', 'story', 'whatsapp'].includes(id))) {
         rastro.avisos.push(`Artes na disposição "${NOMES_LAYOUT[base.estiloArte.layout]}" (${base.estiloArte.origem}).`);
