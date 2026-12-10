@@ -354,3 +354,22 @@ if (/^\d{1,9}$/.test(projetoId || '')) {
       });
   }).catch((e) => { $('sp-status').textContent = e.message; });
 }
+
+// ---- Cérebro e bases já existentes (somente leitura; o texto vai como texto, nunca como HTML) ----
+(async () => {
+  const corpo = $('sp-base-corpo'), resumo = $('sp-base-resumo');
+  const ler = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [c, k] = await Promise.all([ler('/api/cerebro'), ler('/api/campanhas')]);
+  const itens = c?.itens || [], camps = k?.campanhas || [];
+  corpo.textContent = '';
+  const bloco = (titulo, linhas, vazio, href) => {
+    const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = titulo; d.append(b);
+    const ul = document.createElement('ul'); ul.style.cssText = 'margin:4px 0 10px 18px;padding:0';
+    (linhas.length ? linhas : [vazio]).slice(0, 12).forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.append(li); });
+    if (linhas.length > 12) { const li = document.createElement('li'); li.textContent = `… e mais ${linhas.length - 12}`; ul.append(li); }
+    d.append(ul); const a = document.createElement('a'); a.href = href; a.textContent = 'Abrir'; d.append(a); corpo.append(d);
+  };
+  bloco(`Cérebro (${itens.length})`, itens.map((i) => [i.tipo, i.titulo || i.nome].filter(Boolean).join(' · ')), 'Nada guardado ainda.', '/cerebro');
+  bloco(`Bases de campanhas (${camps.length})`, camps.map((x) => x.nome || x.titulo || x.id), 'Nenhuma base cadastrada.', '/campanhas');
+  resumo.textContent = `Cérebro e bases já existentes: ${itens.length} no Cérebro, ${camps.length} campanha(s)`;
+})();
