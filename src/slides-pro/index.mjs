@@ -15,6 +15,7 @@ import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
+import { tipografiaDoModelo } from './tipografia.mjs';
 import { consultar as consultarCerebro, dirCerebro, REGRAS_FIXAS } from '../cerebro/cerebro.mjs';
 import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
 import { buscarFotoBanco } from '../kit/photos.mjs';
@@ -88,6 +89,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   }
   // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
   const modelos = brutos.filter((a) => a.uso === 'referencia');
+  let tipo = null; // letra e margens do modelo no PPTX
   let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit
   let perfilRef = null; // engenharia visual do modelo: orienta a disposição e a letra das artes
   // Cérebro: memória de estilo e regras da casa. Entra sozinho; um modelo anexado agora tem prioridade sobre a memória.
@@ -107,6 +109,8 @@ export async function gerarApresentacao(entrada, deps = {}) {
     const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
     b.perfilVisual = blocoReferencia(perfil);
     paletaRef = paletaRefDe(perfil);
+    tipo = tipografiaDoModelo(perfil);
+    if (tipo) avisos.push(`Letra e margens do modelo aplicadas nos slides: ${tipo.origem}.`);
     perfilRef = perfil;
     // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
     const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
@@ -155,7 +159,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   }
   const logo = logoAnexo?.logo ? await medidaLogo(logoAnexo.logo) : null;
   const cor = b.cor.startsWith('#') ? b.cor : '#' + b.cor;
-  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef });
+  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef, tipo });
 
   const pptx = await escreverPptx(cena);
   const fontes = new Map();

@@ -425,3 +425,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Bloco de Criação Web isolado (2026-12-09)
 - Ordem do dono. `blocos/web/` (Vite, React, Tailwind) com registros Aceternity e Magic UI e MCP próprio; agente `.claude/agents/especialista-web.md` liga o MCP só nele. Raiz do SVP sem dependências de UI. Cérebro do app não recebeu o arsenal. Ainda sem molde de site.
+
+## Letra e margens do modelo no PPTX (2026-12-10)
+- Pedido do dono. `src/slides-pro/tipografia.mjs` lê do perfil do modelo a família do título e do corpo, caixa alta, peso leve e margem lateral; aplicado em `txt()` e `fitTitulo()` de `layout.mjs` (`tipo` vindo de `index.mjs`). Só famílias que existem no PowerPoint (Arial, Georgia, Times New Roman, Verdana, Trebuchet MS, Tahoma, Calibri): serifada vira Georgia; Montserrat, Poppins, Inter e afins caem em Arial. O texto é medido com um fator por família para não estourar a caixa. Título = grande e em negrito no desenho original; subtítulo e corpo não mudam de caixa. A margem do modelo é um MÍNIMO lateral (recua caixas que invadem, nunca alarga). Sem modelo, nada muda. Um aviso na geração diz o que foi aplicado.
+- Defeito achado no teste: caixa invadindo as duas margens só era corrigida no lado esquerdo (corrigido).
+- Verificação: `npm run check` ok; 246/246 testes (2 novos); PPTX real convertido no LibreOffice e conferido a olho (serifa leve em caixa alta, margens maiores, subtítulo intacto).
+- Limites: a fonte exata do modelo (Playfair, Montserrat etc.) não é embutida no PPTX; margem superior e grade de colunas não são aplicadas; animações no PowerPoint real não testadas; o perfil do Cérebro (memória) também aciona a letra; sem teste com um modelo real do dono.

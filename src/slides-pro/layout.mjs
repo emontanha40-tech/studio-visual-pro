@@ -98,7 +98,7 @@ export function necessidades(plano) {
  * @param {object} roteiro
  * @param {object} o { cor, semente, preset, plano, midia(i, uso) → {tipo, path, capa?, duracao?, w, h} | null, logo {path,w,h} | null, icone(nome) → dataUri, assets {iphone, bloom} }
  */
-export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, logo = null, icone, assets, paletaRef = null }) {
+export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, logo = null, icone, assets, paletaRef = null, tipo = null }) {
   const P = buildPalette(cor, paletaRef || {});
   const rand = rng(semente);
   const out = [];
@@ -115,11 +115,28 @@ export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, l
   const loop0 = (names, kind, dur, delay = 0, extra = {}) => cur.spec.groups[0].fx.push({ names: [].concat(names), kind, delay, dur, loop: true, ...extra });
   const fx0 = (names, kind, delay, dur) => cur.spec.groups[0].fx.push({ names: [].concat(names), kind, delay, dur });
 
+  // Letra e margens do modelo de referência (opcional): título grande usa a família do título; o resto, a do corpo.
+  const ehTitulo = (o) => o.fontSize >= 28 && !o.charSpacing && !!o.bold; // título = grande e em negrito no desenho original; subtítulo e corpo não
   function txt(texto, o) {
+    o = { ...o };
+    const tit = ehTitulo(o); // decidido antes de mexer no peso
+    const fam = (tit ? tipo?.titulo : tipo?.corpo) || null;
+    const fator = (fam?.fator || 1) * (tipo?.caixaAlta && tit ? 1.12 : 1);
+    if (tipo) {
+      if (fam) o.fontFace = fam.face;
+      if (tit && tipo.regular) o.bold = false;
+      if (tipo.margem != null) { // a margem do modelo é um MÍNIMO lateral: só recua caixas que invadem; nunca alarga
+        const m = tipo.margem;
+        if (o.x < m && o.x + o.w > m * 2) { o.w -= m - o.x; o.x = m; }
+        const dir = o.x + o.w;
+        if (dir > W - m && o.x < W - m * 2) o.w -= dir - (W - m);
+      }
+    }
+    const t = tipo?.caixaAlta && tit && !/^\d+$/.test(String(texto).trim()) ? String(texto).toUpperCase() : String(texto);
     const ls = o.lineSpacingMultiple || 1;
-    const f = caber(texto, { w: o.w, h: o.h, max: o.fontSize, min: o.minPt ?? Math.max(10, Math.round(o.fontSize * 0.55)), bold: !!o.bold, ls, charSpacing: o.charSpacing || 0 });
+    const f = caber(t, { w: o.w / fator, h: o.h, max: o.fontSize, min: o.minPt ?? Math.max(10, Math.round(o.fontSize * 0.55)), bold: !!o.bold, ls, charSpacing: o.charSpacing || 0 });
     const { minPt, ...resto } = o;
-    return push({ nome: nm('txt'), tipo: 'texto', texto: String(texto), o: { valign: 'top', ...resto, fontSize: f.pt } });
+    return push({ nome: nm('txt'), tipo: 'texto', texto: t, o: { valign: 'top', ...resto, fontSize: f.pt } });
   }
   const forma = (tipo, o, prefixo = 'shp') => push({ nome: o.objectName || nm(prefixo), tipo: 'forma', forma: tipo, o });
   const img = (o, prefixo = 'img') => push({ nome: o.objectName || nm(prefixo), tipo: 'imagem', o });
@@ -220,8 +237,10 @@ export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, l
     loop0(d, 'pulse', 1500);
   }
   const fitTitulo = (t, w, maxPt, maxLinhas = 3) => {
-    const f = caber(t, { w, h: 9, max: maxPt, min: 28, bold: true, ls: 0.95, maxLinhas });
-    return { pt: f.pt, h: alturaTexto(t, f.pt, true, w, 0.95) + 0.08 };
+    const k = (tipo?.titulo?.fator || 1) * (tipo?.caixaAlta ? 1.12 : 1), b = !(tipo?.regular);
+    const tt = tipo?.caixaAlta ? String(t).toUpperCase() : t;
+    const f = caber(tt, { w: w / k, h: 9, max: maxPt, min: 28, bold: b, ls: 0.95, maxLinhas });
+    return { pt: f.pt, h: alturaTexto(tt, f.pt, b, w / k, 0.95) + 0.08 };
   };
   const alturaCab = (s, w, maxPt) => (s.eyebrow ? 0.42 : 0) + fitTitulo(s.titulo, w, maxPt).h;
   function cabecalho(s, x, w, y0, align, maxPt, C) {
