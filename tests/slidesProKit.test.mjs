@@ -156,3 +156,20 @@ test('kit usa foto em pé do cliente (antes era descartada) e avisa quando há m
   assert.equal(foto?.source, 'cliente', 'foto em pé deve chegar ao kit');
   assert.ok(JSON.stringify(r).includes('O kit usa 1 foto (2 enviadas)'), 'aviso de foto não usada');
 });
+
+test('entrega ao cliente: sermonário PDF + apresentação em branco + preenchida no mesmo ZIP', async () => {
+  const { sermonarioHtml, roteiroEmBranco, topicosDoSlide } = await import('../src/slides-pro/sermonario.mjs');
+  const roteiro = { titulo: 'Esperança', marca: 'Igreja X', slides: [
+    { tipo: 'capa', titulo: 'Esperança <b>viva</b>', subtitulo: 'Série' },
+    { tipo: 'fluxo', titulo: 'Passos', etapas: [{ texto: 'Ouvir' }, { texto: 'Crer' }, { texto: 'Viver' }] },
+    { tipo: 'cta', chamada: 'Venha', frase: 'Domingo' },
+  ] };
+  assert.deepEqual(topicosDoSlide(roteiro.slides[1]).topicos, ['1. Ouvir', '2. Crer', '3. Viver']);
+  const html = sermonarioHtml({ roteiro, marca: 'Igreja X', tema: 'Esperança', conteudoOriginal: 'Texto <script>x</script> original\n\nSegundo' });
+  assert.ok(!html.includes('<script>x'), 'conteúdo do cliente é escapado');
+  assert.ok(html.includes('Segundo') && html.includes('Texto-base original'));
+  const vazio = roteiroEmBranco(roteiro, { marca: 'Igreja X' });
+  assert.equal(vazio.slides.length, 3);
+  assert.ok(!JSON.stringify(vazio).includes('Ouvir') && !JSON.stringify(vazio).includes('Esperança viva'));
+  assert.equal(vazio.slides[1].tipo, 'fluxo');
+});

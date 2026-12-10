@@ -425,3 +425,27 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Bloco de Criação Web isolado (2026-12-09)
 - Ordem do dono. `blocos/web/` (Vite, React, Tailwind) com registros Aceternity e Magic UI e MCP próprio; agente `.claude/agents/especialista-web.md` liga o MCP só nele. Raiz do SVP sem dependências de UI. Cérebro do app não recebeu o arsenal. Ainda sem molde de site.
+
+## Letra e margens do modelo no PPTX (2026-12-10)
+- Pedido do dono. `src/slides-pro/tipografia.mjs` lê do perfil do modelo a família do título e do corpo, caixa alta, peso leve e margem lateral; aplicado em `txt()` e `fitTitulo()` de `layout.mjs` (`tipo` vindo de `index.mjs`). Só famílias que existem no PowerPoint (Arial, Georgia, Times New Roman, Verdana, Trebuchet MS, Tahoma, Calibri): serifada vira Georgia; Montserrat, Poppins, Inter e afins caem em Arial. O texto é medido com um fator por família para não estourar a caixa. Título = grande e em negrito no desenho original; subtítulo e corpo não mudam de caixa. A margem do modelo é um MÍNIMO lateral (recua caixas que invadem, nunca alarga). Sem modelo, nada muda. Um aviso na geração diz o que foi aplicado.
+- Defeito achado no teste: caixa invadindo as duas margens só era corrigida no lado esquerdo (corrigido).
+- Verificação: `npm run check` ok; 246/246 testes (2 novos); PPTX real convertido no LibreOffice e conferido a olho (serifa leve em caixa alta, margens maiores, subtítulo intacto).
+- Limites: a fonte exata do modelo (Playfair, Montserrat etc.) não é embutida no PPTX; margem superior e grade de colunas não são aplicadas; animações no PowerPoint real não testadas; o perfil do Cérebro (memória) também aciona a letra; sem teste com um modelo real do dono.
+
+## Entrega ao cliente: Sermonário, apresentação em branco e preenchida (2026-12-10)
+- Pedido do dono (cliente-piloto com briefing bruto pelo WhatsApp). `src/slides-pro/sermonario.mjs`: sermonário A4 em PDF (capa, "como usar", um bloco numerado por slide com tópicos compactos e espaço para anotações, texto original do cliente na íntegra no fim; conteúdo escapado) e `roteiroEmBranco` (mesma estrutura e identidade, textos-guia, sem mídia nem notas). Opções `kit.sermonario` e `kit.emBranco` no briefing; `index.mjs` monta `<nome>-entrega.zip` (1-sermonario, 2-apresentacao-em-branco, 3-apresentacao-preenchida, LEIAME); falha vira aviso. Tela Criar: grupo "Entrega ao cliente" com dois cartões e botão de download; `entregaUrl` no servidor.
+- Verificação: `npm run check` ok; teste novo em `tests/slidesProKit.test.mjs`; ponta a ponta com Chromium (PDF de 3 páginas, em branco convertido no LibreOffice e conferido). Suíte completa abaixo.
+- Limites: nada de versículo ou dado é acrescentado (a conferir pelo cliente); sem logo na capa do sermonário; PowerPoint real não testado; servidor não atualizado.
+
+## Criar mostra o Cérebro e as bases existentes (2026-12-10)
+- Pedido do dono. Em `/` (Criar), painel somente leitura "Cérebro e bases já existentes" (itens do Cérebro e campanhas de `/api/cerebro` e `/api/campanhas`, texto sem HTML). Fumaça no Chromium 390 px: sem estouro e sem erros (aqui Cérebro 0, 8 campanhas; o Cérebro real fica no servidor). 247/247 antes; check ok.
+
+## Layout "Foto vazada" no motor (2026-12-10)
+- Pedido do dono (arte de culto de despedida do casal pastoral). Novo layout `vazada` em feed/story/WhatsApp: pessoas recortadas em relevo e flutuando, palavra-fantasma em contorno atrás, sombra no chão, texto ancorado embaixo. Ativado por `kit.estilo='vazada'` ou por palavras na direção ("foto vazada", "recortada", "flutuando", "em relevo"); exige foto enviada pelo cliente, senão cai para Moldura com aviso.
+- Recorte: `src/kit/recorte.mjs` + `scripts/svp-recorte.py` (rembg `u2net_human_seg`, local, a foto não sai da máquina). Só funciona com `SVP_RECORTE_PY` apontando para um venv com rembg (NÃO instalado no servidor; precisa de autorização).
+- Verificação: `npm run check` ok; suíte 249 (247 + 2 novos). Artes de teste revisadas a olho.
+- Limites: o recorte automático pode deixar restos de fundo (logo do palco) ao lado da cabeça; o motor não detecta rostos; sem Cérebro/acervo/IA/logo oficial nestas peças (só no servidor); sem fiscal.
+
+## Execução visual: GSAP e React Bits ligados (2026-12-10)
+- Pedido do dono ("ligar tudo"). `blocos/web`: pacote `gsap`, registro `@reactbits` em `components.json`, MCP do shadcn fixado na 4.24.1 (`.mcp.json` e `.claude/agents/especialista-web.md`). Quadro em `docs/ARQUITETURA-REAL-SVP.md`.
+- NÃO ligado, de propósito: Remotion (licença paga em empresa; decisão do dono), 21st.dev (exige chave de API do dono), GPT (falta chave no servidor), execução por agentes/CEO do Studio (risco de texto de cliente comandar o servidor). Nada instalado em `node_modules`; sem teste de build (só lockfile).

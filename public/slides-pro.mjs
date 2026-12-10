@@ -125,6 +125,10 @@ $('sp-logo').addEventListener('change', async (e) => {
 // Formas em % da peça: [tipo, x, y, w, h, rótulo]. Tipos: f=foto/cena, t=título, s=texto, b=botão, l=logo, c=círculo, x=linhas de escrita.
 const MODELOS = [
   ['Apresentação', [['apresentacao', 'Slides (PowerPoint + web)', '1920×1080 · sempre incluída', 16 / 9, [['f', 0, 0, 100, 100, ''], ['l', 6, 8, 14, 8, 'logo'], ['t', 20, 40, 60, 14, 'TÍTULO'], ['s', 30, 58, 40, 6, 'subtítulo']]]]],
+  ['Entrega ao cliente', [
+    ['sermonario', 'Sermonário (PDF)', 'conteúdo em blocos e tópicos · texto original no fim', 2 / 3, [['l', 10, 6, 40, 5, 'logo'], ['t', 10, 14, 80, 8, 'TEMA'], ['s', 10, 26, 8, 5, '01'], ['x', 22, 26, 68, 20, ''], ['s', 10, 52, 8, 5, '02'], ['x', 22, 52, 68, 20, '']]],
+    ['em-branco', 'Apresentação em branco', 'PowerPoint + web · mesma identidade, sem conteúdo', 16 / 9, [['f', 0, 0, 100, 100, ''], ['t', 20, 38, 60, 14, 'Título do slide'], ['s', 30, 58, 40, 6, 'Preencha aqui']]],
+  ]],
   ['Redes sociais', [
     ['feed', 'Feed', '1080×1350 · 4:5', 4 / 5, [['f', 0, 0, 100, 55, 'cena'], ['l', 6, 5, 22, 5, 'logo'], ['t', 6, 60, 80, 12, 'TÍTULO'], ['s', 6, 75, 60, 5, 'apoio'], ['b', 6, 85, 50, 7, 'chamada']]],
     ['story', 'Story', '1080×1920 · 9:16', 9 / 16, [['f', 0, 0, 100, 50, 'cena'], ['t', 8, 54, 84, 12, 'TÍTULO'], ['s', 8, 68, 70, 5, 'apoio'], ['b', 8, 78, 60, 5, 'chamada']]],
@@ -165,19 +169,20 @@ function wire(r, formas) {
 $('sp-modelos').innerHTML = MODELOS.map(([grupo, itens]) => `<p class="sp-grupo">${grupo}</p><div class="sp-linha-m">${itens.map(([id, nome, med, r, formas]) =>
   id === 'apresentacao'
     ? `<div class="sp-modelo fixo"><span class="wire">${wire(r, formas)}</span><b>${nome}</b><small>${med}</small></div>`
-    : `<label class="sp-modelo"><input type="checkbox" value="${id}"><span class="wire">${wire(r, formas)}</span><b>${nome}</b><small>${med}</small></label>`).join('')}</div>`).join('');
+    : `<label class="sp-modelo"><input type="checkbox" value="${id}"${['sermonario', 'em-branco'].includes(id) ? ' data-entrega' : ''}><span class="wire">${wire(r, formas)}</span><b>${nome}</b><small>${med}</small></label>`).join('')}</div>`).join('');
 
 // ---- Kit de comunicação ----
-const kitMarcadas = () => [...document.querySelectorAll('#sp-kit input:checked')].map((i) => i.value);
+const kitMarcadas = () => [...document.querySelectorAll('#sp-kit input:checked:not([data-entrega])')].map((i) => i.value);
+const entregaMarcada = () => ({ sermonario: Boolean(document.querySelector('#sp-kit input[value="sermonario"]:checked')), emBranco: Boolean(document.querySelector('#sp-kit input[value="em-branco"]:checked')) });
 const atualizarKit = () => {
-  const n = kitMarcadas().length;
-  $('sp-kit-campos').hidden = !n;
-  $('sp-gerar').textContent = n ? `Gerar apresentação + ${n} peça${n > 1 ? 's' : ''}` : 'Gerar apresentação';
+  const n = kitMarcadas().length, e = entregaMarcada(), ne = Number(e.sermonario) + Number(e.emBranco);
+  $('sp-kit-campos').hidden = !(n || ne);
+  $('sp-gerar').textContent = n ? `Gerar apresentação + ${n} peça${n > 1 ? 's' : ''}` : ne ? 'Gerar apresentação + entrega ao cliente' : 'Gerar apresentação';
 };
 document.querySelectorAll('#sp-kit input').forEach((i) => i.addEventListener('change', atualizarKit));
 document.querySelectorAll('[data-pacote]').forEach((b) => b.addEventListener('click', () => {
   const ids = b.dataset.pacote.split(',').filter(Boolean);
-  document.querySelectorAll('#sp-kit input').forEach((i) => { i.checked = ids.includes(i.value); });
+  document.querySelectorAll('#sp-kit input:not([data-entrega])').forEach((i) => { i.checked = ids.includes(i.value); });
   atualizarKit();
 $('sp-tema').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('sp-gerar').disabled) { e.preventDefault(); $('sp-gerar').click(); } });
 }));
@@ -200,8 +205,9 @@ async function gerar(novaVersao = false) {
   Object.assign(corpo, quem?.valores());
   if (logoId) corpo.logo = logoId;
   const pecas = kitMarcadas();
-  if (pecas.length) {
-    corpo.kit = { pecas, responsavel: $('sp-k-resp').value, prazo: $('sp-k-prazo').value, data: $('sp-k-data').value, local: $('sp-k-local').value,
+  const ent = entregaMarcada();
+  if (pecas.length || ent.sermonario || ent.emBranco) {
+    corpo.kit = { pecas, ...ent, responsavel: $('sp-k-resp').value, prazo: $('sp-k-prazo').value, data: $('sp-k-data').value, local: $('sp-k-local').value,
       whatsapp: $('sp-k-whats').value, grafica: $('sp-k-grafica').value, refinamentos: $('sp-k-ref').value };
   }
   if (novaVersao && ultimaSemente != null) corpo.semente = (ultimaSemente + 7919) % 1e9;
@@ -223,6 +229,8 @@ async function gerar(novaVersao = false) {
     }
     $('sp-revisar').hidden = !j.revisao;
     if (j.revisao) $('sp-revisar').href = `/revisao?id=${j.id}`;
+    $('sp-entrega-zip').hidden = !j.entregaUrl;
+    if (j.entregaUrl) { $('sp-entrega-zip').href = j.entregaUrl; $('sp-entrega-zip').setAttribute('download', j.arquivoEntrega); }
     $('sp-kit-zip').hidden = !j.kitUrl;
     if (j.kitUrl) { $('sp-kit-zip').href = j.kitUrl; $('sp-kit-zip').setAttribute('download', j.arquivoKit); }
     $('sp-prompt').textContent = j.promptBase || '';
@@ -265,7 +273,7 @@ function briefingAtual() {
 }
 function aplicarAlteracoes(alt = {}) {
   for (const [k, id] of Object.entries(CAMPOS)) if (typeof alt[k] === 'string') $(id).value = alt[k];
-  if (Array.isArray(alt.pecas)) document.querySelectorAll('#sp-kit input').forEach((i) => { i.checked = alt.pecas.includes(i.value); });
+  if (Array.isArray(alt.pecas)) document.querySelectorAll('#sp-kit input:not([data-entrega])').forEach((i) => { i.checked = alt.pecas.includes(i.value); });
   if (alt.preset) preset = alt.preset;
   atualizarKit(); guardarBriefing();
   $('sp-status').textContent = 'Alterações do CEO aplicadas. Confira e toque em Gerar.';
@@ -346,3 +354,22 @@ if (/^\d{1,9}$/.test(projetoId || '')) {
       });
   }).catch((e) => { $('sp-status').textContent = e.message; });
 }
+
+// ---- Cérebro e bases já existentes (somente leitura; o texto vai como texto, nunca como HTML) ----
+(async () => {
+  const corpo = $('sp-base-corpo'), resumo = $('sp-base-resumo');
+  const ler = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [c, k] = await Promise.all([ler('/api/cerebro'), ler('/api/campanhas')]);
+  const itens = c?.itens || [], camps = k?.campanhas || [];
+  corpo.textContent = '';
+  const bloco = (titulo, linhas, vazio, href) => {
+    const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = titulo; d.append(b);
+    const ul = document.createElement('ul'); ul.style.cssText = 'margin:4px 0 10px 18px;padding:0';
+    (linhas.length ? linhas : [vazio]).slice(0, 12).forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.append(li); });
+    if (linhas.length > 12) { const li = document.createElement('li'); li.textContent = `… e mais ${linhas.length - 12}`; ul.append(li); }
+    d.append(ul); const a = document.createElement('a'); a.href = href; a.textContent = 'Abrir'; d.append(a); corpo.append(d);
+  };
+  bloco(`Cérebro (${itens.length})`, itens.map((i) => [i.tipo, i.titulo || i.nome].filter(Boolean).join(' · ')), 'Nada guardado ainda.', '/cerebro');
+  bloco(`Bases de campanhas (${camps.length})`, camps.map((x) => x.nome || x.titulo || x.id), 'Nenhuma base cadastrada.', '/campanhas');
+  resumo.textContent = `Cérebro e bases já existentes: ${itens.length} no Cérebro, ${camps.length} campanha(s)`;
+})();

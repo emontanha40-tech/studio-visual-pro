@@ -866,7 +866,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const r = await gerar(body, { env });
         const { caminho, ...publico } = r; // caminhos internos nunca saem do servidor
         const { caminhoWeb, ...semCaminhos } = publico;
-        sendJson(res, 200, { ok: true, ...semCaminhos, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}`, ...(r.arquivoWeb ? { webUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoWeb}` } : {}), ...(r.arquivoKit ? { kitUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoKit}` } : {}) });
+        sendJson(res, 200, { ok: true, ...semCaminhos, downloadUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivo}`, ...(r.arquivoWeb ? { webUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoWeb}` } : {}), ...(r.arquivoKit ? { kitUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoKit}` } : {}), ...(r.arquivoEntrega ? { entregaUrl: `/api/slides-pro/arquivo/${r.id}/${r.arquivoEntrega}` } : {}) });
       } catch (e) {
         const msg = e?.issues ? e.issues.map((i) => i.message).join(' ') : String(e?.message || e);
         sendJson(res, 400, { erro: msg.slice(0, 400) });

@@ -125,3 +125,44 @@ test('geração de ponta a ponta usa a paleta do modelo no PPTX e avisa', async 
   assert.match(xml, /0A0F1E/i, 'o fundo do modelo aparece nos slides');
   assert.match(xml, /C2410C/i, 'o destaque do modelo aparece nos slides');
 });
+
+test('tipografia do modelo: família, caixa alta, peso leve e margem lateral (lista fechada de fontes)', async () => {
+  const { tipografiaDoModelo } = await import('../src/slides-pro/tipografia.mjs');
+  assert.equal(tipografiaDoModelo(null), null);
+  assert.equal(tipografiaDoModelo({ tipografia: { titulo: '', corpo: '' }, espacamentos: {} }), null);
+  const t = tipografiaDoModelo({ tipografia: { titulo: 'Serifada elegante (tipo Playfair), caixa alta, regular', corpo: 'sans-serif limpa' }, espacamentos: { margens: 'lateral ≈ 8%, topo ≈ 6%' } });
+  assert.equal(t.titulo.face, 'Georgia');
+  assert.equal(t.corpo.face, 'Arial');
+  assert.equal(t.caixaAlta, true);
+  assert.equal(t.regular, true);
+  assert.ok(Math.abs(t.margem - 1.0666) < 0.01);
+  assert.equal(tipografiaDoModelo({ tipografia: { titulo: 'Montserrat bold' } }).titulo.face, 'Arial'); // fonte fora da lista cai na mais próxima instalada
+  assert.equal(tipografiaDoModelo({ tipografia: { titulo: 'Calibri' } }).titulo.face, 'Calibri');
+  assert.equal(tipografiaDoModelo({ espacamentos: { margens: 'lateral ≈ 70%' } }), null); // valor absurdo é ignorado
+});
+
+test('PPTX: letra do título, caixa alta e margem do modelo chegam aos slides; sem modelo nada muda', async () => {
+  const { montar, planejarCenas } = await import('../src/slides-pro/layout.mjs');
+  const { iconeData, ASSETS_PADRAO } = await import('../src/slides-pro/pptx.mjs');
+  const { RoteiroSchema } = await import('../src/slides-pro/schema.mjs');
+  const { tipografiaDoModelo } = await import('../src/slides-pro/tipografia.mjs');
+  const roteiro = RoteiroSchema.parse({ titulo: 'Retiro', marca: 'RETIRO', slides: [
+    { tipo: 'capa', titulo: 'Retiro de jovens', subtitulo: 'Três dias para recomeçar.' },
+    { tipo: 'chips', eyebrow: 'Programação', titulo: 'Louvor. Palavra. Comunhão.', itens: [{ icone: 'musica', texto: 'Louvor' }, { icone: 'livro', texto: 'Palavra' }] },
+    { tipo: 'cta', chamada: 'Inscrições abertas', titulo: 'Vem com tudo', frase: 'Garanta sua vaga.' },
+  ] });
+  const gerar = (tipo) => montar(roteiro, { cor: '2F6FE4', semente: 3, plano: planejarCenas(roteiro, { semente: 3 }), icone: iconeData, assets: ASSETS_PADRAO, tipo });
+  const textos = (c) => c.slides.flatMap((s) => s.els.filter((e) => e.tipo === 'texto'));
+  const base = textos(gerar(null));
+  assert.ok(base.every((e) => !e.o.fontFace), 'sem modelo: nada de fontFace (Arial padrão)');
+  const tipo = tipografiaDoModelo({ tipografia: { titulo: 'Serifada, caixa alta', corpo: 'sans-serif' }, espacamentos: { margens: 'lateral ≈ 9%' } });
+  const com = textos(gerar(tipo));
+  const grandes = com.filter((e) => e.o.fontSize >= 28 && !e.o.charSpacing && e.o.bold);
+  assert.ok(grandes.length >= 2);
+  assert.ok(grandes.every((e) => e.o.fontFace === 'Georgia' && e.texto === e.texto.toUpperCase()), 'títulos em Georgia e caixa alta');
+  const m = tipo.margem;
+  const largas = com.filter((e) => e.o.w > 2 * m);
+  assert.ok(largas.length > 0);
+  assert.ok(largas.every((e) => e.o.x >= m - 1e-6 && e.o.x + e.o.w <= 13.333 - m + 1e-6), 'caixas largas respeitam a margem mínima do modelo');
+  assert.ok(com.every((e) => e.o.w > 0 && e.o.fontSize >= 8), 'nenhuma caixa colapsada');
+});

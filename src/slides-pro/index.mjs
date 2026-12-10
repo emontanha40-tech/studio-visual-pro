@@ -14,9 +14,12 @@ import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } fr
 import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
+import { sermonarioHtml, sermonarioPdf, roteiroEmBranco } from './sermonario.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
+import { tipografiaDoModelo } from './tipografia.mjs';
 import { consultar as consultarCerebro, dirCerebro, REGRAS_FIXAS } from '../cerebro/cerebro.mjs';
-import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
+import { escolherEstilo, NOMES_LAYOUT, pedeFotoVazada } from '../kit/estilos.mjs';
+import { recortarPessoas } from '../kit/recorte.mjs';
 import { buscarFotoBanco } from '../kit/photos.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
@@ -88,6 +91,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   }
   // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
   const modelos = brutos.filter((a) => a.uso === 'referencia');
+  let tipo = null; // letra e margens do modelo no PPTX
   let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit
   let perfilRef = null; // engenharia visual do modelo: orienta a disposição e a letra das artes
   // Cérebro: memória de estilo e regras da casa. Entra sozinho; um modelo anexado agora tem prioridade sobre a memória.
@@ -107,6 +111,8 @@ export async function gerarApresentacao(entrada, deps = {}) {
     const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
     b.perfilVisual = blocoReferencia(perfil);
     paletaRef = paletaRefDe(perfil);
+    tipo = tipografiaDoModelo(perfil);
+    if (tipo) avisos.push(`Letra e margens do modelo aplicadas nos slides: ${tipo.origem}.`);
     perfilRef = perfil;
     // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
     const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
@@ -155,7 +161,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   }
   const logo = logoAnexo?.logo ? await medidaLogo(logoAnexo.logo) : null;
   const cor = b.cor.startsWith('#') ? b.cor : '#' + b.cor;
-  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef });
+  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef, tipo });
 
   const pptx = await escreverPptx(cena);
   const fontes = new Map();
@@ -213,10 +219,18 @@ export async function gerarApresentacao(entrada, deps = {}) {
           rastro.avisos.push(`Sem foto anexada: usei uma foto de banco gratuito (${banco.credit}). Confira se combina antes de publicar.`);
         }
       }
+      // Foto vazada: pedida (estilo ou texto do pedido) e só com foto do CLIENTE; sem recorte local, cai na Moldura com aviso.
+      let preferencia = b.kit.estilo;
+      if (pedeFotoVazada(b.direcao) && preferencia === 'auto') preferencia = 'vazada';
+      if (preferencia === 'vazada') {
+        const rec = fotoCliente?.source === 'cliente' ? await (deps.recorte || recortarPessoas)(fotoCliente.bytes, { env }) : { erro: 'Foto vazada exige uma foto enviada pelo cliente.' };
+        if (rec.png) fotoCliente = { ...fotoCliente, recorte: { bytes: rec.png, w: rec.w, h: rec.h } };
+        else { rastro.avisos.push(`${rec.erro} Usei a disposição Moldura.`); preferencia = 'moldura'; }
+      }
       const base = {
         marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema, cores,
         data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp, textos: textosParaMotor(textos), logoOficial,
-        estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia: b.kit.estilo }),
+        estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia }),
       };
       if (b.kit.pecas.some((id) => ['feed', 'story', 'whatsapp'].includes(id))) {
         rastro.avisos.push(`Artes na disposição "${NOMES_LAYOUT[base.estiloArte.layout]}" (${base.estiloArte.origem}).`);
@@ -287,8 +301,35 @@ export async function gerarApresentacao(entrada, deps = {}) {
       rastro.avisos.push('Kit não gerado: ' + String(e.message || e).slice(0, 200));
     }
   }
+
+  // Entrega ao cliente: sermonário (PDF), apresentação em branco e preenchida, juntos em uma pasta organizada.
+  let arquivoEntrega = null;
+  if (b.kit.sermonario || b.kit.emBranco) {
+    try {
+      const itens = [];
+      if (b.kit.sermonario) {
+        const pdf = await sermonarioPdf(sermonarioHtml({ roteiro, marca: roteiro.marca, tema: b.tema, publico: b.publico, data: b.kit.data, local: b.kit.local, conteudoOriginal: b.conteudo, cor }));
+        itens.push({ name: '1-sermonario/sermonario.pdf', data: pdf });
+      }
+      if (b.kit.emBranco) {
+        const rb = roteiroEmBranco(roteiro, { marca: roteiro.marca });
+        const pb = planejarCenas(rb, { preset, semente, midias: [] });
+        const cb = montar(rb, { cor, semente, plano: pb, midia: () => null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef, tipo });
+        const fb = new Map();
+        for (const p of fontesDe(cb)) fb.set(p, await dataUri(p));
+        itens.push({ name: `2-apresentacao-em-branco/${nome}-em-branco.pptx`, data: await escreverPptx(cb) });
+        itens.push({ name: `2-apresentacao-em-branco/${nome}-em-branco.html`, data: escreverWeb(cb, (p) => fb.get(p) || p) });
+      }
+      itens.push({ name: `3-apresentacao-preenchida/${arquivo}`, data: pptx }, { name: `3-apresentacao-preenchida/${arquivoWeb}`, data: html });
+      itens.push({ name: 'LEIAME.txt', data: 'Entrega\n1-sermonario: base de conteúdo em blocos e tópicos, com o texto original no fim.\n2-apresentacao-em-branco: mesma identidade e estrutura, sem conteúdo, para editar.\n3-apresentacao-preenchida: conteúdo compactado em slides.\nConfira citações bíblicas e dados antes de usar: nada foi acrescentado além do que foi enviado.\n' });
+      arquivoEntrega = `${nome}-entrega.zip`;
+      await writeFile(path.join(dir, arquivoEntrega), createZip(itens));
+    } catch (e) {
+      rastro.avisos.push('Entrega ao cliente não gerada: ' + String(e.message || e).slice(0, 200));
+    }
+  }
   const resumo = {
-    id, arquivo, arquivoWeb, arquivoKit, kit: kitResumo, revisao, semente,
+    id, arquivo, arquivoWeb, arquivoKit, arquivoEntrega, kit: kitResumo, revisao, semente,
     consumo: medidor.resumo(), tempos: { ...tempos, total: Math.round((Date.now() - inicio) / 100) / 10 }, preset: preset || 'cinematico', bytes: pptx.length, criadoEm: new Date().toISOString(),
     provedores: { refino: rastro.refino, roteiro: rastro.roteiro }, promptBase: promptBase.slice(0, 8000), imagensIa: rastro.imagens || 0, avisos: rastro.avisos,
     slides: roteiro.slides.map((s, k) => ({ tipo: s.tipo, titulo: s.titulo || s.frase || s.chamada || s.numero, cena: plano[k].cena, transicao: plano[k].transicao })),
