@@ -431,3 +431,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Defeito achado no teste: caixa invadindo as duas margens só era corrigida no lado esquerdo (corrigido).
 - Verificação: `npm run check` ok; 246/246 testes (2 novos); PPTX real convertido no LibreOffice e conferido a olho (serifa leve em caixa alta, margens maiores, subtítulo intacto).
 - Limites: a fonte exata do modelo (Playfair, Montserrat etc.) não é embutida no PPTX; margem superior e grade de colunas não são aplicadas; animações no PowerPoint real não testadas; o perfil do Cérebro (memória) também aciona a letra; sem teste com um modelo real do dono.
+
+## Entrega ao cliente: Sermonário, apresentação em branco e preenchida (2026-12-10)
+- Pedido do dono (cliente-piloto com briefing bruto pelo WhatsApp). `src/slides-pro/sermonario.mjs`: sermonário A4 em PDF (capa, "como usar", um bloco numerado por slide com tópicos compactos e espaço para anotações, texto original do cliente na íntegra no fim; conteúdo escapado) e `roteiroEmBranco` (mesma estrutura e identidade, textos-guia, sem mídia nem notas). Opções `kit.sermonario` e `kit.emBranco` no briefing; `index.mjs` monta `<nome>-entrega.zip` (1-sermonario, 2-apresentacao-em-branco, 3-apresentacao-preenchida, LEIAME); falha vira aviso. Tela Criar: grupo "Entrega ao cliente" com dois cartões e botão de download; `entregaUrl` no servidor.
+- Verificação: `npm run check` ok; teste novo em `tests/slidesProKit.test.mjs`; ponta a ponta com Chromium (PDF de 3 páginas, em branco convertido no LibreOffice e conferido). Suíte completa abaixo.
+- Limites: nada de versículo ou dado é acrescentado (a conferir pelo cliente); sem logo na capa do sermonário; PowerPoint real não testado; servidor não atualizado.

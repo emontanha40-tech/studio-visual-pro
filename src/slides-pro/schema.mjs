@@ -77,6 +77,8 @@ export const KitBriefingSchema = z.object({
   data: livre(80), // data e local do evento: só entram nas peças se o cliente informar
   local: livre(120),
   whatsapp: livre(20),
+  sermonario: z.boolean().catch(false).default(false), // PDF com o conteúdo do cliente em blocos e tópicos
+  emBranco: z.boolean().catch(false).default(false), // apresentação sem conteúdo (PPTX + web) para o cliente preencher
 }).prefault({});
 
 export const BriefingSchema = z.object({

@@ -14,6 +14,7 @@ import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } fr
 import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
+import { sermonarioHtml, sermonarioPdf, roteiroEmBranco } from './sermonario.mjs';
 import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
 import { tipografiaDoModelo } from './tipografia.mjs';
 import { consultar as consultarCerebro, dirCerebro, REGRAS_FIXAS } from '../cerebro/cerebro.mjs';
@@ -291,8 +292,35 @@ export async function gerarApresentacao(entrada, deps = {}) {
       rastro.avisos.push('Kit não gerado: ' + String(e.message || e).slice(0, 200));
     }
   }
+
+  // Entrega ao cliente: sermonário (PDF), apresentação em branco e preenchida, juntos em uma pasta organizada.
+  let arquivoEntrega = null;
+  if (b.kit.sermonario || b.kit.emBranco) {
+    try {
+      const itens = [];
+      if (b.kit.sermonario) {
+        const pdf = await sermonarioPdf(sermonarioHtml({ roteiro, marca: roteiro.marca, tema: b.tema, publico: b.publico, data: b.kit.data, local: b.kit.local, conteudoOriginal: b.conteudo, cor }));
+        itens.push({ name: '1-sermonario/sermonario.pdf', data: pdf });
+      }
+      if (b.kit.emBranco) {
+        const rb = roteiroEmBranco(roteiro, { marca: roteiro.marca });
+        const pb = planejarCenas(rb, { preset, semente, midias: [] });
+        const cb = montar(rb, { cor, semente, plano: pb, midia: () => null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef, tipo });
+        const fb = new Map();
+        for (const p of fontesDe(cb)) fb.set(p, await dataUri(p));
+        itens.push({ name: `2-apresentacao-em-branco/${nome}-em-branco.pptx`, data: await escreverPptx(cb) });
+        itens.push({ name: `2-apresentacao-em-branco/${nome}-em-branco.html`, data: escreverWeb(cb, (p) => fb.get(p) || p) });
+      }
+      itens.push({ name: `3-apresentacao-preenchida/${arquivo}`, data: pptx }, { name: `3-apresentacao-preenchida/${arquivoWeb}`, data: html });
+      itens.push({ name: 'LEIAME.txt', data: 'Entrega\n1-sermonario: base de conteúdo em blocos e tópicos, com o texto original no fim.\n2-apresentacao-em-branco: mesma identidade e estrutura, sem conteúdo, para editar.\n3-apresentacao-preenchida: conteúdo compactado em slides.\nConfira citações bíblicas e dados antes de usar: nada foi acrescentado além do que foi enviado.\n' });
+      arquivoEntrega = `${nome}-entrega.zip`;
+      await writeFile(path.join(dir, arquivoEntrega), createZip(itens));
+    } catch (e) {
+      rastro.avisos.push('Entrega ao cliente não gerada: ' + String(e.message || e).slice(0, 200));
+    }
+  }
   const resumo = {
-    id, arquivo, arquivoWeb, arquivoKit, kit: kitResumo, revisao, semente,
+    id, arquivo, arquivoWeb, arquivoKit, arquivoEntrega, kit: kitResumo, revisao, semente,
     consumo: medidor.resumo(), tempos: { ...tempos, total: Math.round((Date.now() - inicio) / 100) / 10 }, preset: preset || 'cinematico', bytes: pptx.length, criadoEm: new Date().toISOString(),
     provedores: { refino: rastro.refino, roteiro: rastro.roteiro }, promptBase: promptBase.slice(0, 8000), imagensIa: rastro.imagens || 0, avisos: rastro.avisos,
     slides: roteiro.slides.map((s, k) => ({ tipo: s.tipo, titulo: s.titulo || s.frase || s.chamada || s.numero, cena: plano[k].cena, transicao: plano[k].transicao })),
