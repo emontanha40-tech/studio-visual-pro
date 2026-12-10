@@ -151,7 +151,7 @@ ${titleSvg}
   const marcaH = Math.round(baseMax * (deitadaLogo ? 0.85 : 0.6));
   const marca = lg
     ? (() => { const w = Math.min(Math.round(marcaH * (lg.w / lg.h)), Math.round(cw * (deitadaLogo ? 0.75 : 0.5))); return `<image href="${lg.uri}" x="${px(centro ? (W - w) / 2 : x0)}" y="${px(y0)}" width="${w}" height="${marcaH}" preserveAspectRatio="${centro ? 'xMidYMid' : 'xMinYMid'} meet"/>`; })()
-    : `<text x="${px(tx)}"${anc} y="${px(y0 + baseMax * 0.32)}" font-family="${escapeXML(fTexto)}" font-weight="800" font-size="${Math.round(baseMax * 0.32)}" letter-spacing="4" fill="${c.accent}" stroke="${c.bg}" stroke-opacity=".55" stroke-width="${Math.max(3, Math.round(baseMax * 0.05))}" paint-order="stroke" stroke-linejoin="round">${escapeXML(cortarEmPalavra(identity.marca.toUpperCase(), 24))}</text>`;
+    : `<text x="${px(tx)}"${anc} y="${px(y0 + baseMax * 0.32)}" font-family="${escapeXML(fTexto)}" font-weight="800" font-size="${Math.round(baseMax * 0.32 * (identity.marca.length > 24 ? 0.82 : 1))}" letter-spacing="4" fill="${c.accent}" stroke="${c.bg}" stroke-opacity=".55" stroke-width="${Math.max(3, Math.round(baseMax * 0.05))}" paint-order="stroke" stroke-linejoin="round">${escapeXML(cortarEmPalavra(identity.marca.toUpperCase(), 34))}</text>`;
 
   // Fundo próprio de cada disposição ('classico' mantém o fundo comum com a foto cheia).
   const liso = `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.bg}"/><stop offset="1" stop-color="${c.surface}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#bg)"/>`;
