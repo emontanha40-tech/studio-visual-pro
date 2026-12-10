@@ -25,10 +25,10 @@ CAMADA DE EXECUÇÃO VISUAL  (só em blocos/web/, isolada do resto)
   Aceternity UI ........... Ligado (registro; nenhum componente puxado)
   Magic UI ................ Ligado (registro; nenhum componente puxado)
   Motion .................. Ligado (pacote instalado no bloco)
-  GSAP .................... Não ligado
-  21st.dev ................ Não ligado
-  React Bits .............. Não ligado
-  Remotion ................ Não ligado (vídeos hoje: Chromium + FFmpeg, src/kit/motion.mjs; licença paga em empresa)
+  GSAP .................... Ligado (pacote no bloco; 2026-12-10)
+  React Bits .............. Ligado (registro @reactbits; 2026-12-10)
+  21st.dev ................ Não ligado (o MCP deles exige chave de API do dono)
+  Remotion ................ Não ligado (decisão do dono: licença paga em empresa; vídeos hoje: Chromium + FFmpeg, src/kit/motion.mjs; licença paga em empresa)
         │
         ▼
 CONTROLE DE QUALIDADE
@@ -46,5 +46,6 @@ ENTREGA
 
 ## Pendências para fechar o desenho
 - Decidir sobre GPT (chave), GSAP, 21st.dev, React Bits e Remotion (custo e licença).
-- Fixar a versão do `shadcn` no MCP do bloco web (hoje `@latest`).
+- ~~Fixar a versão do `shadcn`~~ feito: 4.24.1.
+- 21st.dev: o dono cria a chave e a guarda pelo mecanismo próprio (nunca no repositório); depois ligo o MCP no bloco.
 - Ligar o bloco web ao menu e ao Cérebro, se for o caminho desejado.

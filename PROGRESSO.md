@@ -445,3 +445,7 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Recorte: `src/kit/recorte.mjs` + `scripts/svp-recorte.py` (rembg `u2net_human_seg`, local, a foto não sai da máquina). Só funciona com `SVP_RECORTE_PY` apontando para um venv com rembg (NÃO instalado no servidor; precisa de autorização).
 - Verificação: `npm run check` ok; suíte 249 (247 + 2 novos). Artes de teste revisadas a olho.
 - Limites: o recorte automático pode deixar restos de fundo (logo do palco) ao lado da cabeça; o motor não detecta rostos; sem Cérebro/acervo/IA/logo oficial nestas peças (só no servidor); sem fiscal.
+
+## Execução visual: GSAP e React Bits ligados (2026-12-10)
+- Pedido do dono ("ligar tudo"). `blocos/web`: pacote `gsap`, registro `@reactbits` em `components.json`, MCP do shadcn fixado na 4.24.1 (`.mcp.json` e `.claude/agents/especialista-web.md`). Quadro em `docs/ARQUITETURA-REAL-SVP.md`.
+- NÃO ligado, de propósito: Remotion (licença paga em empresa; decisão do dono), 21st.dev (exige chave de API do dono), GPT (falta chave no servidor), execução por agentes/CEO do Studio (risco de texto de cliente comandar o servidor). Nada instalado em `node_modules`; sem teste de build (só lockfile).
