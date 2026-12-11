@@ -119,6 +119,7 @@ O fiscal roda **sempre**, sem pedido, em duas etapas. Achado BLOCKER impede a en
   - título com mais de 80% da largura da arte: BLOCKER;
   - blocos de texto diferentes com menos de 24 px de respiro (na arte de 1080 px): BLOCKER;
   - texto coberto por cartão, selo ou faixa (ponto do texto em que outro elemento fica por cima): BLOCKER.
+- **Visual limpo (regra permanente do proprietário, 11/12/2026):** nada de caixa, moldura, cartão, pílula ou faixa atrás de texto para "destacar" um bloco. Letra solta sobre a arte, com hierarquia por tamanho, peso e cor: letra vazada (contorno por `text-shadow` em volta de um miolo da cor do fundo, sem os riscos internos de `-webkit-text-stroke` nas fontes variáveis), degradê dentro da letra e palavras flutuando de leve na animação. Ícones soltos, sem círculo. A base da pessoa termina esmaecida (máscara em degradê) em vez de faixa de nome. O fiscal bloqueia texto com fundo, borda ou sombra no próprio elemento ou no bloco; exceção só com `data-qa="caixa-permitida"`.
 - Em vídeo, o fiscal roda em dois momentos: com a arte montada e no fim do vídeo (câmera aproximada, partículas e flutuação), e os dois precisam passar.
 - Camadas decorativas transparentes que cobrem a arte inteira usam `pointer-events:none`; só a foto da pessoa fica com `pointer-events:auto`, para o fiscal enxergar a pessoa e não a camada.
 - Não verifica: contraste pixel a pixel, ortografia e leitura humana no celular (listados em `checksNotPerformed`).

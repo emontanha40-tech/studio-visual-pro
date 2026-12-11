@@ -258,3 +258,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: o fiscal novo reprovou as artes anteriores com os mesmos problemas apontados pelo proprietário (título a 84% e 82% da largura, título cortado no story, 6 pares de blocos colados) e o selo "Lançamento" cobrindo "MONTANHA" no WhatsApp, que a versão anterior deixava passar. As artes refeitas passaram nos dois momentos do vídeo; o aviso que resta é a faixa de nome sobre o corpo (intencional). Testes do fiscal 5/5.
 - Limitações: a harmonia mede espaço e sobreposição, não beleza; a revisão humana continua obrigatória; contraste não medido.
 - Próximo passo: o proprietário confere os vídeos no celular antes de postar.
+
+## Visual limpo: sem caixas atrás de texto (2026-12-11)
+- Objetivo: regra do proprietário: sem molduras ou caixas para evidenciar blocos; letras soltas, vazadas e flutuando, com visual moderno e limpo.
+- Mudanças: `src/kit/qaArte.mjs` bloqueia texto com fundo, borda ou sombra (o degradê dentro da letra não conta) e aceita pessoa com base esmaecida em vez de faixa; teste novo em `tests/qaArte.test.mjs`; §7.2 com a regra; artes do culto refeitas sem painel, sem pílula e sem faixa de nome (letra vazada, degradê, palavras flutuantes, base do casal esmaecida).
+- Verificações: o fiscal encontrou 86 textos em caixa nas artes anteriores; as refeitas passaram (0 bloqueios; aviso: nome sobre a base esmaecida do corpo, intencional); testes do fiscal 5/5.
+- Limitações: contraste não medido; a revisão humana continua obrigatória.

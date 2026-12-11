@@ -94,7 +94,18 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
         if (!topo || topo === el || el.contains(topo) || topo.contains(el) || topo.hasAttribute('data-pessoa')) continue;
         coberto++; cobertoPor = cobertoPor || (topo.className || topo.tagName).toString().slice(0, 30);
       }
-      textos.push({ coberto, cobertoPor, bloco: ids.get(b), t: c.txt.trim(), x: c.l - R.left, y: c.t - R.top, w: c.r - c.l, h: c.b - c.t,
+      // caixa/moldura atrás do texto (fundo, borda ou sombra no próprio elemento ou até o bloco): regra do visual limpo
+      let caixa = '';
+      for (let e = el; e && e !== root; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (e.closest('[data-qa="caixa-permitida"]')) break;
+        const clipTexto = /\btext\b/.test(cs.webkitBackgroundClip || '') || /\btext\b/.test(cs.backgroundClip || '');
+        const fundo = (!clipTexto && cs.backgroundImage !== 'none') || (() => { const m = cs.backgroundColor.match(/[\d.]+/g); return m && (m.length < 4 || +m[3] > 0.05) && cs.backgroundColor !== 'transparent'; })();
+        const borda = ['Top', 'Right', 'Bottom', 'Left'].some((l) => parseFloat(cs['border' + l + 'Width']) > 0 && cs['border' + l + 'Style'] !== 'none');
+        if (fundo || borda || cs.boxShadow !== 'none') { caixa = (e.className || e.tagName).toString().slice(0, 30); break; }
+        if (e === b) break;
+      }
+      textos.push({ caixa, coberto, cobertoPor, bloco: ids.get(b), t: c.txt.trim(), x: c.l - R.left, y: c.t - R.top, w: c.r - c.l, h: c.b - c.t,
         decor: !!el.closest('[data-qa="decor"]'), cortado, sobre, fs: parseFloat(getComputedStyle(el).fontSize) });
     }
     const imagens = [...root.querySelectorAll('img')].map((i) => ({ src: (i.getAttribute('src') || '').slice(0, 80), ok: i.complete && i.naturalWidth > 0 }));
@@ -109,7 +120,9 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
         if (g && g.mapa[g.linhas - 1][Math.min(g.colunas - 1, Math.floor(g.colunas * i / 10))] !== '1') continue;
         n++; const topo = document.elementFromPoint(x, Math.min(y, R.bottom - 1)); if (topo && topo !== p.el) coberta++;
       }
-      return { box: rel(pr), src: p.src.slice(-60), qa: p.qa ? { aprovado: p.qa.aprovado, recortada: p.qa.recortada } : null,
+      const mk = getComputedStyle(p.el).webkitMaskImage || getComputedStyle(p.el).maskImage || '';
+      const esmaecida = /gradient/.test(mk) || p.el.hasAttribute('data-esmaecida');
+      return { esmaecida, box: rel(pr), src: p.src.slice(-60), qa: p.qa ? { aprovado: p.qa.aprovado, recortada: p.qa.recortada } : null,
         cortadaEmbaixo, bordaCoberta: n ? coberta / n : 1, encostaNaBase: pr.bottom >= R.bottom - 2 };
     });
     return { W: R.width, H: R.height, textos, imagens, fontes, usadas, pessoas: base };
@@ -133,6 +146,7 @@ export function avaliarArte(m, formato = {}) {
     if (t.cortado) out.push(achado('BLOCKER', 'texto', `${curto(t)} está cortado pela caixa.`, 'Reduzir o corpo ou deixar a caixa crescer com o texto.'));
     if (t.x < -1 || t.y < -1 || t.x + t.w > W + 1 || t.y + t.h > H + 1) out.push(achado('BLOCKER', 'margens', `${curto(t)} sai da arte.`, 'Reposicionar ou reduzir.'));
     else if (!t.decor && (t.x < sx0 || t.x + t.w > sx1 || t.y < sy0 || t.y + t.h > sy1)) out.push(achado('BLOCKER', 'margens', `${curto(t)} fora da área segura do formato.`, 'Trazer para dentro da margem segura.'));
+    if (!t.decor && t.caixa) out.push(achado('BLOCKER', 'harmonia', `${curto(t)} está dentro de caixa ou moldura (${t.caixa}).`, 'Visual limpo: tirar fundo, borda e sombra; letra solta sobre a arte.'));
     if (!t.decor && (t.coberto || 0) >= 2) out.push(achado('BLOCKER', 'harmonia', `${curto(t)} está coberto por outro elemento (${t.cobertoPor}).`, 'Afastar o cartão ou selo do texto.'));
     if (!t.decor && t.fs < 14) out.push(achado('WARNING', 'tipografia', `${curto(t)} com ${t.fs}px: pequeno para celular.`, 'Usar no mínimo 14 px na arte de 1080 px.'));
     t.sobre.forEach((p, k) => {
@@ -168,7 +182,7 @@ export function avaliarArte(m, formato = {}) {
     else if (!p.qa.aprovado) out.push(achado('BLOCKER', 'pessoa', `O recorte da pessoa ${k + 1} foi reprovado pelo fiscal.`, 'Corrigir o recorte antes de montar a arte.'));
     if (p.box.y < 0) out.push(achado('BLOCKER', 'pessoa', `A cabeça da pessoa ${k + 1} sai pelo topo da arte.`, 'Descer ou reduzir a pessoa.'));
     if (p.box.x < -2 || p.box.x + p.box.w > W + 2) out.push(achado('WARNING', 'pessoa', `A pessoa ${k + 1} sai pela lateral da arte.`, 'Conferir se o corte é intencional.'));
-    if (p.cortadaEmbaixo && !p.encostaNaBase && p.bordaCoberta < 0.8) out.push(achado('BLOCKER', 'pessoa', `O corpo da pessoa ${k + 1} termina cortado no ar.`, 'Cobrir a base com a faixa de nome ou levar até a borda da arte.'));
+    if (p.cortadaEmbaixo && !p.encostaNaBase && !p.esmaecida && p.bordaCoberta < 0.8) out.push(achado('BLOCKER', 'pessoa', `O corpo da pessoa ${k + 1} termina cortado no ar.`, 'Cobrir a base com a faixa de nome ou levar até a borda da arte.'));
   });
   const bloqueios = out.filter((a) => a.severidade === 'BLOCKER').length;
   return { aprovado: bloqueios === 0, bloqueios, avisos: out.length - bloqueios, achados: out, checksNotPerformed: NAO_FEITO_ARTE, revisaoHumana: 'obrigatória' };

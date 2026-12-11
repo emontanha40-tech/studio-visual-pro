@@ -37,3 +37,12 @@ test('harmonia: título cortado pela pessoa, título largo demais e blocos colad
   assert.equal(r.aprovado, false);
   for (const k of ['cortado pela pessoa', 'da largura', 'colados']) assert.match(txt, new RegExp(k));
 });
+test('visual limpo: texto dentro de caixa é bloqueado; pessoa com base esmaecida não fica "cortada no ar"', () => {
+  const m = base();
+  m.textos.push({ bloco: 2, t: 'Todo o distrito convidado', x: 300, y: 1100, w: 480, h: 30, fs: 26, cortado: false, decor: false, sobre: [], caixa: 'convite' });
+  m.pessoas[0].bordaCoberta = 0; m.pessoas[0].esmaecida = true;
+  const r = avaliarArte(m, { safe: { t: 0.05, r: 0.05, b: 0.05, l: 0.05 } });
+  const txt = r.achados.map((a) => a.observado).join(' | ');
+  assert.match(txt, /caixa ou moldura/);
+  assert.doesNotMatch(txt, /cortado no ar/);
+});
