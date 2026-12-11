@@ -14,6 +14,23 @@ const NICHOS = [
   ['geral', /negocio|empresa|consultoria|servico|corporativ/],
 ];
 
+/**
+ * Regra permanente (docs/REGRAS-SLIDES-PRO.md §7.1): foto de pessoa entra SEMPRE recortada, só a pessoa, sem o fundo.
+ * O recorte é feito por scripts/recortar-pessoa.py (modelos locais, sem custo). Rosto nunca é gerado nem alterado por IA.
+ */
+export const REGRA_PESSOA_RECORTADA = Object.freeze({
+  id: 'pessoa-sempre-recortada',
+  obrigatoria: true,
+  ferramenta: 'scripts/recortar-pessoa.py',
+  checagem: ['sem restos de fundo entre cabeças e braços', 'sem halo branco na borda', 'rosto livre de texto e formas'],
+  composicao: ['forma geométrica atrás', 'anel fino por trás', 'sombra suave no chão', 'faixa de nome cortando a base'],
+});
+
+/** true quando a foto pode entrar na peça: pessoa precisa vir recortada (PNG com transparência). */
+export function fotoDePessoaValida({ temPessoa = false, recortada = false } = {}) {
+  return !temPessoa || recortada === true;
+}
+
 const MAX_BYTES = 3 * 1024 * 1024;
 const slugify = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 

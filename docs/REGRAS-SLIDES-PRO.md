@@ -84,6 +84,17 @@ O iPhone é **uma** habilidade entre várias. O diretor de arte decide onde cada
 - Slides seguidos com iPhone usam **Morph** — o celular desliza entre eles e troca de lado.
 - Cada mídia entra no máximo uma vez como conteúdo. Sem mídia, use cenas e tipos sem mídia (nunca invente uma).
 
+### 7.1 Regra permanente: pessoa sempre recortada (sem fundo)
+
+Toda peça com foto de pessoa (pastor, casal, palestrante, cliente) usa **só a pessoa, recortada, sem o fundo original**. Vale para arte de feed, story, WhatsApp, slide e telão.
+
+- Recorte com dois modelos locais e gratuitos (`birefnet-portrait`, refinado pelo `u2net_human_seg`): `python3 scripts/recortar-pessoa.py foto.jpg saida.png`. Sem chamada paga.
+- Conferir o recorte sobre fundo magenta: não pode sobrar logo, telão, parede, cadeira ou halo branco entre cabeças, braços e pernas. Sobrou? Limpar a área à mão antes de usar.
+- A pessoa entra sobre a composição: forma geométrica atrás (meio disco, arco ou bloco com canto arredondado), anel fino passando por trás, sombra suave no chão e faixa de nome cortando a base do corpo (modelo ANP "Integrados na missão").
+- A cabeça pode passar do topo da forma; o rosto nunca fica coberto por texto, selo ou forma.
+- Nunca gerar, trocar ou "melhorar" o rosto por IA. O recorte só remove o fundo.
+- Sem foto recortável (pessoa cortada, foto pequena ou desfocada), avisar o cliente e pedir outra foto, em vez de usar a foto com fundo.
+
 ## 8. Movimento (tudo se move, nada pula)
 
 O PowerPoint e a web animada saem **das mesmas cenas** (`src/slides-pro/layout.mjs`): mesmos elementos, mesma ordem de cliques, mesmas transições.
