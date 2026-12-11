@@ -230,3 +230,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Achado: o GitHub mostra o repositório como público; avaliar voltar a privado.
 - Homologação real com IA: não realizada (sem acesso ao servidor e sem chave de IA na sessão).
 - Próximo passo: na conta nova, seguir a §9 de `docs/HANDOFF-SVP.md`.
+
+## Regras permanentes: pessoa sempre recortada + fiscal de qualidade (2026-12-11)
+- Objetivo: toda arte com pessoa usa só a pessoa, sem fundo; um fiscal confere sempre o recorte e a arte pronta antes da entrega.
+- Mudanças: `docs/REGRAS-SLIDES-PRO.md` §7.1 e §7.2; `src/kit/photos.mjs` (`REGRA_PESSOA_RECORTADA`, `fotoDePessoaValida`); `scripts/recortar-pessoa.py` (recorte com dois modelos locais + fiscal do recorte); `src/kit/qaArte.mjs` (fiscal da arte); `tests/pessoa-recortada.test.mjs`, `tests/qaArte.test.mjs`.
+- Verificações: testes novos 4/4; fiscal do recorte reprovou o recorte com resto de logo do telão e aprovou o corrigido; fiscal da arte reprovou texto sobre o rosto e corpo cortado no ar (testes forçados) e encontrou 9 falhas reais de margem e espaçamento nas artes do culto de despedida, corrigidas antes da entrega.
+- Limitações: recorte depende de `rembg[cpu]` (modelos baixados do GitHub do rembg na 1ª vez, ~1 GB); fiscal ainda não ligado às peças SVG do `/kit` (usa o QA geométrico existente); contraste e ortografia não verificados; nada enviado ao GitHub.
+- Próximo passo: ligar `qaArte` ao fluxo de peças com foto do kit e homologar no celular.

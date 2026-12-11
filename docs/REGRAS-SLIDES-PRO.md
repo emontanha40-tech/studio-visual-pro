@@ -95,6 +95,25 @@ Toda peça com foto de pessoa (pastor, casal, palestrante, cliente) usa **só a 
 - Nunca gerar, trocar ou "melhorar" o rosto por IA. O recorte só remove o fundo.
 - Sem foto recortável (pessoa cortada, foto pequena ou desfocada), avisar o cliente e pedir outra foto, em vez de usar a foto com fundo.
 
+### 7.2 Regra permanente: fiscal de qualidade no recorte e na arte pronta
+
+O fiscal roda **sempre**, sem pedido, em duas etapas. Achado BLOCKER impede a entrega; WARNING é mostrado para conferência. Depois do fiscal, a revisão humana continua obrigatória.
+
+**1. Recorte** (`scripts/recortar-pessoa.py`, roda junto com o recorte ou com `--so-qa`):
+- pedaço solto fora do corpo;
+- resto de fundo grudado na pessoa (logo, telão, parede): um segundo modelo de silhueta humana confere o recorte; o que ele não reconhece como pessoa é marcado em vermelho;
+- halo claro na borda; pessoa encostando no topo ou nas laterais (cabeça ou braço cortados); resolução baixa; foto sem transparência.
+- Gera `.qa.json`, prévia em magenta e `.achados.jpg` com as áreas marcadas.
+
+**2. Arte pronta** (`src/kit/qaArte.mjs`: `coletarArte` no Chromium + `avaliarArte`), no estado final da animação:
+- imagem que não carregou; fonte que não carregou ou foi substituída;
+- texto cortado pela caixa, fora da arte ou fora da área segura do formato (story: 250 px no topo e 340 px na base);
+- texto encostando em outro texto, medido pelo desenho real das letras;
+- texto sobre o rosto da pessoa (BLOCKER), sobre o corpo (aviso) ou escondido atrás dela (aviso acima de 10%, BLOCKER acima de 35%), usando o mapa de transparência do recorte;
+- pessoa sem recorte fiscalizado, recorte reprovado, cabeça saindo pelo topo ou corpo cortado no ar sem a faixa de nome cobrindo;
+- corpo de texto abaixo de 14 px.
+- Não verifica: contraste pixel a pixel, ortografia e leitura humana no celular (listados em `checksNotPerformed`).
+
 ## 8. Movimento (tudo se move, nada pula)
 
 O PowerPoint e a web animada saem **das mesmas cenas** (`src/slides-pro/layout.mjs`): mesmos elementos, mesma ordem de cliques, mesmas transições.
