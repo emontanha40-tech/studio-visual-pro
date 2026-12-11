@@ -46,3 +46,8 @@ test('visual limpo: texto dentro de caixa é bloqueado; pessoa com base esmaecid
   assert.match(txt, /caixa ou moldura/);
   assert.doesNotMatch(txt, /cortado no ar/);
 });
+test('letra com degradê cortada pela própria caixa (ponto do i) é bloqueada', () => {
+  const m = base(); m.textos[0].clipada = true;
+  const txt = avaliarArte(m, {}).achados.map((a) => a.observado).join(' | ');
+  assert.match(txt, /parte das letras cortada/);
+});

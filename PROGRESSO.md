@@ -264,3 +264,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Mudanças: `src/kit/qaArte.mjs` bloqueia texto com fundo, borda ou sombra (o degradê dentro da letra não conta) e aceita pessoa com base esmaecida em vez de faixa; teste novo em `tests/qaArte.test.mjs`; §7.2 com a regra; artes do culto refeitas sem painel, sem pílula e sem faixa de nome (letra vazada, degradê, palavras flutuantes, base do casal esmaecida).
 - Verificações: o fiscal encontrou 86 textos em caixa nas artes anteriores; as refeitas passaram (0 bloqueios; aviso: nome sobre a base esmaecida do corpo, intencional); testes do fiscal 5/5.
 - Limitações: contraste não medido; a revisão humana continua obrigatória.
+
+## Fiscal: letra com degradê cortada (2026-12-11)
+- Objetivo: o proprietário viu o ponto do "i" de "Gratidão" cortado.
+- Causa: `background-clip:text` com `line-height:.8` deixa a parte alta das letras fora da caixa pintada.
+- Mudanças: `src/kit/qaArte.mjs` bloqueia texto em degradê cujo desenho passa da caixa; teste novo; §7.2. Artes corrigidas com respiro na palavra.
+- Verificações: o fiscal reprovou a versão antiga e aprovou a corrigida; conferência em zoom do ponto do i nas 3 peças; testes do fiscal sem falhas; `npm run check` OK.

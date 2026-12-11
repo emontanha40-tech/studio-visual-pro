@@ -105,7 +105,14 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
         if (fundo || borda || cs.boxShadow !== 'none') { caixa = (e.className || e.tagName).toString().slice(0, 30); break; }
         if (e === b) break;
       }
-      textos.push({ caixa, coberto, cobertoPor, bloco: ids.get(b), t: c.txt.trim(), x: c.l - R.left, y: c.t - R.top, w: c.r - c.l, h: c.b - c.t,
+      // letra com degradê (background-clip:text) só é pintada dentro da caixa do elemento: o que passa dela some (ponto do i, til, topo do d)
+      const csEl = getComputedStyle(el);
+      let clipada = false;
+      if (/\btext\b/.test(csEl.webkitBackgroundClip || '') || /\btext\b/.test(csEl.backgroundClip || '')) {
+        const rb = el.getBoundingClientRect();
+        clipada = c.t < rb.top - 1 || c.b > rb.bottom + 1;
+      }
+      textos.push({ clipada, caixa, coberto, cobertoPor, bloco: ids.get(b), t: c.txt.trim(), x: c.l - R.left, y: c.t - R.top, w: c.r - c.l, h: c.b - c.t,
         decor: !!el.closest('[data-qa="decor"]'), cortado, sobre, fs: parseFloat(getComputedStyle(el).fontSize) });
     }
     const imagens = [...root.querySelectorAll('img')].map((i) => ({ src: (i.getAttribute('src') || '').slice(0, 80), ok: i.complete && i.naturalWidth > 0 }));
@@ -146,6 +153,7 @@ export function avaliarArte(m, formato = {}) {
     if (t.cortado) out.push(achado('BLOCKER', 'texto', `${curto(t)} está cortado pela caixa.`, 'Reduzir o corpo ou deixar a caixa crescer com o texto.'));
     if (t.x < -1 || t.y < -1 || t.x + t.w > W + 1 || t.y + t.h > H + 1) out.push(achado('BLOCKER', 'margens', `${curto(t)} sai da arte.`, 'Reposicionar ou reduzir.'));
     else if (!t.decor && (t.x < sx0 || t.x + t.w > sx1 || t.y < sy0 || t.y + t.h > sy1)) out.push(achado('BLOCKER', 'margens', `${curto(t)} fora da área segura do formato.`, 'Trazer para dentro da margem segura.'));
+    if (t.clipada) out.push(achado('BLOCKER', 'tipografia', `${curto(t)} tem parte das letras cortada (degradê só pinta dentro da caixa: ponto do i, acento, topo das letras).`, 'Dar respiro em cima e embaixo (padding) e compensar a posição.'));
     if (!t.decor && t.caixa) out.push(achado('BLOCKER', 'harmonia', `${curto(t)} está dentro de caixa ou moldura (${t.caixa}).`, 'Visual limpo: tirar fundo, borda e sombra; letra solta sobre a arte.'));
     if (!t.decor && (t.coberto || 0) >= 2) out.push(achado('BLOCKER', 'harmonia', `${curto(t)} está coberto por outro elemento (${t.cobertoPor}).`, 'Afastar o cartão ou selo do texto.'));
     if (!t.decor && t.fs < 14) out.push(achado('WARNING', 'tipografia', `${curto(t)} com ${t.fs}px: pequeno para celular.`, 'Usar no mínimo 14 px na arte de 1080 px.'));
