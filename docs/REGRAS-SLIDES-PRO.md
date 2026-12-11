@@ -119,11 +119,35 @@ O fiscal roda **sempre**, sem pedido, em duas etapas. Achado BLOCKER impede a en
   - título com mais de 80% da largura da arte: BLOCKER;
   - blocos de texto diferentes com menos de 24 px de respiro (na arte de 1080 px): BLOCKER;
   - texto coberto por cartão, selo ou faixa (ponto do texto em que outro elemento fica por cima): BLOCKER.
-- **Visual limpo (regra permanente do proprietário, 11/12/2026):** nada de caixa, moldura, cartão, pílula ou faixa atrás de texto para "destacar" um bloco. Letra solta sobre a arte, com hierarquia por tamanho, peso e cor: letra vazada (contorno por `text-shadow` em volta de um miolo da cor do fundo, sem os riscos internos de `-webkit-text-stroke` nas fontes variáveis), degradê dentro da letra e palavras flutuando de leve na animação. Ícones soltos, sem círculo. A base da pessoa termina esmaecida (máscara em degradê) em vez de faixa de nome. O fiscal bloqueia texto com fundo, borda ou sombra no próprio elemento ou no bloco; exceção só com `data-qa="caixa-permitida"`.
+- **Caixas só as do modelo aprovado (decisão do proprietário, 11/12/2026, ver §7.3):** proibido painel ou cartão agrupando informações, faixa colorida atrás do convite e qualquer caixa usada só para "destacar" um bloco. Permitidos, porque fazem parte do modelo aprovado: a faixa de nome sobre a base da pessoa, o círculo branco pequeno atrás de cada ícone e um único selo em pílula ("Lançamento OneVoice27"). O fiscal bloqueia texto com fundo, borda ou sombra; as caixas permitidas levam `data-qa="caixa-permitida"`. Letra vazada (contorno por `text-shadow`, nunca `-webkit-text-stroke` em fonte variável) e base esmaecida da pessoa continuam disponíveis como variação.
 - **Letra com degradê inteira:** `background-clip:text` só pinta dentro da caixa do elemento; com entrelinha apertada, o ponto do i, o til e o topo das letras somem (erro real de 11/12/2026). Dar respiro (`padding` em cima e embaixo, compensado com margem negativa). O fiscal bloqueia quando o desenho da letra passa da caixa.
 - Em vídeo, o fiscal roda em dois momentos: com a arte montada e no fim do vídeo (câmera aproximada, partículas e flutuação), e os dois precisam passar.
 - Camadas decorativas transparentes que cobrem a arte inteira usam `pointer-events:none`; só a foto da pessoa fica com `pointer-events:auto`, para o fiscal enxergar a pessoa e não a camada.
 - Não verifica: contraste pixel a pixel, ortografia e leitura humana no celular (listados em `checksNotPerformed`).
+
+### 7.3 Modelo de arte aprovado 1 (culto de gratidão e despedida, 11/12/2026)
+
+O proprietário aprovou esta composição como padrão. A imagem de referência fica fora do repositório, porque tem rostos reais: `artes-despedida/referencia/modelo-aprovado-1.jpg`, na máquina de trabalho. O gerador que a reproduz é o `artes-despedida/src/gerar2.js`.
+
+- **Duas colunas.** À esquerda fica a pessoa recortada (cerca de 46 a 52% da largura), sobre um meio disco em degradê com listras finas, um anel fino em degradê passando atrás e uma órbita tracejada com dois pontos. À direita, numa coluna alinhada à esquerda a partir de 55% da largura, fica todo o texto.
+- **Ordem da coluna:**
+  1. igreja ou distrito, em 2 linhas alinhadas à direita no topo;
+  2. sobrelinha espaçada ("CULTO DE");
+  3. palavra-título em degradê (no máximo 80% da largura, inteira, com respiro para o ponto do i);
+  4. complemento em letra cursiva ("e despedida");
+  5. lista vertical de 3 informações, cada uma com ícone em círculo branco pequeno, título em negrito e linha de apoio;
+  6. selo em pílula do lançamento;
+  7. convite em texto escuro de 2 linhas ("Todo o distrito convidado!" / "Traga seus amigos e amigas.").
+- **Faixa de nome** escura sobre a base da pessoa ("PR. EDUARDO & TAINÁ MONTANHA"), com a linha clara "Culto de Gratidão e Despedida" logo abaixo. A faixa cobre o corte do corpo.
+- **Rodapé:** a marca (IASD + OneVoice27) centralizada. No story, quando a faixa ocupa a base, a marca sobe para a coluna da direita.
+- **Fundo:** claro, com pontos discretos, brilho lilás atrás da pessoa e estrelas de 4 pontas. Paleta: o degradê OneVoice (rosa, roxo, azul e verde-azulado), com texto azul-marinho.
+- **Movimento (vídeo de 30 s):**
+  - entrada em cascata: título com desfoque para nítido, pessoa subindo, faixa abrindo, informações e selo entrando;
+  - câmera aproximando 3,5%;
+  - partículas de luz subindo e raios girando atrás da pessoa;
+  - brilho passando pela palavra-título a cada 6 s e faixa de luz a cada 10 s;
+  - pessoa flutuando de leve.
+- **Formatos:** o WhatsApp (1:1) é a referência. O feed (4:5) e o story (9:16) mantêm as duas colunas, com mais respiro e corpo maior no story.
 
 ## 8. Movimento (tudo se move, nada pula)
 

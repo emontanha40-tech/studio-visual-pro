@@ -270,3 +270,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Causa: `background-clip:text` com `line-height:.8` deixa a parte alta das letras fora da caixa pintada.
 - Mudanças: `src/kit/qaArte.mjs` bloqueia texto em degradê cujo desenho passa da caixa; teste novo; §7.2. Artes corrigidas com respiro na palavra.
 - Verificações: o fiscal reprovou a versão antiga e aprovou a corrigida; conferência em zoom do ponto do i nas 3 peças; testes do fiscal sem falhas; `npm run check` OK.
+
+## Modelo de arte aprovado 1 (2026-12-11)
+- Objetivo: o proprietário aprovou o layout do WhatsApp em duas colunas (faixa de nome, ícones em círculo, selo de lançamento, convite em texto) e pediu esse padrão nos vídeos de feed e story.
+- Mudanças: §7.3 de `docs/REGRAS-SLIDES-PRO.md` descreve o modelo; a regra de caixas agora permite só as caixas do modelo (faixa de nome, círculo do ícone, selo) e continua proibindo painel e faixa de convite; artes do culto refeitas nesse padrão.
+- Limitações: a imagem de referência tem rostos reais e fica fora do repositório (`artes-despedida/referencia/`).
