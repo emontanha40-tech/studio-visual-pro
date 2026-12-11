@@ -3,6 +3,7 @@
 
 Recortar + fiscalizar:  python3 scripts/recortar-pessoa.py foto.jpg saida.png
 Só fiscalizar um PNG:   python3 scripts/recortar-pessoa.py --so-qa recorte.png
+Recorte do Canva:       python3 scripts/recortar-pessoa.py foto-original.jpg saida.png --canva recorte-canva.png
 Precisa de: pip install "rembg[cpu]"  (modelos baixados do GitHub do rembg na 1ª vez, sem custo).
 
 Recorte de estúdio: BiRefNet geral na foto + nas cabeças em resolução nativa + limpeza de cor da borda. Sem retoque manual.
@@ -25,16 +26,13 @@ def mascara(im, modelo):
     with mp.get_context('spawn').Pool(1) as pool:
         return pool.apply(_mascara_aqui, (im, modelo))
 
-def recortar(caminho):
+def mascara_estudio(im):
     """Recorte de estúdio, em 3 passos, sem nenhum retoque manual:
     1. BiRefNet geral na foto inteira (silhueta do corpo);
     2. BiRefNet geral de novo SÓ na região das cabeças, em resolução nativa: o modelo trabalha em 1024 px,
        então na foto inteira a borda do cabelo sai grossa e puxa o fundo (logo, telão). No recorte da região, não;
     3. emenda suave entre as duas máscaras + limpeza de cor da borda (estimate_foreground_ml), que tira o brilho
        do fundo preso no contorno."""
-    import numpy as np
-    from pymatting import estimate_foreground_ml
-    im = Image.open(caminho).convert('RGB')
     W, H = im.size
     m = np.asarray(mascara(im, 'birefnet-general'), dtype=np.float32) / 255
     ys, xs = np.where(m > 0.5)
@@ -52,6 +50,14 @@ def recortar(caminho):
     if bx1 == W: wx = np.maximum(wx, (np.arange(ww) >= ww / 2)[None, :])
     peso = wy * wx
     m[by0:by1, bx0:bx1] = peso * mc + (1 - peso) * m[by0:by1, bx0:bx1]
+    return m
+
+def recortar(caminho):
+    """Recorte de estúdio a partir da foto original (ver mascara_estudio)."""
+    from pymatting import estimate_foreground_ml
+    im = Image.open(caminho).convert('RGB')
+    W, H = im.size
+    m = mascara_estudio(im)
     m[m < 0.02] = 0; m[m > 0.98] = 1
     ys, xs = np.where(m > 0)
     cy0, cy1 = max(0, ys.min() - 4), min(H, ys.max() + 5)
@@ -61,6 +67,42 @@ def recortar(caminho):
     F = estimate_foreground_ml(rgb, a)
     out = np.dstack([np.clip(F, 0, 1), a])
     return Image.fromarray((out * 255 + 0.5).astype(np.uint8), 'RGBA')
+
+def importar(caminho, foto=None):
+    """Recorte pronto vindo do removedor de fundo do Canva (feito pelo cliente na foto original do celular).
+    Apara a margem transparente e, com a foto original, compara com o recorte de estúdio: onde o Canva deixou
+    pixel claro e sem cor que o estúdio diz ser fundo (ex.: logo do telão atrás da orelha), marca para conferir.
+    NÃO apaga nada sozinho: no teste real, o brilho do cabelo também parecia resto de fundo."""
+    rgba = Image.open(caminho).convert('RGBA')
+    extras = []
+    a = np.asarray(rgba.getchannel('A'))
+    if (a < 10).mean() < 0.05:
+        return rgba, [achado('BLOCKER', 'recorte', 'O arquivo do Canva não tem fundo transparente.', 'Baixar do Canva em PNG com fundo transparente.')]
+    if foto:
+        im = Image.open(foto).convert('RGB')
+        if im.width > rgba.width:
+            extras.append(achado('WARNING', 'resolucao', f'Recorte ({rgba.width} px) menor que a foto ({im.width} px): veio miniatura ou reduzido.', 'Baixar do Canva no tamanho original.'))
+        if abs(im.width / im.height - rgba.width / rgba.height) < 0.01:
+            m = np.asarray(Image.fromarray((mascara_estudio(im) * 255).astype(np.uint8)).resize(rgba.size, Image.LANCZOS))
+            rgb = np.asarray(rgba.convert('RGB')).astype(np.float32)
+            mx, mn = rgb.max(-1), rgb.min(-1)
+            claro = (mx > 190) & ((mx - mn) / (mx + 1) < 0.12)
+            duvida = ndimage.binary_opening((a > 77) & (m < 64) & claro, iterations=1)
+            rot, n = ndimage.label(duvida)
+            for i in range(1, n + 1):
+                ys, xs = np.where(rot == i)
+                if len(ys) > 30 * (rgba.width / 1500) ** 2:
+                    extras.append(achado('WARNING', 'recorte', f'Possível resto de fundo ({len(ys)} px): o recorte de estúdio diz que é fundo.',
+                                         'Conferir em zoom; se for fundo, usar a máscara de estúdio só nessa área, com transição suave.',
+                                         [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())]))
+        else:
+            extras.append(achado('WARNING', 'recorte', 'Proporção diferente da foto original: comparação com o recorte de estúdio não feita.', 'Enviar a foto original exata usada no Canva.'))
+    caixa = rgba.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox()
+    x0, y0, x1, y1 = caixa
+    corte = (max(0, x0 - 8), max(0, y0 - 8), min(rgba.width, x1 + 8), min(rgba.height, y1 + 8))
+    for x in extras:
+        if x.get('caixa'): x['caixa'] = [x['caixa'][0] - corte[0], x['caixa'][1] - corte[1], x['caixa'][2] - corte[0], x['caixa'][3] - corte[1]]
+    return rgba.crop(corte), extras
 
 def achado(sev, criterio, observado, correcao, caixa=None):
     return {'severidade': sev, 'criterio': criterio, 'observado': observado, 'correcao': correcao, 'caixa': caixa}
@@ -133,8 +175,11 @@ def fiscalizar(rgba, altura_minima=900):
            'nao_verificado': ['Detalhe fino de cabelo (conferir a prévia ampliada)', 'Rosto alterado: o recorte nunca muda o rosto, mas a revisão humana é obrigatória']}
     return rel, [x['caixa'] for x in achados if x.get('caixa')]
 
-def salvar_qa(rgba, saida):
+def salvar_qa(rgba, saida, extras=()):
     rel, caixas = fiscalizar(rgba)
+    rel['achados'] = list(extras) + rel['achados']
+    caixas = [x['caixa'] for x in extras if x.get('caixa')] + caixas
+    rel['aprovado'] = not any(x['severidade'] == 'BLOCKER' for x in rel['achados'])
     base = saida.rsplit('.', 1)[0]
     with open(base + '.qa.json', 'w', encoding='utf-8') as f: json.dump(rel, f, ensure_ascii=False, indent=1)
     fundo = Image.new('RGBA', rgba.size, (230, 90, 200, 255)); fundo.alpha_composite(rgba)
@@ -150,8 +195,14 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('entrada'); ap.add_argument('saida', nargs='?')
     ap.add_argument('--so-qa', action='store_true', help='só fiscaliza um PNG já recortado')
+    ap.add_argument('--canva', metavar='RECORTE.png', help='usa o recorte do removedor de fundo do Canva (entrada = foto original, para comparar)')
     a = ap.parse_args()
-    if a.so_qa:
+    if a.canva:
+        if not a.saida: ap.error('informe o arquivo de saída')
+        out, extras = importar(a.canva, a.entrada); out.save(a.saida)
+        print(f'recorte do Canva {out.size[0]}x{out.size[1]} -> {a.saida}', flush=True)
+        rel = salvar_qa(out, a.saida, extras)
+    elif a.so_qa:
         rel = salvar_qa(Image.open(a.entrada).convert('RGBA'), a.entrada)
     else:
         if not a.saida: ap.error('informe o arquivo de saída')

@@ -244,3 +244,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: o script completo rodou na foto original e foi APROVADO, com 1 aviso, que é a Bíblia na mão; inspeção 1:1 das cabeças sobre fundo escuro, claro e magenta: cabelo inteiro, sem halo; 3 artes + 3 vídeos refeitos e aprovados pelo fiscal (0/0); `npm run check` e os testes do fiscal OK.
 - Limitações: a foto original tem 1450 px de largura, então o casal sai com cerca de 800 px de largura (nativo, sem ampliação falsa); a homologação humana das artes está pendente.
 - Próximo passo: o proprietário confere as artes no celular.
+
+## Removedor de fundo do Canva no motor (2026-12-11)
+- Objetivo: o proprietário recortou a foto no removedor de fundo do Canva e pediu essa ferramenta no motor e nas artes.
+- Mudanças: `scripts/recortar-pessoa.py --canva` (importa o PNG do Canva, apara a margem, roda o fiscal e compara com o recorte de estúdio para marcar possível resto de fundo, sem apagar sozinho); `mascara_estudio()` separada de `recortar()`; §7.1 com a ordem de preferência: Canva na foto original e, sem ele, o recorte de estúdio.
+- Verificações: o recorte do Canva enviado tem 3213×5712, e o casal ficou com 1758 px de largura, 2,2 vezes o recorte de estúdio. O modo `--canva` marcou só o resto do logo atrás da orelha (202 px), e a área foi conferida em zoom. Uma limpeza automática testada antes abriu buraco no cabelo e foi descartada. Artes e vídeos foram refeitos com o recorte do Canva e aprovados pelo fiscal (0/0).
+- Limitações: a comparação exige a foto original exata, com a mesma proporção; o conector do Canva só devolve miniatura; a homologação humana está pendente.
+- Próximo passo: o proprietário confere as artes no celular.
