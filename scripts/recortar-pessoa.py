@@ -5,7 +5,7 @@ Recortar + fiscalizar:  python3 scripts/recortar-pessoa.py foto.jpg saida.png
 Só fiscalizar um PNG:   python3 scripts/recortar-pessoa.py --so-qa recorte.png
 Precisa de: pip install "rembg[cpu]"  (modelos baixados do GitHub do rembg na 1ª vez, sem custo).
 
-Recorte: BiRefNet geral (alta resolução), sem retoque manual no contorno.
+Recorte de estúdio: BiRefNet geral na foto + nas cabeças em resolução nativa + limpeza de cor da borda. Sem retoque manual.
 Fiscal (roda SEMPRE, também depois do recorte): gera <saida>.qa.json, <saida>.previa.jpg (fundo magenta) e
 <saida>.achados.jpg (problemas marcados em vermelho). Sai com código 2 se houver BLOCKER: o recorte não pode ir para a arte.
 """
@@ -15,18 +15,52 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from rembg import remove, new_session
 from scipy import ndimage
 
-_sessoes = {}
-def sessao(nome):
-    if nome not in _sessoes: _sessoes[nome] = new_session(nome)
-    return _sessoes[nome]
+def _mascara_aqui(im, modelo):
+    return remove(im, session=new_session(modelo), only_mask=True).convert('L')
+
+def mascara(im, modelo):
+    """Roda o modelo num processo separado: a memória do ONNX (vários GB na foto inteira) volta ao sistema ao terminar.
+    Sem isso, dois modelos seguidos + a limpeza de cor estouraram a memória do container."""
+    import multiprocessing as mp
+    with mp.get_context('spawn').Pool(1) as pool:
+        return pool.apply(_mascara_aqui, (im, modelo))
 
 def recortar(caminho):
-    # BiRefNet geral em alta resolução: preserva cabelo e contorno sem nenhum corte manual.
-    # Nunca recortar o contorno da cabeça à mão: sobra de fundo se limpa só fora da silhueta.
+    """Recorte de estúdio, em 3 passos, sem nenhum retoque manual:
+    1. BiRefNet geral na foto inteira (silhueta do corpo);
+    2. BiRefNet geral de novo SÓ na região das cabeças, em resolução nativa: o modelo trabalha em 1024 px,
+       então na foto inteira a borda do cabelo sai grossa e puxa o fundo (logo, telão). No recorte da região, não;
+    3. emenda suave entre as duas máscaras + limpeza de cor da borda (estimate_foreground_ml), que tira o brilho
+       do fundo preso no contorno."""
+    import numpy as np
+    from pymatting import estimate_foreground_ml
     im = Image.open(caminho).convert('RGB')
-    mascara = remove(im, session=sessao('birefnet-general'), only_mask=True).convert('L')
-    out = im.convert('RGBA'); out.putalpha(mascara)
-    return out.crop(mascara.point(lambda v: 255 if v > 8 else 0).getbbox())
+    W, H = im.size
+    m = np.asarray(mascara(im, 'birefnet-general'), dtype=np.float32) / 255
+    ys, xs = np.where(m > 0.5)
+    x0, x1, y0 = int(xs.min()), int(xs.max()), int(ys.min())
+    altura = int(ys.max()) - y0
+    bx0, by0 = max(0, x0 - 60), max(0, y0 - 60)
+    bx1, by1 = min(W, x1 + 60), min(H, y0 + max(700, int(altura * 0.38)))
+    cab = im.crop((bx0, by0, bx1, by1))
+    mc = np.asarray(mascara(cab, 'birefnet-general'), dtype=np.float32) / 255
+    # peso da máscara da região: 1 no meio, cai a 0 nas bordas laterais e de baixo (não no topo)
+    hh, ww = mc.shape; f = 50
+    wy = np.clip((hh - 1 - np.arange(hh)) / f, 0, 1)[:, None]
+    wx = np.clip(np.minimum(np.arange(ww), ww - 1 - np.arange(ww)) / f, 0, 1)[None, :]
+    if bx0 == 0: wx = np.maximum(wx, (np.arange(ww) < ww / 2)[None, :])
+    if bx1 == W: wx = np.maximum(wx, (np.arange(ww) >= ww / 2)[None, :])
+    peso = wy * wx
+    m[by0:by1, bx0:bx1] = peso * mc + (1 - peso) * m[by0:by1, bx0:bx1]
+    m[m < 0.02] = 0; m[m > 0.98] = 1
+    ys, xs = np.where(m > 0)
+    cy0, cy1 = max(0, ys.min() - 4), min(H, ys.max() + 5)
+    cx0, cx1 = max(0, xs.min() - 4), min(W, xs.max() + 5)
+    rgb = np.asarray(im, dtype=np.float64)[cy0:cy1, cx0:cx1] / 255   # só a caixa da pessoa
+    a = m[cy0:cy1, cx0:cx1].astype(np.float64)
+    F = estimate_foreground_ml(rgb, a)
+    out = np.dstack([np.clip(F, 0, 1), a])
+    return Image.fromarray((out * 255 + 0.5).astype(np.uint8), 'RGBA')
 
 def achado(sev, criterio, observado, correcao, caixa=None):
     return {'severidade': sev, 'criterio': criterio, 'observado': observado, 'correcao': correcao, 'caixa': caixa}
@@ -56,7 +90,7 @@ def fiscalizar(rgba, altura_minima=900):
                 achados.append(achado('BLOCKER', 'recorte', f'Pedaço solto fora do corpo ({int(t)} px).', 'Apagar o pedaço solto.', cx))
     # 3. resto de fundo grudado no corpo: o modelo de silhueta humana, rodado de novo sobre o recorte, não reconhece como pessoa
     cinza = Image.new('RGB', rgba.size, (128, 128, 128)); cinza.paste(rgba, mask=rgba.getchannel('A'))
-    hum = np.asarray(remove(cinza, session=sessao('u2net_human_seg'), only_mask=True).convert('L')) > 40
+    hum = np.asarray(mascara(cinza, 'u2net_human_seg')) > 40
     hum = ndimage.binary_dilation(hum, iterations=6)
     resto = pessoa & ~hum
     resto = ndimage.binary_opening(resto, iterations=2)
@@ -122,6 +156,6 @@ if __name__ == '__main__':
     else:
         if not a.saida: ap.error('informe o arquivo de saída')
         out = recortar(a.entrada); out.save(a.saida)
-        print(f'recorte {out.size[0]}x{out.size[1]} -> {a.saida}')
+        print(f'recorte {out.size[0]}x{out.size[1]} -> {a.saida}', flush=True)
         rel = salvar_qa(out, a.saida)
     sys.exit(0 if rel['aprovado'] else 2)

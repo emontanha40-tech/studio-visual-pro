@@ -237,3 +237,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: testes novos 4/4; fiscal do recorte reprovou o recorte com resto de logo do telão e aprovou o corrigido; fiscal da arte reprovou texto sobre o rosto e corpo cortado no ar (testes forçados) e encontrou 9 falhas reais de margem e espaçamento nas artes do culto de despedida, corrigidas antes da entrega.
 - Limitações: recorte depende de `rembg[cpu]` (modelos baixados do GitHub do rembg na 1ª vez, ~1 GB); fiscal ainda não ligado às peças SVG do `/kit` (usa o QA geométrico existente); contraste e ortografia não verificados; nada enviado ao GitHub.
 - Próximo passo: ligar `qaArte` ao fluxo de peças com foto do kit e homologar no celular.
+
+## Recorte de estúdio (2026-12-11)
+- Objetivo: o cliente reprovou o recorte do Canva (ampliado, mole, com resto de logo na têmpora). Refazer da foto original em qualidade profissional.
+- Mudanças: `scripts/recortar-pessoa.py` com o recorte de estúdio (BiRefNet na foto inteira + BiRefNet só nas cabeças em resolução nativa + emenda suave + limpeza de cor da borda; cada modelo em processo separado, porque a versão anterior estourou a memória do container); `docs/REGRAS-SLIDES-PRO.md` §7.1 atualizada (o recorte de estúdio é o padrão; recorte ampliado é proibido).
+- Verificações: o script completo rodou na foto original e foi APROVADO, com 1 aviso, que é a Bíblia na mão; inspeção 1:1 das cabeças sobre fundo escuro, claro e magenta: cabelo inteiro, sem halo; 3 artes + 3 vídeos refeitos e aprovados pelo fiscal (0/0); `npm run check` e os testes do fiscal OK.
+- Limitações: a foto original tem 1450 px de largura, então o casal sai com cerca de 800 px de largura (nativo, sem ampliação falsa); a homologação humana das artes está pendente.
+- Próximo passo: o proprietário confere as artes no celular.
