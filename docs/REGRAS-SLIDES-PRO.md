@@ -88,7 +88,8 @@ O iPhone é **uma** habilidade entre várias. O diretor de arte decide onde cada
 
 Toda peça com foto de pessoa (pastor, casal, palestrante, cliente) usa **só a pessoa, recortada, sem o fundo original**. Vale para arte de feed, story, WhatsApp, slide e telão.
 
-- Recorte com dois modelos locais e gratuitos (`birefnet-portrait`, refinado pelo `u2net_human_seg`): `python3 scripts/recortar-pessoa.py foto.jpg saida.png`. Sem chamada paga.
+- Recorte profissional com o modelo `birefnet-general` (local, gratuito, alta resolução): `python3 scripts/recortar-pessoa.py foto.jpg saida.png`. Sem chamada paga.
+- **Proibido recortar o contorno da cabeça, do cabelo ou do corpo à mão.** Preferência: removedor de fundo do Canva (melhor resultado no teste real de 11/12/2026); sem Canva, `birefnet-general`. Se sobrar fundo, trocar de ferramenta em vez de apagar com polígono: o polígono corta cabelo e cabeça (erro real de 11/12/2026).
 - Conferir o recorte sobre fundo magenta: não pode sobrar logo, telão, parede, cadeira ou halo branco entre cabeças, braços e pernas. Sobrou? Limpar a área à mão antes de usar.
 - A pessoa entra sobre a composição: forma geométrica atrás (meio disco, arco ou bloco com canto arredondado), anel fino passando por trás, sombra suave no chão e faixa de nome cortando a base do corpo (modelo ANP "Integrados na missão").
 - A cabeça pode passar do topo da forma; o rosto nunca fica coberto por texto, selo ou forma.
@@ -101,7 +102,7 @@ O fiscal roda **sempre**, sem pedido, em duas etapas. Achado BLOCKER impede a en
 
 **1. Recorte** (`scripts/recortar-pessoa.py`, roda junto com o recorte ou com `--so-qa`):
 - pedaço solto fora do corpo;
-- resto de fundo grudado na pessoa (logo, telão, parede): um segundo modelo de silhueta humana confere o recorte; o que ele não reconhece como pessoa é marcado em vermelho;
+- resto de fundo grudado na pessoa (logo, telão, parede): um segundo modelo de silhueta humana confere o recorte; o que ele não reconhece como pessoa é marcado em vermelho. Só bloqueia se a área encosta no fundo transparente; objeto segurado dentro do corpo (Bíblia, microfone) vira aviso;
 - halo claro na borda; pessoa encostando no topo ou nas laterais (cabeça ou braço cortados); resolução baixa; foto sem transparência.
 - Gera `.qa.json`, prévia em magenta e `.achados.jpg` com as áreas marcadas.
 

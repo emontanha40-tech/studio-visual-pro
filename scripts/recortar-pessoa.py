@@ -5,7 +5,7 @@ Recortar + fiscalizar:  python3 scripts/recortar-pessoa.py foto.jpg saida.png
 Só fiscalizar um PNG:   python3 scripts/recortar-pessoa.py --so-qa recorte.png
 Precisa de: pip install "rembg[cpu]"  (modelos baixados do GitHub do rembg na 1ª vez, sem custo).
 
-Recorte: máscara fina do birefnet-portrait, limitada pela silhueta humana do u2net_human_seg, borda afinada 1 px.
+Recorte: BiRefNet geral (alta resolução), sem retoque manual no contorno.
 Fiscal (roda SEMPRE, também depois do recorte): gera <saida>.qa.json, <saida>.previa.jpg (fundo magenta) e
 <saida>.achados.jpg (problemas marcados em vermelho). Sai com código 2 se houver BLOCKER: o recorte não pode ir para a arte.
 """
@@ -21,11 +21,10 @@ def sessao(nome):
     return _sessoes[nome]
 
 def recortar(caminho):
+    # BiRefNet geral em alta resolução: preserva cabelo e contorno sem nenhum corte manual.
+    # Nunca recortar o contorno da cabeça à mão: sobra de fundo se limpa só fora da silhueta.
     im = Image.open(caminho).convert('RGB')
-    fina = remove(im, session=sessao('birefnet-portrait'), only_mask=True).convert('L')
-    humana = remove(im, session=sessao('u2net_human_seg'), only_mask=True).convert('L')
-    limite = humana.point(lambda v: 255 if v > 60 else 0).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(4))
-    mascara = ImageChops.multiply(fina, limite).filter(ImageFilter.MinFilter(3))
+    mascara = remove(im, session=sessao('birefnet-general'), only_mask=True).convert('L')
     out = im.convert('RGBA'); out.putalpha(mascara)
     return out.crop(mascara.point(lambda v: 255 if v > 8 else 0).getbbox())
 
@@ -61,6 +60,7 @@ def fiscalizar(rgba, altura_minima=900):
     hum = ndimage.binary_dilation(hum, iterations=6)
     resto = pessoa & ~hum
     resto = ndimage.binary_opening(resto, iterations=2)
+    fundo_perto = ndimage.binary_dilation(a < 10, iterations=4)
     rot2, n2 = ndimage.label(resto)
     for i in range(1, n2 + 1):
         m = rot2 == i
@@ -68,7 +68,9 @@ def fiscalizar(rgba, altura_minima=900):
         if t > area * 0.003:
             ys, xs = np.where(m)
             cx = [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())]
-            sev = 'BLOCKER' if t > area * 0.008 else 'WARNING'
+            # resto de fundo encosta no fundo transparente; objeto segurado (Bíblia, microfone) fica cercado pelo corpo
+            encosta = bool((m & fundo_perto).any())
+            sev = 'BLOCKER' if (t > area * 0.008 and encosta) else 'WARNING'
             txt = (f'Resto de fundo (logo, telão, parede) grudado na pessoa: {t} px.' if sev == 'BLOCKER'
                    else f'Área a conferir ({t} px): pode ser objeto na mão (Bíblia, microfone) ou resto de fundo.')
             achados.append(achado(sev, 'recorte', txt, 'Conferir a área marcada; se for fundo, limpar à mão e fiscalizar de novo.', cx))
