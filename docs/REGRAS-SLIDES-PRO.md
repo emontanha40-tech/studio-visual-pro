@@ -114,6 +114,13 @@ O fiscal roda **sempre**, sem pedido, em duas etapas. Achado BLOCKER impede a en
 - texto sobre o rosto da pessoa (BLOCKER), sobre o corpo (aviso) ou escondido atrás dela (aviso acima de 10%, BLOCKER acima de 35%), usando o mapa de transparência do recorte;
 - pessoa sem recorte fiscalizado, recorte reprovado, cabeça saindo pelo topo ou corpo cortado no ar sem a faixa de nome cobrindo;
 - corpo de texto abaixo de 14 px.
+- **Harmonia** (erro real de 11/12/2026: título enorme cortado pelas cabeças e blocos colados):
+  - título de corpo grande (72 px ou mais) cortado pela pessoa: BLOCKER, porque o título fica inteiro e legível;
+  - título com mais de 80% da largura da arte: BLOCKER;
+  - blocos de texto diferentes com menos de 24 px de respiro (na arte de 1080 px): BLOCKER;
+  - texto coberto por cartão, selo ou faixa (ponto do texto em que outro elemento fica por cima): BLOCKER.
+- Em vídeo, o fiscal roda em dois momentos: com a arte montada e no fim do vídeo (câmera aproximada, partículas e flutuação), e os dois precisam passar.
+- Camadas decorativas transparentes que cobrem a arte inteira usam `pointer-events:none`; só a foto da pessoa fica com `pointer-events:auto`, para o fiscal enxergar a pessoa e não a camada.
 - Não verifica: contraste pixel a pixel, ortografia e leitura humana no celular (listados em `checksNotPerformed`).
 
 ## 8. Movimento (tudo se move, nada pula)

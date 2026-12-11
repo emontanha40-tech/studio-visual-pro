@@ -84,7 +84,17 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
         }
         return { total, atras, frente, rosto, pontos: pts.length };
       });
-      textos.push({ bloco: ids.get(b), t: c.txt.trim(), x: c.l - R.left, y: c.t - R.top, w: c.r - c.l, h: c.b - c.t,
+      // texto coberto por outro elemento (cartão, selo, faixa): no ponto, quem está no topo não é o texto nem a pessoa
+      let coberto = 0, cobertoPor = '';
+      const ptsBorda = [];
+      for (let i = 0; i <= 24; i++) for (let j = 1; j <= 3; j++) ptsBorda.push([c.l + 1 + (c.r - c.l - 2) * i / 24, c.t + (c.b - c.t) * j / 4]);
+      for (const [x, y] of ptsBorda) {
+        if (x < R.left || x >= R.right || y < R.top || y >= R.bottom) continue;
+        const topo = document.elementFromPoint(x, y);
+        if (!topo || topo === el || el.contains(topo) || topo.contains(el) || topo.hasAttribute('data-pessoa')) continue;
+        coberto++; cobertoPor = cobertoPor || (topo.className || topo.tagName).toString().slice(0, 30);
+      }
+      textos.push({ coberto, cobertoPor, bloco: ids.get(b), t: c.txt.trim(), x: c.l - R.left, y: c.t - R.top, w: c.r - c.l, h: c.b - c.t,
         decor: !!el.closest('[data-qa="decor"]'), cortado, sobre, fs: parseFloat(getComputedStyle(el).fontSize) });
     }
     const imagens = [...root.querySelectorAll('img')].map((i) => ({ src: (i.getAttribute('src') || '').slice(0, 80), ok: i.complete && i.naturalWidth > 0 }));
@@ -123,15 +133,30 @@ export function avaliarArte(m, formato = {}) {
     if (t.cortado) out.push(achado('BLOCKER', 'texto', `${curto(t)} está cortado pela caixa.`, 'Reduzir o corpo ou deixar a caixa crescer com o texto.'));
     if (t.x < -1 || t.y < -1 || t.x + t.w > W + 1 || t.y + t.h > H + 1) out.push(achado('BLOCKER', 'margens', `${curto(t)} sai da arte.`, 'Reposicionar ou reduzir.'));
     else if (!t.decor && (t.x < sx0 || t.x + t.w > sx1 || t.y < sy0 || t.y + t.h > sy1)) out.push(achado('BLOCKER', 'margens', `${curto(t)} fora da área segura do formato.`, 'Trazer para dentro da margem segura.'));
+    if (!t.decor && (t.coberto || 0) >= 2) out.push(achado('BLOCKER', 'harmonia', `${curto(t)} está coberto por outro elemento (${t.cobertoPor}).`, 'Afastar o cartão ou selo do texto.'));
     if (!t.decor && t.fs < 14) out.push(achado('WARNING', 'tipografia', `${curto(t)} com ${t.fs}px: pequeno para celular.`, 'Usar no mínimo 14 px na arte de 1080 px.'));
     t.sobre.forEach((p, k) => {
       if (!p.total) return;
       if (p.rosto) out.push(achado('BLOCKER', 'pessoa', `${curto(t)} cobre o rosto da pessoa ${k + 1}.`, 'Tirar o texto de cima do rosto.'));
       else if (p.frente > 0) out.push(achado('WARNING', 'pessoa', `${curto(t)} passa por cima do corpo da pessoa ${k + 1}.`, 'Conferir se é intencional (faixa de nome pode).'));
       const escondido = p.atras / p.pontos;
+      // harmonia: título (corpo grande) nunca pode ser cortado pela pessoa (erro real de 11/12/2026: cabeças cortando "Gratidão")
+      if (t.fs >= 72 && p.atras >= 2) { out.push(achado('BLOCKER', 'harmonia', `Título ${curto(t)} cortado pela pessoa (${p.atras} ponto(s) atrás dela).`, 'Reduzir o título ou descer a pessoa: o título fica inteiro e legível.')); return; }
       if (escondido > 0.35) out.push(achado('BLOCKER', 'texto', `${curto(t)} fica ${Math.round(escondido * 100)}% escondido atrás da pessoa.`, 'Subir o texto ou descer a pessoa.'));
       else if (escondido > 0.1) out.push(achado('WARNING', 'texto', `${curto(t)} fica ${Math.round(escondido * 100)}% atrás da pessoa (sobreposição de estilo).`, 'Conferir se a palavra continua legível.'));
     });
+  }
+  // harmonia: título grande demais (ocupa a largura toda e esmaga a composição)
+  for (const t of vis) if (t.fs >= 72 && t.w > 0.8 * W) out.push(achado('BLOCKER', 'harmonia', `Título ${curto(t)} ocupa ${Math.round(t.w / W * 100)}% da largura (máximo 80%).`, 'Reduzir o título para respirar dentro da arte.'));
+  // harmonia: blocos de texto colados (respiro mínimo entre blocos diferentes que se alinham na vertical)
+  const respiro = (formato.respiro ?? 24) * W / 1080;
+  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+    const a = vis[i], b = vis[j]; if (a.bloco === b.bloco || a.decor || b.decor) continue;
+    const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    if (ix <= 0) continue;
+    const [c, d] = a.y <= b.y ? [a, b] : [b, a];
+    const gap = d.y - (c.y + c.h);
+    if (gap >= 0 && gap < respiro) out.push(achado('BLOCKER', 'harmonia', `${curto(c)} e ${curto(d)} estão colados (${Math.round(gap)} px; mínimo ${Math.round(respiro)} px).`, 'Abrir espaço entre os blocos.'));
   }
   for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
     const a = vis[i], b = vis[j]; if (a.bloco === b.bloco) continue;

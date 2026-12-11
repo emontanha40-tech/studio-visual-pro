@@ -251,3 +251,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: o recorte do Canva enviado tem 3213×5712, e o casal ficou com 1758 px de largura, 2,2 vezes o recorte de estúdio. O modo `--canva` marcou só o resto do logo atrás da orelha (202 px), e a área foi conferida em zoom. Uma limpeza automática testada antes abriu buraco no cabelo e foi descartada. Artes e vídeos foram refeitos com o recorte do Canva e aprovados pelo fiscal (0/0).
 - Limitações: a comparação exige a foto original exata, com a mesma proporção; o conector do Canva só devolve miniatura; a homologação humana está pendente.
 - Próximo passo: o proprietário confere as artes no celular.
+
+## Fiscal de harmonia + artes de 30 s para todo o distrito (2026-12-11)
+- Objetivo: o proprietário reprovou o vídeo pelo "Gratidão" enorme e cortado e pelos blocos de convite e informação colados; pediu alguém pensando no encaixe e na harmonia ao criar a arte.
+- Mudanças: `src/kit/qaArte.mjs` com 4 regras de harmonia (título cortado pela pessoa, título acima de 80% da largura, blocos com menos de 24 px de respiro, texto coberto por outro elemento; amostra que inclui as bordas do texto); `tests/qaArte.test.mjs` atualizado (a sobreposição de título deixou de ser "estilo") e teste novo de harmonia; §7.2 atualizada.
+- Verificações: o fiscal novo reprovou as artes anteriores com os mesmos problemas apontados pelo proprietário (título a 84% e 82% da largura, título cortado no story, 6 pares de blocos colados) e o selo "Lançamento" cobrindo "MONTANHA" no WhatsApp, que a versão anterior deixava passar. As artes refeitas passaram nos dois momentos do vídeo; o aviso que resta é a faixa de nome sobre o corpo (intencional). Testes do fiscal 5/5.
+- Limitações: a harmonia mede espaço e sobreposição, não beleza; a revisão humana continua obrigatória; contraste não medido.
+- Próximo passo: o proprietário confere os vídeos no celular antes de postar.
