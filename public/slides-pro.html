@@ -8,7 +8,7 @@
   <style>
     [hidden]{display:none!important}
     .sp-drop{display:block;cursor:pointer;border:2px dashed #c2cecb;border-radius:14px;padding:26px;text-align:center;background:#fafcfb;transition:border-color .2s cubic-bezier(.16,1,.3,1),background .2s}
-    .sp-drop.over{border-color:#0f766e;background:#eef7f5}
+    .sp-drop.over{border-color:#16323b;background:#eef7f5}
     .sp-list{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
     .sp-list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;font-size:14px}
     .sp-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;padding:3px 8px;border-radius:999px;background:#eef2f1;color:#3f4f53}
@@ -18,7 +18,7 @@
     .sp-slides{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
     .sp-slides li{font-size:12px;padding:4px 10px;border-radius:999px;background:#eef2f1}
     .sp-prog{height:6px;border-radius:99px;background:#e4e4e7;overflow:hidden}
-    .sp-prog i{display:block;height:100%;width:30%;background:#0f766e;border-radius:99px;animation:sp-run 1.4s cubic-bezier(.16,1,.3,1) infinite}
+    .sp-prog i{display:block;height:100%;width:30%;background:#16323b;border-radius:99px;animation:sp-run 1.4s cubic-bezier(.16,1,.3,1) infinite}
     @keyframes sp-run{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
     @media (prefers-reduced-motion:reduce){.sp-prog i{animation:none;width:100%}}
     input[type=color].ctl{padding:4px;width:88px}
@@ -26,19 +26,15 @@
     .sp-acoes .btn{min-height:44px}
     #sp-gravar[aria-pressed=true]{background:#9b1c1c;color:#fff;border-color:#9b1c1c}
     .sp-nota{display:block;font-size:13px;margin-top:6px}
-    .sp-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0 16px}
-    .sp-preset{text-align:left;border:1.5px solid #d6dedc;border-radius:12px;padding:12px 14px;background:#fff;cursor:pointer;font:inherit;transition:border-color .2s cubic-bezier(.16,1,.3,1),box-shadow .2s cubic-bezier(.16,1,.3,1)}
-    .sp-preset strong{display:block;font-size:15px}
-    .sp-preset span{display:block;font-size:13px;color:#4b5563;margin-top:4px}
-    .sp-preset[aria-checked=true]{border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.15)}
     .sp-kit{border:0;padding:0;margin:0 0 12px}.sp-kit-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
     .sp-kit-grupos div{border:1px solid #e4e4e7;border-radius:12px;padding:12px 14px;background:#fff}.sp-kit-grupos b{display:block;margin-bottom:6px}
     .sp-kit-grupos label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px;cursor:pointer}
+    #sp-ref-resultado{white-space:pre-wrap}
     .sp-prompt pre{white-space:pre-wrap;background:#f6f8fb;border-radius:10px;padding:14px;font-size:13px;max-height:320px;overflow:auto}
     .sp-prompt summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
     .sp-passos{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:14px 0 0;list-style:none;counter-reset:p;font-size:13px;color:#4b5563}
-    .sp-passos li{counter-increment:p}.sp-passos li::before{content:counter(p);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#0f766e;color:#fff;font-weight:700;font-size:12px;margin-right:6px}
-    .sp-n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0f766e;color:#fff;font-size:15px;margin-right:8px;vertical-align:2px}
+    .sp-passos li{counter-increment:p}.sp-passos li::before{content:counter(p);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#16323b;color:#fff;font-weight:700;font-size:12px;margin-right:6px}
+    .sp-n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#16323b;color:#fff;font-size:15px;margin-right:8px;vertical-align:2px}
     .sp-fixo{margin:0 0 12px;color:#1f2937}
     .sp-pacotes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.sp-pacotes .btn{min-height:44px}
     .sp-grupo{margin:16px 0 6px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4b5563}
@@ -49,13 +45,13 @@
     .sp-modelo .wire{display:grid;place-items:center;height:120px;background:#f3f5f7;border-radius:10px}
     .sp-modelo .wire svg{max-width:100%;max-height:112px;height:auto}
     .sp-modelo b{font-size:14px;line-height:1.25}.sp-modelo small{font-size:12px;color:#5b6670;line-height:1.35}
-    .sp-modelo:has(input:checked){border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.18)}
-    .sp-modelo:has(input:checked)::after{content:"✓";position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#0f766e;color:#fff;display:grid;place-items:center;font-weight:700}
-    .sp-modelo:has(input:focus-visible){outline:3px solid #0f766e;outline-offset:2px}
+    .sp-modelo:has(input:checked){border-color:#16323b;box-shadow:0 0 0 3px rgba(15,118,110,.18)}
+    .sp-modelo:has(input:checked)::after{content:"✓";position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#16323b;color:#fff;display:grid;place-items:center;font-weight:700}
+    .sp-modelo:has(input:focus-visible){outline:3px solid #16323b;outline-offset:2px}
     .sp-modelo.fixo{cursor:default;border-style:dashed}
     @media (prefers-reduced-motion:reduce){.sp-modelo{transition:none}.sp-modelo:hover{transform:none}}
     section[id^=passo-]{scroll-margin-top:16px}
-    .sp-ceo-btn{position:fixed;right:20px;bottom:20px;z-index:40;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:#0f766e;color:#fff;font:600 15px system-ui;box-shadow:0 12px 30px rgba(15,118,110,.35);cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1)}
+    .sp-ceo-btn{position:fixed;right:20px;bottom:20px;z-index:40;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:#16323b;color:#fff;font:600 15px system-ui;box-shadow:0 12px 30px rgba(15,118,110,.35);cursor:pointer;transition:transform .2s cubic-bezier(.16,1,.3,1)}
     .sp-ceo-btn:hover{transform:translateY(-2px)}
     .sp-ceo{position:fixed;right:20px;bottom:84px;z-index:41;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 110px);overflow:auto;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);border:1px solid #e4e4e7;border-radius:18px;padding:16px;box-shadow:0 24px 60px rgba(15,27,51,.18)}
     .sp-ceo-topo{display:flex;justify-content:space-between;align-items:center}
@@ -63,16 +59,15 @@
     .sp-chips{display:flex;flex-wrap:wrap;gap:8px}
     .sp-chips label{cursor:pointer}.sp-chips input{position:absolute;opacity:0;width:1px;height:1px}
     .sp-chips span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid #d6dedc;border-radius:999px;background:#fff;font-size:14px;transition:all .2s cubic-bezier(.16,1,.3,1)}
-    .sp-chips input:checked+span{background:#0f766e;border-color:#0f766e;color:#fff}
+    .sp-chips input:checked+span{background:#16323b;border-color:#16323b;color:#fff}
     .sp-chips input:checked+span::before{content:"✓ "}
-    .sp-chips input:focus-visible+span{outline:3px solid #0f766e;outline-offset:2px}
+    .sp-chips input:focus-visible+span{outline:3px solid #16323b;outline-offset:2px}
     .sp-linha{display:grid;grid-template-columns:auto 1fr;gap:14px}
     .sp-mais{margin-top:8px}.sp-mais summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;font-size:14px}
     .sp-gerar{min-height:52px;padding:0 34px;font-size:17px}
     .sp-downloads{display:flex;flex-wrap:wrap;gap:8px}.sp-downloads .btn{min-height:44px}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
     #sp-kit-campos{margin-top:14px}
-    .sp-preset:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
   </style>
 </head>
 <body>
@@ -96,14 +91,14 @@
           <label class="lbl" for="sp-conteudo">Conte com suas palavras</label>
           <textarea class="ctl" id="sp-conteudo" rows="6" maxlength="20000" placeholder="Pode ser bagunçado: anotações, roteiro, uma mensagem de WhatsApp. A IA organiza para você."></textarea>
           <div class="sp-acoes">
-            <button type="button" class="btn btn-secondary" id="sp-gravar" aria-pressed="false">🎙️ Falar em vez de escrever</button>
+            <button type="button" class="btn btn-secondary" id="sp-gravar" aria-pressed="false"><i data-icone="voz"></i> Falar em vez de escrever</button>
             <input id="sp-files-conteudo" type="file" multiple hidden accept="audio/*,video/*,image/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
             <span id="sp-rec-status" class="muted" role="status" aria-live="polite"></span>
           </div>
         </div>
         <div class="field full">
           <label class="sp-drop" id="sp-drop" for="sp-files">
-            <strong>📎 Anexar áudio, vídeo, print, foto ou PDF</strong> (opcional)
+            <strong><i data-icone="anexo"></i> Anexar áudio, vídeo, print, foto ou PDF</strong> (opcional)
             <span class="muted sp-nota">Áudios são transcritos; vídeos de tela entram no iPhone animado. Confira se não há dados pessoais.</span>
             <input id="sp-files" type="file" multiple hidden accept="video/*,image/*,audio/*,application/pdf,text/plain,.md,.mov,.heic,.m4a">
           </label>
@@ -134,23 +129,25 @@
     </section>
 
     <section class="card" id="passo-identidade">
-      <h2><span class="sp-n">3</span> Identidade <small class="muted">(opcional)</small></h2>
+      <h2><span class="sp-n">3</span> De quem é</h2>
+      <div class="form-grid" id="sp-quem"></div>
       <div class="form-grid">
-        <div class="field">
-          <label class="lbl" for="sp-marca">Nome da igreja, marca ou projeto</label>
-          <input class="ctl" id="sp-marca" maxlength="40" placeholder="Ex.: Igreja Vida Nova">
-        </div>
-        <div class="field sp-linha">
-          <div><label class="lbl" for="sp-cor">Cor</label><input class="ctl" id="sp-cor" type="color" value="#2f6fe4"></div>
-          <div><label class="lbl" for="sp-logo">Logo oficial</label><input class="ctl" id="sp-logo" type="file" accept="image/*">
-          <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span></div>
+        <div class="field full" id="sp-marca-campo">
+          <label class="lbl" for="sp-marca">Nome da igreja ou do projeto</label>
+          <input class="ctl" id="sp-marca" maxlength="40" placeholder="Ex.: Igreja Central de Curitiba">
         </div>
       </div>
-      <p class="lbl">Estilo</p>
-      <div class="sp-presets" id="sp-presets" role="radiogroup" aria-label="Estilo"></div>
+      <p class="muted sp-nota">O motor escolhe estilo e disposição sozinho, seguindo o <a href="/cerebro">Cérebro</a>.</p>
       <details class="sp-mais">
-        <summary>Mais ajustes (público, duração, gráfica, aprovação)</summary>
+        <summary>Ajustes manuais (opcional)</summary>
+      <div class="form-grid"><div class="field full"><label class="lbl" for="sp-ref">Modelos de referência (PNG, JPG, WebP, PDF ou PPTX)</label><input class="ctl" id="sp-ref" type="file" multiple accept="image/png,image/jpeg,image/webp,.pdf,.pptx">
+          <span class="muted">Só para este pedido. O padrão permanente fica no Cérebro.</span>
+          <p class="mt"><button type="button" class="btn" id="sp-ref-analisar" hidden>Interpretar modelos agora</button></p>
+          <div id="sp-ref-resultado" class="muted" role="status" aria-live="polite"></div></div></div>
         <div class="form-grid">
+          <div class="field"><label class="lbl" for="sp-cor">Cor (só se quiser forçar)</label><input class="ctl" id="sp-cor" type="color" value="#2f6fe4"></div>
+          <div class="field"><label class="lbl" for="sp-logo">Outra logo (no lugar da oficial)</label><input class="ctl" id="sp-logo" type="file" accept="image/*">
+            <span id="sp-logo-status" class="muted" role="status" aria-live="polite"></span></div>
           <div class="field"><label class="lbl" for="sp-publico">Para quem é</label><input class="ctl" id="sp-publico" maxlength="200" placeholder="Ex.: jovens de 15 a 25 anos"></div>
           <div class="field"><label class="lbl" for="sp-duracao">Duração da fala (min)</label><input class="ctl" id="sp-duracao" type="number" min="5" max="90" value="20"></div>
           <div class="field"><label class="lbl" for="sp-boas">Boas-vindas na capa</label><input class="ctl" id="sp-boas" maxlength="120" placeholder="Ex.: Bem-vindos, líderes"></div>
@@ -174,11 +171,11 @@
       <div class="sp-result" id="sp-result" hidden>
         <div class="sp-downloads">
           <a id="sp-revisar" class="btn btn-primary" href="#" hidden>✓ Revisar e aprovar peças</a>
-          <a id="sp-kit-zip" class="btn btn-secondary" href="#" download hidden>⬇ Baixar prova (.zip)</a>
-          <a id="sp-baixar" class="btn btn-primary" href="#" download>⬇ PowerPoint</a>
-          <a id="sp-web" class="btn btn-secondary" href="#" target="_blank" rel="noopener">▶ Ver web animada</a>
-          <a id="sp-web-baixar" class="btn btn-secondary" href="#" download>⬇ Web (.html)</a>
-          <button type="button" id="sp-outra" class="btn btn-secondary">↻ Outra versão</button>
+          <a id="sp-kit-zip" class="btn btn-secondary" href="#" download hidden><i data-icone="baixar"></i> Baixar prova (.zip)</a>
+          <a id="sp-baixar" class="btn btn-primary" href="#" download><i data-icone="baixar"></i> PowerPoint</a>
+          <a id="sp-web" class="btn btn-secondary" href="#" target="_blank" rel="noopener"><i data-icone="ver"></i> Ver web animada</a>
+          <a id="sp-web-baixar" class="btn btn-secondary" href="#" download><i data-icone="baixar"></i> Web (.html)</a>
+          <button type="button" id="sp-outra" class="btn btn-secondary">Outra versão</button>
         </div>
         <p class="muted" id="sp-info"></p>
         <ul class="sp-slides" id="sp-slides"></ul>
@@ -188,7 +185,7 @@
       </div>
     </section>
   </main>
-  <button type="button" class="sp-ceo-btn" id="sp-ceo-abrir" aria-controls="sp-ceo" aria-expanded="false">💬 Falar com o CEO</button>
+  <button type="button" class="sp-ceo-btn" id="sp-ceo-abrir" aria-controls="sp-ceo" aria-expanded="false"><i data-icone="chat"></i> Falar com o CEO</button>
   <div class="sp-ceo" id="sp-ceo" role="dialog" aria-modal="false" aria-label="Chat do CEO" hidden>
     <div class="sp-ceo-topo"><b>CEO do SVP</b><button type="button" class="sp-x" id="sp-ceo-fechar" aria-label="Fechar chat">×</button></div>
     <p class="muted sp-nota">Peça mudanças no kit. O CEO prepara e você aplica com um clique.</p>

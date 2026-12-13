@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
-const FONTS = [['Inter', 'Inter-Variable.woff2', '100 900'], ['Lora', 'Lora-Variable.woff2', '400 700']];
+const FONTS = [['Inter', 'Inter-Variable.woff2', '100 900'], ['Lora', 'Lora-Variable.woff2', '400 700'],
+  ['Playfair Display', 'PlayfairDisplay-Variable.woff2', '400 900'], ['Montserrat', 'Montserrat-Variable.woff2', '100 900'], ['Poppins', 'Poppins-Variable.woff2', '400 800']];
 export const RETINA = 2;
 
 export async function fontCss() {

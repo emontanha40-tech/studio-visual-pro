@@ -100,7 +100,8 @@ export function parecer(issues, { checksNotPerformed = [], ia = null, tentativas
   const avisos = issues.filter((i) => i.severidade === 'WARNING').length;
   const nota = ia?.nota ?? Math.max(0, 10 - bloqueios * 3 - avisos);
   return {
-    status: bloqueios ? 'reprovada_qa' : 'aprovada_qa', nota: Math.round(nota * 10) / 10, issues, criterios: ia?.criterios || null,
+    status: bloqueios ? 'reprovada_qa' : (ia ? 'aprovada_qa' : 'aprovada_geometria'), avaliadaPorIA: Boolean(ia),
+    nota: ia ? Math.round(nota * 10) / 10 : null, issues, criterios: ia?.criterios || null,
     checksNotPerformed, tentativas, requiresHumanReview: true, avaliadoEm: new Date().toISOString(),
   };
 }

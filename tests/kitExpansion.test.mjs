@@ -149,3 +149,30 @@ test('hotsite: cabeçalho mobile permite logo/CTA encolherem com marca longa', (
   assert.match(html, /\.lp-logo svg\{max-width:100%\}/);
   assert.match(html, /@media\(max-width:680px\)\{\.lp-logo\{height:34px\}/);
 });
+
+test('3 modelos originais de agência: distintos, sem overflow e com Constituição', async () => {
+  const { AGENCY_TEMPLATES, renderAgencyTemplateHTML } = await import('../src/kit/webTemplates.mjs');
+  assert.equal(AGENCY_TEMPLATES.length, 3);
+  const identity = buildIdentity(sample);
+  const outs = new Set();
+  for (const t of AGENCY_TEMPLATES) {
+    const html = renderAgencyTemplateHTML(identity, { template: t.id, whatsapp: '5543999990000' });
+    assert.ok(html.includes(`data-template="${t.id}"`));
+    assert.ok(html.includes('Igreja Viva'));
+    assert.ok(html.includes('dc-progress') && html.includes('data-reveal'));
+    assert.ok(html.includes('overflow-x:hidden'));
+    assert.ok(!html.includes('<b>Esperança</b>'), 'conteúdo deve ser escapado');
+    outs.add(html);
+  }
+  assert.equal(outs.size, 3);
+  assert.ok(renderAgencyTemplateHTML(identity, { template: 'xx' }).includes('data-template="agencia-vitrine"'));
+});
+
+test('kit em lote inclui os 3 modelos de agência no catálogo e no ZIP', async () => {
+  const { KIT_PIECES } = await import('../src/kit/catalog.mjs');
+  const ids = ['agencia-vitrine', 'agencia-portfolio', 'agencia-manifesto'];
+  for (const id of ids) assert.ok(KIT_PIECES.some((p) => p.id === id), id);
+  const { buildKit } = await import('../src/kit/batch.mjs');
+  const { manifest } = await buildKit({ pieces: ids, marca: 'Agência Teste', evento: 'Lançamento' }, { photoResolver: async () => null });
+  for (const id of ids) assert.ok(manifest.pecas.some((p) => p.arquivo === `site/${id}/index.html`), id);
+});

@@ -1,0 +1,10 @@
+[Unit]
+Description=SVP: radar todo dia às 6h de Brasília
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 America/Sao_Paulo
+Persistent=true
+RandomizedDelaySec=900
+
+[Install]
+WantedBy=timers.target

@@ -19,7 +19,7 @@ async function carregar() {
   const hub = t.hub;
   $('tm-hub').replaceChildren(...[el('div', { class: 'tm-grid' },
     el('div', { class: 'tm-card tm-ceo' }, el('b', {}, 'CEO · Assessor Studio'), selo(hub.conectado, 'Conectado', 'Não conectado'),
-      el('p', {}, hub.conectado ? 'Coordena o time de IAs e os agentes; atende no chat abaixo.' : hub.motivo)),
+      el('p', {}, hub.conectado ? 'Conectado como consulta: lista os agentes do Studio. O chat abaixo é respondido pelas IAs do SVP, não pelo CEO do Studio.' : hub.motivo)),
     ...hub.agentes.map((a) => el('div', { class: 'tm-card' }, el('b', {}, a.nome), a.status ? el('span', { class: 'tm-sel on' }, a.status) : null, el('p', {}, a.papel))),
   ), hub.conectado && !hub.agentes.length && hub.motivo ? el('p', { class: 'tm-aviso' }, hub.motivo) : null,
   !hub.conectado ? el('p', { class: 'tm-aviso' }, 'Para trazer o CEO e os agentes do Assessor Studio, configure no servidor SVP_IA_MCP_URL (e SVP_IA_MCP_TOKEN). Enquanto isso, o chat usa as IAs do projeto pela regra "Chat do CEO".') : null].filter(Boolean));

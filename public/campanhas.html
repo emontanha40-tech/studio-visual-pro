@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Campanhas · Studio Visual Pro</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    .cp-quem{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:18px 0}
+    .cp-quem .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0 0 14px}
+    .cp-quem .cp-oculto{display:none}
+    .cp-camp{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;margin:0 0 20px;min-width:0}
+    .cp-camp header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline}
+    .cp-camp h2{margin:0;font-size:clamp(20px,2.4vw,28px)}
+    .cp-props{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+    @media(max-width:700px){.cp-props{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.cp-props figure{flex:0 0 78%;scroll-snap-align:start}}
+    .cp-props figure{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+    .cp-props img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:14px;background:#e8e8e2;transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .35s cubic-bezier(.16,1,.3,1)}
+    .cp-props a:hover img{transform:translateY(-3px);box-shadow:0 14px 34px rgba(15,23,42,.22)}
+    .cp-base{display:flex;gap:12px;overflow-x:auto;padding:4px 0 12px;margin:14px 0;scroll-snap-type:x proximity}
+    .cp-item{flex:0 0 190px;width:190px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}.cp-retirar{border:0;background:none;color:var(--muted);text-decoration:underline;font:12px inherit;padding:6px 0;cursor:pointer}
+    .cp-base a{width:190px;min-width:0;overflow-wrap:anywhere;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);font-size:12px}
+    .cp-base .cp-capa{height:190px;border-radius:12px;background:#10201f center/contain no-repeat;display:grid;place-items:center;color:#fff;font-weight:700;transition:transform .35s cubic-bezier(.16,1,.3,1)}
+    .cp-base a:hover .cp-capa{transform:translateY(-3px)}
+    .cp-selo{font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px;background:#fef3c7;color:#78350f}.cp-selo.ok{background:#dcfce7;color:#14532d}.cp-selo.falta{background:#e5e7eb;color:#1f2937}
+    .cp-laudo{border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px;background:#dcfce7;color:#14532d}.cp-laudo.atencao{background:#fff7ed;color:#7c2d12}.cp-laudo.reprovado{background:#fee2e2;color:#7f1d1d}.cp-laudo ul{margin:8px 0;padding-left:18px;max-height:220px;overflow:auto;overflow-wrap:anywhere}.cp-laudo small{display:block}
+    .cp-alerta{background:#fff7ed;color:#7c2d12;border-radius:10px;padding:10px 12px;font-size:14px}
+    .ag-lista{list-style:none;margin:0;padding:0}.ag-lista li{display:grid;grid-template-columns:110px 1fr auto;gap:6px 14px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+    .ag-lista small{display:block;color:var(--muted)}@media(max-width:700px){.ag-lista li{grid-template-columns:1fr}}
+    .cp-acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .cp-acoes select.ctl{width:auto}
+    .cp-camp details{margin-top:12px}.cp-camp summary{cursor:pointer;font-weight:600}
+    .cp-oficial{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:10px}
+    .cp-oficial label{font-size:13px;font-weight:600;display:grid;gap:4px}
+    @media(prefers-reduced-motion:reduce){.cp-props img{transition:none}.cp-props a:hover img{transform:none}}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Campanhas · kits prontos</p>
+    <h1>Agenda, base oficial e kit pronto.</h1>
+    <p><a class="btn btn-secondary" href="/vitrine">Ver a vitrine (protótipo)</a></p>
+    <p class="muted">Onde há arte oficial, o motor usa a oficial. Onde não há, você adiciona a base. Arte criada pelo motor é rascunho até a sua aprovação.</p>
+    <section class="cp-quem" aria-label="Personalizar para quem convida">
+      <div class="form-grid" id="cp-quem"></div>
+      <div class="form-grid">
+        <div class="field"><label class="lbl" for="cp-igreja">Nome da igreja (se for igreja local)</label><input class="ctl" id="cp-igreja" maxlength="40"></div>
+        <div class="field"><label class="lbl" for="cp-local">Onde</label><input class="ctl" id="cp-local" maxlength="70" placeholder="Endereço ou nome do local"></div>
+        <div class="field"><label class="lbl" for="cp-quando">Quando (se mudar a data)</label><input class="ctl" id="cp-quando" maxlength="50" placeholder="Ex.: 20 a 27 de março, 19h30"></div>
+      </div>
+      <button type="button" class="btn btn-primary" id="cp-aplicar">Aplicar nas artes</button>
+      <p class="muted" id="cp-status" role="status" aria-live="polite"></p>
+    </section>
+    <h2>Packs das campanhas</h2>
+    <div id="cp-lista"></div>
+    <h2>Agenda cruzada</h2>
+    <section class="cp-quem" aria-label="Filtros da agenda">
+      <div class="form-grid">
+        <div class="field"><label class="lbl" for="ag-origem">Alcance</label><select class="ctl" id="ag-origem"><option value="">Tudo</option><option value="padrao">Campanhas padrão</option><option value="dsa">Divisão</option><option value="uniao">União</option><option value="local">Da sede</option><option value="educacao">Educação</option></select></div>
+        <div class="field"><label class="lbl" for="ag-dep">Departamento</label><select class="ctl" id="ag-dep"></select></div>
+        <div class="field"><label class="lbl" for="ag-mes">Mês</label><select class="ctl" id="ag-mes"></select></div>
+      </div>
+      <p class="muted" id="ag-resumo" role="status" aria-live="polite"></p>
+      <ul class="ag-lista" id="ag-lista"></ul>
+    </section>
+  </main>
+  <script type="module" src="/shell.mjs"></script>
+  <script type="module" src="/campanhas.mjs"></script>
+</body>
+</html>

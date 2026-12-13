@@ -11,14 +11,14 @@ const corta = (n) => z.string().trim().transform((v) => v.slice(0, n));
 export const TextoPecaSchema = z.object({
   titulo: corta(70),
   subtitulo: corta(160).optional().default(''),
-  apoio: z.array(corta(80)).max(5).optional().default([]),
+  apoio: z.array(corta(80)).optional().default([]).transform((a) => a.slice(0, 5)),
   cta: corta(40).optional().default(''),
   composicao: corta(400).optional().default(''),
 });
 export const KitTextosSchema = z.object({
   pecas: z.record(z.string(), TextoPecaSchema),
-  cronograma: z.array(z.object({ etapa: t(80), quando: t(60) })).max(8).optional().default([]),
-  checklist: z.array(corta(120)).max(10).optional().default([]),
+  cronograma: z.array(z.object({ etapa: corta(80), quando: corta(60) })).optional().default([]).transform((a) => a.slice(0, 8)),
+  checklist: z.array(corta(120)).optional().default([]).transform((a) => a.slice(0, 10)),
 });
 
 // Diretriz fixa de cada peça (a "casa"): o diretor de arte completa, nunca contradiz.

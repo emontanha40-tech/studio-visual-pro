@@ -148,3 +148,15 @@ test('API: /time, /api/time e /api/ceo/chat (modo local)', async (t) => {
   assert.equal(c.status, 200); assert.deepEqual(j.alteracoes.pecas, ['telao-animado']);
   assert.equal((await fetch(base + '/api/ceo/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 400);
 });
+
+test('hub só é anunciado para imagem/áudio quando a regra da atividade não existe ou cita ceo', async () => {
+  const { provedoresImagem, provedoresAudio, limiteImagens } = await import('../src/slides-pro/ia.mjs');
+  const base = { SVP_IA_MCP_URL: 'http://hub.local/mcp', SVP_IA_MCP_TOKEN: 'tk', GEMINI_API_KEY: 'g' };
+  assert.ok(provedoresImagem(base).includes('ceo'));
+  assert.ok(provedoresAudio(base).includes('ceo'));
+  const direto = { ...base, SVP_REGRA_IMAGEM: 'gemini', SVP_REGRA_AUDIO: 'gemini' };
+  assert.ok(!provedoresImagem(direto).includes('ceo'));
+  assert.ok(!provedoresAudio(direto).includes('ceo'));
+  assert.equal(limiteImagens(direto), 0);
+  assert.ok(provedoresImagem({ ...base, SVP_REGRA_IMAGEM: 'ceo,gemini' }).includes('ceo'));
+});

@@ -98,13 +98,13 @@ test('QA de geometria: acusa texto fora da área segura e sobreposto; crítica d
 });
 
 test('medidor: teto de tokens interrompe chamadas e soma o uso real; custo só com preço configurado', async () => {
-  const m = criarMedidor({ SVP_ORCAMENTO_TOKENS: '1000' });
+  const m = criarMedidor({ SVP_ORCAMENTO_TOKENS: '10000' });
   const fetchImpl = async () => new Response(JSON.stringify({ content: [{ type: 'text', text: 'oi' }], usage: { input_tokens: 300, output_tokens: 50 } }), { status: 200, headers: { 'content-type': 'application/json' } });
   const c = criarClientesTexto({ env: { ANTHROPIC_API_KEY: 'x' }, fetchImpl, medidor: m });
   assert.equal(await c.anthropic({ system: 's', user: 'u', etapa: 'kit' }), 'oi');
   assert.equal(m.resumo().tokensEntrada, 300);
   assert.equal(m.resumo().custoUSD, null);
-  await assert.rejects(c.anthropic({ system: 'x'.repeat(4000), user: 'u', etapa: 'kit' }), /orçamento de tokens/);
+  await assert.rejects(c.anthropic({ system: 'x'.repeat(9000), user: 'u', etapa: 'kit' }), /orçamento de tokens/);
   const m2 = criarMedidor({ SVP_PRECO_ANTHROPIC_IN: '3', SVP_PRECO_ANTHROPIC_OUT: '15' });
   m2.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1e6, saida: 1e5 });
   assert.equal(m2.resumo().custoUSD, 4.5);
@@ -114,9 +114,9 @@ test('medidor: teto em US$ recusa provedor sem preço e para antes de passar do 
   const m = criarMedidor({ SVP_ORCAMENTO_USD: '0.05', SVP_PRECO_ANTHROPIC_IN: '2', SVP_PRECO_ANTHROPIC_OUT: '10' });
   assert.equal(m.resumo().tetoUSD, 0.05);
   assert.throws(() => m.reservar(100, 'qa', 'gemini'), (e) => e.constructor.name === 'PrecoAusente' && !/orçamento de tokens/.test(e.message));
-  m.reservar(1000, 'kit', 'anthropic'); // 0,002 + 0,04 de reserva de saída = 0,042 ≤ 0,05
-  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 2000 }); // gasto 0,022
-  assert.throws(() => m.reservar(1000, 'kit', 'anthropic'), /orçamento de tokens.*US\$/);
+  const b = m.reservar(1000, 'kit', 'anthropic', { saidaMax: 4000 }); // 0,002 + 0,04 de reserva de saída = 0,042 ≤ 0,05
+  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 2000, bilhete: b }); // gasto 0,022
+  assert.throws(() => m.reservar(1000, 'kit', 'anthropic', { saidaMax: 4000 }), /orçamento de tokens.*US\$/);
   assert.equal(criarMedidor({}).resumo().tetoUSD, null);
 });
 
@@ -131,4 +131,73 @@ test('rotas de revisão: 404 sem produção, caminho de arquivo seguro', async (
   const pag = await fetch(`${base}/revisao`);
   assert.equal(pag.status, 200);
   assert.match(await pag.text(), /Revisão e aprovação/);
+});
+
+test('medidor: teto TOTAL em US$ — reserva prévia, chamadas simultâneas, falhas e razão persistente (falha fechada)', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svp-razao-'));
+  const env = { SVP_ORCAMENTO_USD: '1', SVP_ORCAMENTO_TOTAL_USD: '0.09', SVP_LEDGER_PATH: path.join(dir, 'r.jsonl'), SVP_PRECO_ANTHROPIC_IN: '2', SVP_PRECO_ANTHROPIC_OUT: '10' };
+  const op = { saidaMax: 4000 }; // cada chamada reserva 1000 in + 4000 out = US$ 0,042
+  const m = criarMedidor(env);
+  // simultâneas: as reservas em voo se enxergam; a terceira passaria de 0,09
+  const b1 = m.reservar(1000, 'kit', 'anthropic', op), b2 = m.reservar(1000, 'peca', 'anthropic', op);
+  assert.throws(() => m.reservar(1000, 'peca', 'anthropic', op), /TOTAL/);
+  // erro 4xx: a API recusou, nada cobrado, reserva devolvida
+  m.falhar(b2, Object.assign(new Error('x'), { status: 400 }));
+  assert.equal(m.resumo().acumuladoUSD, 0.042);
+  // falha ambígua (timeout/5xx/queda): fica cobrada pelo valor reservado
+  const b3 = m.reservar(1000, 'refino', 'anthropic', op);
+  m.falhar(b3, new Error('timeout'));
+  assert.equal(m.resumo().acumuladoUSD, 0.084);
+  assert.equal(m.resumo().porEtapa['refino:falha'].chamadas, 1);
+  // liquidação com uso real menor troca a reserva pelo custo real
+  m.registrar({ provedor: 'anthropic', etapa: 'kit', entrada: 1000, saida: 500, bilhete: b1 }); // 0,002 + 0,005
+  assert.equal(m.resumo().acumuladoUSD, 0.049);
+  // nova geração (novo medidor/processo) enxerga o acumulado; reserva sem liquidação (queda) segue contada
+  const m2 = criarMedidor(env);
+  assert.throws(() => m2.reservar(1000, 'kit', 'anthropic', op), /TOTAL/); // 0,049 + 0,042 = 0,091 > 0,09
+  assert.equal(m2.resumo().acumuladoUSD, 0.049);
+  // razão ilegível: falha fechada, nenhuma chamada paga sai
+  fs.writeFileSync(env.SVP_LEDGER_PATH, 'lixo\n');
+  assert.throws(() => criarMedidor(env).reservar(10, 'kit', 'anthropic', op), /ilegível/);
+});
+
+test('medidor: bilhetes únicos (UUID), tokens em voo contam a saída e rota de campanhas é bloqueada em modo de orçamento', async () => {
+  const m = criarMedidor({ SVP_ORCAMENTO_TOKENS: '18500' });
+  const b1 = m.reservar(1000, 'a', 'anthropic', { saidaMax: 8000 }), b2 = m.reservar(1000, 'b', 'anthropic', { saidaMax: 8000 });
+  assert.notEqual(b1, b2);
+  assert.throws(() => m.reservar(1000, 'c', 'anthropic', { saidaMax: 8000 }), /tokens/); // 18000 em voo + 1000 > 18500
+  const { createServer } = await import('../server.mjs');
+  const server = createServer({ env: { SVP_ORCAMENTO_TOTAL_USD: '2' } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const r = await fetch(`http://127.0.0.1:${server.address().port}/api/campaigns`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(r.status, 403);
+  server.close();
+});
+
+test('QA sem IA não vira "aprovada com nota 10": fica só-geometria e sem nota', async () => {
+  const { parecer } = await import('../src/kit/qa.mjs');
+  const p = parecer([], {});
+  assert.equal(p.status, 'aprovada_geometria');
+  assert.equal(p.nota, null);
+  assert.equal(p.avaliadaPorIA, false);
+  const q = parecer([], { ia: { nota: 8, criterios: {} } });
+  assert.equal(q.status, 'aprovada_qa');
+  assert.equal(q.nota, 8);
+});
+
+test('textos do kit: cronograma acima do limite é truncado, não derruba o kit para o texto local', async () => {
+  const { KitTextosSchema } = await import('../src/slides-pro/kit.mjs');
+  const r = KitTextosSchema.parse({ pecas: {}, cronograma: [{ etapa: 'e'.repeat(200), quando: 'q'.repeat(200) }] });
+  assert.equal(r.cronograma[0].etapa.length, 80);
+  assert.equal(r.cronograma[0].quando.length, 60);
+});
+
+test('textos do kit: excesso de itens é cortado, não rejeitado', async () => {
+  const { KitTextosSchema } = await import('../src/slides-pro/kit.mjs');
+  const r = KitTextosSchema.parse({ pecas: { feed: { titulo: 't', apoio: Array(9).fill('a') } },
+    cronograma: Array(12).fill({ etapa: 'e', quando: 'q' }), checklist: Array(15).fill('c') });
+  assert.equal(r.pecas.feed.apoio.length, 5);
+  assert.equal(r.cronograma.length, 8);
+  assert.equal(r.checklist.length, 10);
 });

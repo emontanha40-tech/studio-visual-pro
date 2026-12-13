@@ -98,8 +98,8 @@ export function necessidades(plano) {
  * @param {object} roteiro
  * @param {object} o { cor, semente, preset, plano, midia(i, uso) → {tipo, path, capa?, duracao?, w, h} | null, logo {path,w,h} | null, icone(nome) → dataUri, assets {iphone, bloom} }
  */
-export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, logo = null, icone, assets }) {
-  const P = buildPalette(cor);
+export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, logo = null, icone, assets, paletaRef = null }) {
+  const P = buildPalette(cor, paletaRef || {});
   const rand = rng(semente);
   const out = [];
   let cur, n, ladoPhone = 'r';
@@ -211,7 +211,7 @@ export function montar(roteiro, { cor, semente = 1, plano, midia = () => null, l
   // ---------- peças ----------
   function canto(escuro) {
     if (escuro) {
-      if (logo) { const k = 0.34 / logo.h, lw = Math.min(1.6, logo.w * k); img({ path: logo.path, x: W - 0.7 - lw, y: 6.8, w: lw, h: logo.h * (lw / logo.w) }); }
+      if (logo) { const larga = logo.w / logo.h > 2.2, k = (larga ? 0.5 : 0.34) / logo.h, lw = Math.min(larga ? 2.6 : 1.6, logo.w * k); img({ path: logo.path, x: W - 0.7 - lw, y: larga ? 6.68 : 6.8, w: lw, h: logo.h * (lw / logo.w) }); }
       else { const m = txt(roteiro.marca, { x: W - 4.7, y: 6.82, w: 4, h: 0.3, fontSize: 12, bold: true, color: P.cinzaClaro, charSpacing: 4, align: 'right' }); fx0(m, 'fade', 1500, 1500); }
       return;
     }

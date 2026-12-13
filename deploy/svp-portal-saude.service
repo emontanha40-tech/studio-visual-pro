@@ -1,0 +1,5 @@
+[Unit]
+Description=Verifica a saúde do portal e reinicia só ele se preciso
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/svp-portal-saude

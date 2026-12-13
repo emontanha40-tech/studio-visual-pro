@@ -1,5 +1,8 @@
 import http from 'node:http';
-import { existsSync } from 'node:fs';
+import { opcoesIASD } from './src/clientes/iasd.mjs';
+import { temLogoOficial, lerLogoOficial, guardarLogoOficial, guardarLogoDepartamento } from './src/cerebro/logo-oficial.mjs';
+import { existsSync, createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,6 +17,8 @@ import { openKitHistoryStore, isBatchId, createBatchSlug, publishKitSite } from 
 import { fillQuickBrief } from './src/brand/quickBrief.mjs';
 import { generateKit } from './src/brand/kitService.mjs';
 import { openProjectStore, isKitId } from './src/brand/projectStore.mjs';
+import { lerBriefing } from './src/clientes/leitura.mjs';
+import { lerSegredo, abrirClientes } from './src/clientes/store.mjs';
 import { openStyleStore, isPresetId } from './src/style-lab/store.mjs';
 import { extractStyleFromUrl } from './src/style-lab/urlExtractor.mjs';
 import { extractStyleFromImage } from './src/style-lab/imageExtractor.mjs';
@@ -25,9 +30,19 @@ import { CampaignQueue } from './src/queues/campaignQueue.ts';
 import { createMediaProvider } from './src/services/ai-media/index.ts';
 import { gerarApresentacao, caminhoLote } from './src/slides-pro/index.mjs';
 import { statusTime, conversarCeo } from './src/time/time.mjs';
-import { salvarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
+import { salvarAnexo, carregarAnexo, MAX_UPLOAD_BYTES, SLIDES_DIR } from './src/slides-pro/media.mjs';
+import * as cerebro from './src/cerebro/cerebro.mjs';
+import * as campanhas from './src/campanhas/campanhas.mjs';
+import * as agenda from './src/campanhas/agenda.mjs';
+import { guardarBase, miniDe, arquivoDe, packBase, retirarBase, MAX_BASE } from './src/campanhas/base.mjs';
+import { inspecionar, pecasParaParecer, lerParecer, PROMPT_FISCAL } from './src/campanhas/fiscal.mjs';
+import { campanhaPorId } from './src/campanhas/catalogo.mjs';
+import { chamar } from './src/slides-pro/planner.mjs';
+import { ordemDaRegra } from './src/time/time.mjs';
+import { descobrirPadrao } from './src/cerebro/detetive.mjs';
 import { provedoresDisponiveis, criarClientes } from './src/slides-pro/planner.mjs';
-import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao } from './src/slides-pro/ia.mjs';
+import { provedoresImagem, provedoresAudio, limiteImagens, criarMedidor, provedoresVisao, criarClientesVisao } from './src/slides-pro/ia.mjs';
+import { analisarModelo } from './src/slides-pro/referencia.mjs';
 import { lerProducao, resumoProducao, decidir, refinar, entrega, caminhoVersao } from './src/slides-pro/producao.mjs';
 import { PRESETS as SLIDES_PRESETS } from './src/slides-pro/presets.mjs';
 import { PECAS_KIT as SLIDES_PECAS_KIT } from './src/slides-pro/schema.mjs';
@@ -80,6 +95,21 @@ const routes = new Map([
   ['/slides-pro.mjs', ['public/slides-pro.mjs', 'text/javascript']],
   ['/time', ['public/time.html', 'text/html']],
   ['/revisao', ['public/revisao.html', 'text/html']],
+  ['/clientes', ['public/clientes.html', 'text/html']],
+  ['/clientes.mjs', ['public/clientes.mjs', 'text/javascript']],
+  // Prévia interna da página do cliente (mesmos arquivos do portal público).
+  ['/previa-briefing', ['portal/b.html', 'text/html']],
+  ['/portal.css', ['portal/b.css', 'text/css']],
+  ['/portal.mjs', ['portal/b.mjs', 'text/javascript']],
+  ['/quem.mjs', ['portal/quem.mjs', 'text/javascript']],
+  ['/privacidade', ['portal/privacidade.html', 'text/html']],
+  ['/campanhas', ['public/campanhas.html', 'text/html']],
+  ['/vitrine', ['public/vitrine.html', 'text/html']],
+  ['/vitrine.mjs', ['public/vitrine.mjs', 'text/javascript']],
+  ['/campanhas.mjs', ['public/campanhas.mjs', 'text/javascript']],
+  ['/cerebro', ['public/cerebro.html', 'text/html']],
+  ['/cerebro.mjs', ['public/cerebro.mjs', 'text/javascript']],
+  ['/icones.mjs', ['public/icones.mjs', 'text/javascript']],
   ['/revisao.mjs', ['public/revisao.mjs', 'text/javascript']],
   ['/time.mjs', ['public/time.mjs', 'text/javascript']],
   ['/ceo-chat.mjs', ['public/ceo-chat.mjs', 'text/javascript']],
@@ -174,11 +204,15 @@ export function getProvidersStatus(env = process.env) {
 export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null, extraAllowedHosts = rawExtraHosts, projectStore = null, styleStore = null, kitHistoryStore = null, kitDeps = {}, env = process.env } = {}) {
   const teaserQueue = createTeaserQueue(kitDeps.renderTeaser);
   let slidesProOcupado = false; // um lote por vez: vídeo + IA pesam no servidor
+  let analisandoModelo = false; // análise de modelo de referência: uma por vez (paga IA)
+  let gerandoCampanha = false;
   let ceoOcupado = 0; // no máximo 3 conversas com o CEO ao mesmo tempo
   let activeQueue = campaignQueue ?? null;
   let activeStore = projectStore ?? null;
   let activeStyleStore = styleStore ?? null;
   let activeKitHistoryStore = kitHistoryStore ?? null;
+  let clientesStore = null;
+  const getClientes = () => clientesStore ?? (clientesStore = abrirClientes(env.SVP_CLIENTES_DB || undefined, { segredo: lerSegredo(env.SVP_LINK_SEGREDO_ARQ || undefined) }));
   const getStore = () => activeStore ?? (activeStore = openProjectStore());
   const getStyleStore = () => activeStyleStore ?? (activeStyleStore = openStyleStore());
   const getKitHistoryStore = () => activeKitHistoryStore ?? (activeKitHistoryStore = openKitHistoryStore());
@@ -236,6 +270,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
 
     const urlObj = new URL(req.url || '/', `http://${req.headers.host}`);
     const pathname = urlObj.pathname;
+    if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204, { 'cache-control': 'public, max-age=86400' }); res.end(); return; }
 
     if (req.method === 'GET' && pathname === '/api/health') {
       const providers = getProvidersStatus(env);
@@ -253,6 +288,8 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     }
 
     if (req.method === 'POST' && pathname === '/api/campaigns') {
+      // Com orçamento total ativo (homologação), esta fila chama IA FORA do medidor: bloqueada até ser medida.
+      if (Number(env.SVP_ORCAMENTO_TOTAL_USD) > 0) { sendJson(res, 403, { erro: 'Rota fora do controle de orçamento da homologação (SVP_ORCAMENTO_TOTAL_USD). Use /api/slides-pro/gerar.' }); return; }
       try {
         const brief = await readJsonBody(req);
         const queue = activeQueue ?? (activeQueue = getDefaultQueue());
@@ -574,9 +611,23 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         ok: true, provedores: p, modo: Object.keys(p).length ? 'ia' : 'local',
         imagens: { provedores: provedoresImagem(env), limite: limiteImagens(env) },
         audio: { provedores: provedoresAudio(env) },
+        orcamento: (() => { const r = criarMedidor(env).resumo(); return { tetoGeracaoUSD: r.tetoUSD, totalUSD: r.totalUSD, acumuladoUSD: r.acumuladoUSD, tetoTokens: r.teto }; })(),
         presets: Object.entries(SLIDES_PRESETS).map(([id, v]) => ({ id, nome: v.nome, desc: v.desc })),
         kit: SLIDES_PECAS_KIT.map((id) => especificacaoKit(id)),
       });
+      return;
+    }
+    // Interpreta um modelo de referência (engenharia visual). Usa IA com visão com teto de custo; no PPTX há leitura medida sem custo.
+    let mRef; if (req.method === 'POST' && (mRef = pathname.match(/^\/api\/slides-pro\/referencia\/([a-f0-9]{24})\/analisar$/))) {
+      if (analisandoModelo) { sendJson(res, 429, { erro: 'Já existe uma análise de modelo em andamento. Aguarde.' }); return; }
+      analisandoModelo = true;
+      try {
+        const medidor = criarMedidor(env);
+        const r = await analisarModelo(mRef[1], { visao: criarClientesVisao({ env, medidor }), forcar: urlObj.searchParams.get('refazer') === '1' });
+        sendJson(res, 200, { ...r, custo: (() => { const x = medidor.resumo(); return { tokensEntrada: x.tokensEntrada, tokensSaida: x.tokensSaida, usd: x.custoUSD, acumuladoUSD: x.acumuladoUSD }; })() });
+      } catch (e) {
+        sendJson(res, e?.constructor?.name === 'OrcamentoEsgotado' ? 402 : 400, { erro: String(e?.message || e).slice(0, 300) });
+      } finally { analisandoModelo = false; }
       return;
     }
     if (req.method === 'POST' && pathname === '/api/slides-pro/anexos') {
@@ -586,11 +637,206 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
         const meta = await salvar(buf, {
           nome: urlObj.searchParams.get('nome') || 'anexo',
           mime: String(req.headers['content-type'] || ''),
-          papel: urlObj.searchParams.get('papel') === 'logo' ? 'logo' : '',
+          papel: ['logo', 'referencia'].includes(urlObj.searchParams.get('papel')) ? urlObj.searchParams.get('papel') : '',
         });
         sendJson(res, 200, { ok: true, anexo: meta });
       } catch (e) {
         sendJson(res, 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    // Cérebro (INTERNO): memória de estilo e regras da casa, aplicadas sozinhas em toda geração.
+    if (pathname === '/api/campanhas' || pathname.startsWith('/api/campanhas/')) {
+      try {
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
+        const ctx = { dir: campanhas.dirCampanhas(env), cerebroDir: cerebro.dirCerebro(env) };
+        const dados = Object.fromEntries(urlObj.searchParams);
+        let m;
+        if (pathname === '/api/campanhas' && req.method === 'GET') {
+          const agendas = await agenda.lerAgendas({ dir: agenda.dirAgendas(env) });
+          const divergencias = agenda.conflitos(agendas);
+          sendJson(res, 200, { ok: true, campanhas: (await campanhas.listarCampanhas(ctx)).map((c) => ({ ...c, conflito: divergencias[c.id] || '' })) }); return;
+        }
+        if (pathname === '/api/campanhas/agenda' && req.method === 'GET') {
+          const agendas = await agenda.lerAgendas({ dir: agenda.dirAgendas(env) });
+          sendJson(res, 200, { ok: true, agendas: agendas.map((a) => ({ sede: a.sede, ano: a.ano, fonte: a.fonte, eventos: a.eventos.length })), eventos: agenda.cruzar(agendas, urlObj.searchParams.get('sede') || ''), kits: agenda.KIT_POR_TIPO }); return;
+        }
+        if (pathname === '/api/campanhas/agenda' && req.method === 'POST') { sendJson(res, 201, { ok: true, ...(await agenda.salvarAgenda(await readJsonBody(req, 200 * 1024), { dir: agenda.dirAgendas(env) })) }); return; }
+        if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/logo-departamento\/([a-z-]{2,40})$/))) { await guardarLogoDepartamento(m[1], await readRawBody(req, 6 * 1024 * 1024), { dir: ctx.cerebroDir }); sendJson(res, 201, { ok: true }); return; }
+        if (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/(base|pack|aprovar|teste|parecer|retirar)(?:\/([a-f0-9]{16})(\/mini)?)?$/)) {
+          const [, id, acao, chave, mini] = m;
+          if (!campanhas.existe(id)) { sendJson(res, 404, { erro: 'Campanha não encontrada.' }); return; }
+          if (acao === 'base' && req.method === 'POST' && !chave) { sendJson(res, 201, { ok: true, item: await guardarBase(id, urlObj.searchParams.get('nome'), await readRawBody(req, MAX_BASE + 1024), { ...ctx, fonte: urlObj.searchParams.get('fonte') || undefined }) }); return; }
+          if (acao === 'retirar' && req.method === 'POST' && chave) { await retirarBase(id, chave, urlObj.searchParams.get('motivo'), ctx); sendJson(res, 200, { ok: true }); return; }
+          if (acao === 'base' && req.method === 'GET' && chave) {
+            const a = mini ? { data: await miniDe(id, chave, ctx), mime: 'image/jpeg' } : await arquivoDe(id, chave, ctx);
+            const cabecalho = { 'content-type': a.mime, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes', ...(mini ? {} : { 'content-disposition': `inline; filename="${a.item.nome}"` }) };
+            // iPhone só toca vídeo se o servidor entregar por trechos.
+            const faixa = String(req.headers.range || '').match(/^bytes=(\d+)-(\d*)$/);
+            if (faixa && Number(faixa[1]) < a.data.length) {
+              const de = Number(faixa[1]), ate = Math.min(faixa[2] ? Number(faixa[2]) : a.data.length - 1, a.data.length - 1);
+              res.writeHead(206, { ...cabecalho, 'content-range': `bytes ${de}-${ate}/${a.data.length}`, 'content-length': ate - de + 1 }); res.end(a.data.subarray(de, ate + 1)); return;
+            }
+            res.writeHead(200, cabecalho); res.end(a.data); return;
+          }
+          const campos = { local: String(dados.local || '').slice(0, 70), quando: String(dados.quando || '').slice(0, 50) };
+          if (acao === 'teste' && req.method === 'GET') { sendJson(res, 200, { ok: true, ...(await inspecionar(id, campos, { ...ctx, campanha: campanhaPorId(id) })) }); return; }
+          if (acao === 'parecer' && req.method === 'POST') {
+            const medidor = criarMedidor(env), clientes = criarClientesVisao({ env, medidor });
+            const pecas = await pecasParaParecer(id, campos, ctx);
+            if (!pecas.length || !Object.keys(clientes).length) { sendJson(res, 409, { erro: pecas.length ? 'Nenhuma IA de visão configurada.' : 'Não há peça visual para avaliar.' }); return; }
+            const r = await chamar(clientes, ordemDaRegra('qa', Object.fromEntries(Object.keys(clientes).map((k) => [k, true])), env), {
+              etapa: 'qa', system: PROMPT_FISCAL, imagens: pecas.map((x) => ({ mime: 'image/jpeg', base64: x.base64 })), user: `Campanha: ${campanhaPorId(id).nome}. Peças, na ordem: ${pecas.map((x) => x.nome).join('; ')}.` }, lerParecer);
+            if (!r.provedor) { sendJson(res, 502, { erro: `A IA não respondeu: ${(r.erros || []).join(' | ').slice(0, 200)}` }); return; }
+            sendJson(res, 200, { ok: true, ...r.valor, provedor: r.provedor, pecas: pecas.map((x) => x.nome) }); return;
+          }
+          if (acao === 'pack' && req.method === 'GET') {
+            // Trava: o kit definitivo só sai se o fiscal não reprovar nada.
+            const laudo = await inspecionar(id, campos, { ...ctx, campanha: campanhaPorId(id) });
+            if (laudo.situacao === 'reprovado') { sendJson(res, 409, { erro: 'O fiscal reprovou o kit. Corrija antes de gerar.', ...laudo }); return; }
+            const zip = await packBase(id, campos, ctx);
+            res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${id}_pack_oficial.zip"`, 'x-content-type-options': 'nosniff' }); res.end(zip); return;
+          }
+          if (acao === 'aprovar' && req.method === 'POST') { await campanhas.aprovar(id, urlObj.searchParams.get('versao'), ctx); sendJson(res, 200, { ok: true }); return; }
+        }
+        if (req.method === 'GET' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/previa\/([a-z]{1,20})\/([a-z]{1,20})$/))) {
+          const jpg = await campanhas.peca(m[1], m[2], m[3], dados, ctx);
+          res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); res.end(jpg); return;
+        }
+        if (req.method === 'GET' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/kit\/([a-z]{1,20})$/))) {
+          const zip = await campanhas.kitZip(m[1], m[2], dados, ctx);
+          res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${m[1]}_${m[2]}.zip"`, 'x-content-type-options': 'nosniff' }); res.end(zip); return;
+        }
+        if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/arte$/))) {
+          if (gerandoCampanha) { sendJson(res, 429, { erro: 'Já existe uma arte sendo criada. Aguarde.' }); return; }
+          gerandoCampanha = true;
+          try { sendJson(res, 201, { ok: true, ...(await campanhas.gerarArte(m[1], { ...ctx, env })) }); } finally { gerandoCampanha = false; }
+          return;
+        }
+        if (req.method === 'POST' && (m = pathname.match(/^\/api\/campanhas\/([a-z0-9-]{1,40})\/oficial\/([a-z]{1,10})$/))) {
+          await campanhas.guardarOficial(m[1], m[2], await readRawBody(req, 26 * 1024 * 1024), ctx); sendJson(res, 201, { ok: true }); return;
+        }
+        sendJson(res, 404, { erro: 'Rota não encontrada.' }); return;
+      } catch (e) { sendJson(res, e.status || 500, { erro: e.status ? e.message : `Não foi possível concluir: ${String(e.message).slice(0, 160)}` }); return; }
+    }
+    if (pathname === '/api/iasd' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, ...opcoesIASD(), temLogoOficial: await temLogoOficial({ dir: cerebro.dirCerebro(env) }) }); return;
+    }
+    if (pathname === '/api/cerebro' || pathname.startsWith('/api/cerebro/')) {
+      try {
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
+        const dir = cerebro.dirCerebro(env);
+        const escopo = urlObj.searchParams.get('escopo') || 'tudo';
+        let m;
+        if (pathname === '/api/cerebro/logo' && req.method === 'GET') {
+          const png = await lerLogoOficial({ dir });
+          if (!png) { sendJson(res, 404, { erro: 'Logo oficial ainda não cadastrada.' }); return; }
+          res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(png); return;
+        }
+        if (pathname === '/api/cerebro/logo' && req.method === 'POST') { await guardarLogoOficial(await readRawBody(req, 6 * 1024 * 1024), { dir }); sendJson(res, 201, { ok: true }); return; }
+        if (pathname === '/api/cerebro' && req.method === 'GET') { sendJson(res, 200, { ok: true, itens: await cerebro.listar({ dir }) }); return; }
+        if (pathname === '/api/cerebro/texto' && req.method === 'POST') { sendJson(res, 201, { ok: true, item: await cerebro.guardarTexto(await readJsonBody(req, 32 * 1024), { dir }) }); return; }
+        if (pathname === '/api/cerebro/dna' && req.method === 'POST') { sendJson(res, 201, { ok: true, ...(await descobrirPadrao({ env, dir })) }); return; }
+        if (pathname === '/api/cerebro/referencia' && req.method === 'POST') {
+          if (analisandoModelo) { sendJson(res, 429, { erro: 'Já existe uma análise em andamento. Aguarde.' }); return; }
+          analisandoModelo = true;
+          try {
+            const nome = urlObj.searchParams.get('nome') || 'referencia';
+            const meta = await salvarAnexo(await readRawBody(req, 40 * 1024 * 1024), { nome, mime: String(req.headers['content-type'] || ''), papel: 'referencia' });
+            const r = await analisarModelo(meta.id, { visao: kitDeps.cerebroVisao || criarClientesVisao({ env, medidor: criarMedidor(env) }) });
+            const anexo = await carregarAnexo(meta.id);
+            const previa = anexo.previas[0] ? await readFile(anexo.previas[0]) : null;
+            sendJson(res, 201, { ok: true, item: await cerebro.guardarReferencia({ nome, perfil: r.perfil, previa, escopo }, { dir }), avisos: r.avisos });
+          } finally { analisandoModelo = false; }
+          return;
+        }
+        if ((m = pathname.match(/^\/api\/cerebro\/([a-f0-9]{16})\/previa$/)) && req.method === 'GET') {
+          const img = await readFile(path.join(dir, `${m[1]}.jpg`)).catch(() => null);
+          if (!img) { sendJson(res, 404, { erro: 'Sem miniatura.' }); return; }
+          res.writeHead(200, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600' }); res.end(img); return;
+        }
+        if ((m = pathname.match(/^\/api\/cerebro\/([a-f0-9]{16})$/)) && req.method === 'DELETE') {
+          const achou = await cerebro.remover(m[1], { dir });
+          sendJson(res, achou ? 200 : 404, achou ? { ok: true } : { erro: 'Item não encontrado.' }); return;
+        }
+        sendJson(res, 404, { erro: 'Não encontrado.' });
+      } catch (e) {
+        sendJson(res, e?.constructor?.name === 'OrcamentoEsgotado' ? 402 : 400, { erro: String(e?.message || e).slice(0, 300) });
+      }
+      return;
+    }
+    // Clientes e projetos (INTERNO da Connect; o cliente não acessa o SVP).
+    if (pathname === '/api/clientes' || pathname.startsWith('/api/clientes/') || pathname.startsWith('/api/projetos/')) {
+      try {
+        // Escritas só da própria página (mesma origem): bloqueia formulários de outros sites no navegador de quem está na rede.
+        const org = req.headers.origin;
+        if (req.method !== 'GET' && org && org !== `http://${req.headers.host}` && org !== `https://${req.headers.host}`) { sendJson(res, 403, { erro: 'Origem não permitida.' }); return; }
+        const cl = getClientes();
+        let m;
+        if (pathname === '/api/clientes' && req.method === 'GET') { sendJson(res, 200, { ok: true, clientes: cl.listarClientes(urlObj.searchParams.get('q') || '') }); return; }
+        if (pathname === '/api/clientes' && req.method === 'POST') { sendJson(res, 201, { ok: true, cliente: cl.criarCliente(await readJsonBody(req, 32 * 1024)) }); return; }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})$/)) && req.method === 'GET') {
+          const c = cl.obterCliente(m[1]);
+          if (!c) { sendJson(res, 404, { erro: 'Cliente não encontrado.' }); return; }
+          sendJson(res, 200, { ok: true, cliente: c }); return;
+        }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})\/projetos$/)) && req.method === 'POST') {
+          sendJson(res, 201, { ok: true, projeto: cl.criarProjeto(m[1], (await readJsonBody(req, 8 * 1024)).titulo) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/status$/)) && req.method === 'POST') {
+          sendJson(res, 200, { ok: true, projeto: cl.mudarStatus(m[1], (await readJsonBody(req, 4 * 1024)).status) }); return;
+        }
+        if (pathname === '/api/projetos/chegaram' && req.method === 'GET') {
+          const pedidos = cl.chegaram().map((p) => ({ projetoId: p.projetoId, ...p.origem, tema: p.campos.tema, data: p.campos.data, local: p.campos.local, leitura: lerBriefing(p) }));
+          sendJson(res, 200, { ok: true, pedidos }); return;
+        }
+        // Leva os arquivos do cliente para a criação (o da logo, pelo nome, entra como logo oficial).
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/importar$/)) && req.method === 'POST') {
+          const salvar = kitDeps.slidesProSalvar || salvarAnexo;
+          const anexos = [], pulados = [];
+          let logo = null;
+          for (const a of cl.listarAnexos(m[1]).slice(0, 12)) {
+            const f = cl.lerAnexo(m[1], a.id);
+            if (!f || f.varredura !== 'limpo') { pulados.push(`${a.nome}: sem verificação de antivírus; baixe e confira antes de usar`); continue; }
+            const ehLogo = !logo && /logo|marca/i.test(f.nome) && /^image\//.test(f.tipo);
+            try {
+              const meta = await salvar(await readFile(f.caminho), { nome: f.nome, mime: f.tipo, papel: ehLogo ? 'logo' : '' });
+              if (ehLogo) logo = meta.id; else anexos.push(meta);
+            } catch (e) { pulados.push(`${a.nome}: ${String(e.message).slice(0, 120)}`); }
+          }
+          sendJson(res, 200, { ok: true, anexos, logo, pulados }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'GET') {
+          const l = cl.linkAtual(m[1]);
+          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4195}`).replace(/\/+$/, '');
+          sendJson(res, 200, { ok: true, url: l ? `${base}/b/${l.token}` : null, expiraEm: l?.expiraEm ?? null, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link$/)) && req.method === 'POST') {
+          const { dias } = await readJsonBody(req, 1024);
+          const l = cl.gerarLink(m[1], { dias });
+          const base = String(env.SVP_PORTAL_URL || `http://127.0.0.1:${env.SVP_PORTAL_PORT || 4195}`).replace(/\/+$/, '');
+          // O banco guarda só o hash; a equipe pode rever o link (GET). Gerar outro invalida o anterior.
+          sendJson(res, 201, { ok: true, url: `${base}/b/${l.token}`, expiraEm: l.expiraEm, portalPublico: Boolean(env.SVP_PORTAL_URL) }); return;
+        }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/link\/revogar$/)) && req.method === 'POST') { cl.revogarLink(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/anexos$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, anexos: cl.listarAnexos(m[1]) }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/anexos\/(\d{1,9})$/)) && req.method === 'GET') {
+          const a = cl.lerAnexo(m[1], m[2]);
+          if (!a) { sendJson(res, 404, { erro: 'Arquivo não encontrado.' }); return; }
+          // Sempre como download, com tipo fixo pelo conteúdo validado: nunca renderizado dentro do SVP.
+          res.writeHead(200, { 'content-type': a.tipo, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.nome)}`, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cache-control': 'no-store' });
+          pipeline(createReadStream(a.caminho), res, () => {}); return; // erro de leitura só encerra esta resposta, não derruba o SVP
+        }
+        // Exclusão (LGPD: "posso pedir a exclusão"): apaga também os arquivos do disco. Irreversível; a tela pede confirmação.
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/excluir$/)) && req.method === 'POST') { cl.excluirProjeto(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/clientes\/(\d{1,9})\/excluir$/)) && req.method === 'POST') { cl.excluirCliente(m[1]); sendJson(res, 200, { ok: true }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/prefill$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, ...cl.prefillDoProjeto(m[1]) }); return; }
+        if ((m = pathname.match(/^\/api\/projetos\/(\d{1,9})\/briefings$/)) && req.method === 'GET') { sendJson(res, 200, { ok: true, briefings: cl.briefingsDoProjeto(m[1]) }); return; }
+        sendJson(res, 404, { erro: 'Rota não encontrada.' });
+      } catch (e) {
+        sendJson(res, e?.status || 400, { erro: String(e?.message || e).slice(0, 300) });
       }
       return;
     }

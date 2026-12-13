@@ -317,9 +317,12 @@ test('imagens por IA: desligadas sem orçamento; prompt sempre leva a guarda (se
   assert.equal(limiteImagens({ SLIDES_PRO_IMAGENS_MAX: '2' }), 2);
   const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
   const f = fetchFalso(() => ({ corpo: JSON.stringify({ predictions: [{ bytesBase64Encoded: png, mimeType: 'image/png' }] }) }));
-  const im = await gerarImagem('pôr do sol sobre a cidade', { env: { GEMINI_API_KEY: 'g' }, fetchImpl: f });
+  const im = await gerarImagem('pôr do sol sobre a cidade', { env: { GEMINI_API_KEY: 'g', SLIDES_PRO_IMAGEN_MODEL: 'imagen-x' }, fetchImpl: f });
   assert.equal(im.provedor, 'gemini');
   assert.match(JSON.stringify(f.chamadas[0].body), /rosto|face/i);
+  const g = fetchFalso(() => ({ corpo: JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: png, mimeType: 'image/png' } }] } }] }) }));
+  assert.equal((await gerarImagem('campo ao amanhecer', { env: { GEMINI_API_KEY: 'g' }, fetchImpl: g })).provedor, 'gemini');
+  assert.match(JSON.stringify(g.chamadas[0].body), /responseModalities/);
 });
 
 test('modelo base 1: refino fora do formato é recusado; sem IA o prompt base é montado no mesmo formato', async () => {

@@ -63,7 +63,7 @@ function cartao(p) {
       el('figure', {}, el('div', { class: 'rv-prev' }, midia(p, v)), el('figcaption', {}, `v${v.n} (atual) · QA ${qa.nota ?? '–'}`)))
       : el('div', { class: 'rv-prev' }, midia(p, v)),
     el('div', { class: 'muted', style: 'font-size:12px' }, `Versão ${v.n} de ${p.versoes.length} · ${ORIGEM[v.origem] || v.origem}${v.instrucao ? ` · “${v.instrucao.slice(0, 120)}”` : ''}`),
-    el('div', {}, el('b', { style: 'font-size:13px' }, `QA visual: ${qa.status === 'reprovada_qa' ? 'reprovada' : 'sem bloqueios'} · nota ${qa.nota ?? '–'}/10`),
+    el('div', {}, el('b', { style: 'font-size:13px' }, `QA visual: ${qa.status === 'reprovada_qa' ? 'reprovada' : (qa.avaliadaPorIA ?? Boolean(qa.criterios)) ? 'sem bloqueios' : 'só geometria, SEM avaliação por IA'} · nota ${qa.nota ?? 'sem nota'}${qa.nota == null ? '' : '/10'}`),
       issues.length ? el('ul', { class: 'rv-qa' }, issues.map((i) => el('li', { class: i.severidade }, `${i.severidade === 'BLOCKER' ? 'Bloqueio' : i.severidade === 'WARNING' ? 'Atenção' : 'Sugestão'}: ${i.observado}${i.correcao ? ` → ${i.correcao}` : ''}`))) : el('p', { class: 'muted', style: 'font-size:12px;margin:2px 0' }, 'Nenhum defeito medido.'),
       qa.criterios ? el('div', { class: 'rv-crit' }, Object.entries(qa.criterios).map(([k, c]) => el('span', {}, `${(estado.criterios.find((x) => x.id === k) || {}).nome || k}: ${c.nota}`))) : null,
       (qa.checksNotPerformed || []).length ? el('details', {}, el('summary', { style: 'font-size:12px' }, 'O que o QA não conferiu'), el('ul', { class: 'rv-hist' }, qa.checksNotPerformed.map((c) => el('li', {}, c)))) : null),

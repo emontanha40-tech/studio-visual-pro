@@ -73,6 +73,7 @@ export const KitBriefingSchema = z.object({
   prazo: livre(60),
   grafica: livre(400), // especificações da gráfica / gabarito
   refinamentos: livre(400), // refinamentos da direção escolhida
+  estilo: z.enum(['auto', 'classico', 'faixa', 'editorial', 'moldura']).catch('auto').default('auto'), // disposição das artes
   data: livre(80), // data e local do evento: só entram nas peças se o cliente informar
   local: livre(120),
   whatsapp: livre(20),
@@ -88,6 +89,11 @@ export const BriefingSchema = z.object({
   duracaoMin: z.number().int().min(5).max(90).default(20),
   anexos: z.array(z.string().regex(/^[a-f0-9]{24}$/)).max(12).default([]),
   logo: z.string().regex(/^[a-f0-9]{24}$/).optional(),
+  // De quem é o pedido (src/clientes/iasd.mjs): assina a logo oficial e orienta o roteiro.
+  nivel: z.enum(['', 'igreja', 'associacao', 'uniao', 'divisao']).default(''),
+  sede: z.string().trim().max(40).default(''),
+  departamento: z.string().trim().max(40).default(''),
+  programa: z.string().trim().max(80).default(''),
   semente: z.number().int().min(0).max(1e9).optional(),
   preset: z.enum(Object.keys(PRESETS)).default('cinematico'),
   direcao: z.string().trim().max(400).default(''), // pedido livre de estilo do cliente (dado, não instrução)

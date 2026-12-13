@@ -6,17 +6,23 @@ import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { BriefingSchema, RoteiroSchema, PECAS_MOVIMENTO } from './schema.mjs';
-import { carregarAnexo, SLIDES_DIR, variante, salvarImagemIa } from './media.mjs';
+import { carregarAnexo, salvarAnexo, SLIDES_DIR, variante, salvarImagemIa } from './media.mjs';
+import { quemE } from '../clientes/iasd.mjs';
+import { assinaturaOficial } from '../cerebro/logo-oficial.mjs';
 import { planejar, midiasDe, promptBaseLocal, provedoresDisponiveis, criarClientes } from './planner.mjs';
 import { planejarKit, textosParaMotor, especificacoesMd, guiaIdentidadeHtml } from './kit.mjs';
 import { renderTelaoAnimado, renderTemporizador } from '../kit/motion.mjs';
 import { renderTeaser } from '../kit/teaser.mjs';
 import { createZip } from '../kit/zip.mjs';
+import { analisarModelo, blocoReferencia, unirPerfis, paletaRefDe } from './referencia.mjs';
+import { consultar as consultarCerebro, dirCerebro, REGRAS_FIXAS } from '../cerebro/cerebro.mjs';
+import { escolherEstilo, NOMES_LAYOUT } from '../kit/estilos.mjs';
+import { buscarFotoBanco } from '../kit/photos.mjs';
 import { buildKit } from '../kit/batch.mjs';
 import { planejarCenas, necessidades, montar } from './layout.mjs';
 import { escreverPptx, iconeData, ASSETS_PADRAO } from './pptx.mjs';
 import { escreverWeb, fontesDe } from './web.mjs';
-import { transcreverAudio, gerarImagem, limiteImagens, criarMedidor } from './ia.mjs';
+import { transcreverAudio, gerarImagem, limiteImagens, criarMedidor, criarClientesVisao } from './ia.mjs';
 import { iniciarProducao } from './producao.mjs';
 import { textoDoCliente } from './planner.mjs';
 
@@ -68,7 +74,48 @@ export async function gerarApresentacao(entrada, deps = {}) {
   const brutos = await Promise.all(b.anexos.map(carregarAnexo));
   const anexos = [];
   for (const a of brutos) anexos.push(await transcrever(a, deps, avisos));
-  const logoAnexo = b.logo ? await carregarAnexo(b.logo) : null;
+  // Regra da casa: pedido identificado usa a logo oficial com o nome de quem pede; logo anexada à mão tem prioridade.
+  const quem = quemE({ ...b, igreja: b.marca });
+  if (quem.nivel && quem.nivel !== 'igreja' && quem.assinatura) b.marca = quem.assinatura.slice(0, 40);
+  if (quem.orientacao) b.direcao = [b.direcao, quem.orientacao].filter(Boolean).join('. ');
+  let logoAnexo = b.logo ? await carregarAnexo(b.logo) : null;
+  if (!logoAnexo && quem.nivel) {
+    try {
+      const png = await assinaturaOficial(quem.assinatura, { dir: deps.cerebroDir || dirCerebro(env) });
+      if (png) logoAnexo = await carregarAnexo((await salvarAnexo(png, { nome: 'assinatura-oficial.png', mime: 'image/png', papel: 'logo' })).id);
+      else avisos.push('Logo oficial ainda não cadastrada no Cérebro: as peças saíram só com o nome.');
+    } catch (e) { avisos.push(`Logo oficial não aplicada: ${String(e.message).slice(0, 120)}`); }
+  }
+  // Modelos de referência: interpreta a engenharia visual (cache por modelo) e a entrega ao roteirizador como princípios, nunca como cópia.
+  const modelos = brutos.filter((a) => a.uso === 'referencia');
+  let paletaRef = null; // fundo/destaque do modelo, aplicados na paleta dos slides e do kit
+  let perfilRef = null; // engenharia visual do modelo: orienta a disposição e a letra das artes
+  // Cérebro: memória de estilo e regras da casa. Entra sozinho; um modelo anexado agora tem prioridade sobre a memória.
+  let memoria = { perfil: null, bloco: '', estilo: '', referencias: 0, regras: 0 };
+  try { memoria = await consultarCerebro(['artes', 'slides'], { dir: deps.cerebroDir || dirCerebro(env), tema: [b.tema, b.publico, b.direcao].filter(Boolean).join(' ') }); }
+  catch (e) { avisos.push(`Cérebro indisponível nesta geração: ${String(e.message).slice(0, 120)}`); }
+  const perfis = [];
+  if (modelos.length) {
+    const visao = deps.visao || criarClientesVisao({ env, medidor });
+    for (const m of modelos) {
+      try { const r = await analisarModelo(m.id, { visao }); perfis.push(r.perfil); avisos.push(`Modelo de referência "${m.nome}" interpretado (${r.perfil.origem}${r.cache ? ', em cache' : ''}).`, ...(r.avisos || [])); }
+      catch (e) { avisos.push(`Modelo de referência "${m.nome}" não pôde ser interpretado: ${String(e.message).slice(0, 160)}`); }
+    }
+  }
+  if (memoria.perfil) perfis.push(memoria.perfil);
+  if (perfis.length) {
+    const perfil = perfis.reduce((a, p) => unirPerfis(a, p));
+    b.perfilVisual = blocoReferencia(perfil);
+    paletaRef = paletaRefDe(perfil);
+    perfilRef = perfil;
+    // Cor de marca escolhida pelo cliente prevalece no destaque; o fundo e a estrutura tonal vêm do modelo.
+    const corCliente = String(entrada?.cor || '').toLowerCase().replace('#', '');
+    if (paletaRef && corCliente && corCliente !== '2f6fe4') delete paletaRef.destaque;
+    if (paletaRef) avisos.push(`Paleta do modelo aplicada: ${[paletaRef.fundo && `fundo ${paletaRef.fundo}`, paletaRef.destaque && `destaque ${paletaRef.destaque}`].filter(Boolean).join(', ') || 'só o matiz'}.`);
+  }
+  b.perfilVisual = [b.perfilVisual, memoria.bloco, REGRAS_FIXAS].filter(Boolean).join('\n\n');
+  if (memoria.referencias || memoria.regras) avisos.push(`Cérebro aplicado: ${memoria.referencias} referência(s) e ${memoria.regras} regra(s).`);
+  const comEstilo = (cena) => (memoria.estilo ? `${cena}. Estilo visual: ${memoria.estilo}` : cena);
 
   let roteiro, rastro, refinado = '';
   if (deps.roteiro) {
@@ -92,7 +139,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   for (const s of roteiro.slides) {
     if (!restantes || !s.imagemIa || s.midia !== undefined) continue;
     try {
-      const im = await gerarImagem(s.imagemIa, { env, fetchImpl: deps.fetchImpl });
+      const im = await gerarImagem(comEstilo(s.imagemIa), { env, fetchImpl: deps.fetchImpl });
       midias.push(await salvarImagemIa(im.bytes, dir, `ia-${midias.length}`));
       s.midia = midias.length - 1; s.cena = 'foto'; restantes--;
       rastro.imagens = (rastro.imagens || 0) + 1;
@@ -108,7 +155,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   }
   const logo = logoAnexo?.logo ? await medidaLogo(logoAnexo.logo) : null;
   const cor = b.cor.startsWith('#') ? b.cor : '#' + b.cor;
-  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO });
+  const cena = montar(roteiro, { cor, semente, plano, midia: (i, uso) => prontas.get(`${i}:${uso}`) || null, logo, icone: iconeData, assets: ASSETS_PADRAO, paletaRef });
 
   const pptx = await escreverPptx(cena);
   const fontes = new Map();
@@ -137,16 +184,43 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const hex = (v) => '#' + String(v).replace('#', '');
       const P = cena.paleta;
       const logoUri = logoAnexo?.logo ? 'data:image/png;base64,' + (await readFile(logoAnexo.logo)).toString('base64') : null;
-      const foto = anexos.find((a) => a.uso === 'midia' && a.tipo === 'imagem' && a.w > a.h && a.imagem);
+      const fotos = anexos.filter((a) => a.uso === 'midia' && a.tipo === 'imagem' && a.imagem);
+      const foto = fotos.find((a) => a.w > a.h) || fotos[0]; // foto em pé também vale (antes era descartada sem aviso)
+      if (fotos.length > 1) rastro.avisos.push(`O kit usa 1 foto (${fotos.length} enviadas): as demais ficam só na apresentação.`);
       const especMd = especificacoesMd(b, textos, { marca });
       const capa = roteiro.slides.find((x) => x.tipo === 'capa') || {};
       const cores = { bg: hex(P.tinta), surface: hex(P.marinho), primary: hex(P.destaque), accent: hex(P.destaqueClaro), text: '#ffffff', muted: hex(P.textoClaro) };
       const logoOficial = logo && logoUri ? { uri: logoUri, w: logo.w, h: logo.h } : null;
-      const fotoCliente = foto ? { bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
+      let fotoCliente = foto ? { bytes: await readFile(foto.imagem), mime: 'image/jpeg', source: 'cliente', credit: 'Foto enviada pelo cliente' } : null;
+      let fotoPath = foto?.imagem || null;
+      const querFoto = b.kit.pecas.some((id) => !['slide-fundo', 'screen'].includes(id));
+      if (!fotoCliente && querFoto && limiteImagens(env) > 0) { // sem foto do cliente: imagem por IA, vertical para as artes
+        try {
+          const im = await gerarImagem(comEstilo(capa.imagemIa || `cenário que represente o tema: ${b.tema}`), { env, fetchImpl: deps.fetchImpl, proporcao: '4:5' });
+          fotoCliente = { bytes: im.bytes, mime: im.mime, source: 'ia', credit: 'Imagem criada por IA' };
+          fotoPath = path.join(dir, im.mime === 'image/png' ? 'foto-ia.png' : 'foto-ia.jpg');
+          await writeFile(fotoPath, im.bytes);
+          rastro.imagens = (rastro.imagens || 0) + 1;
+          rastro.avisos.push('Sem foto anexada: a imagem das artes foi criada por IA. Confira antes de publicar.');
+        } catch (e) { rastro.avisos.push('Imagem das artes por IA não criada: ' + String(e.message || e).slice(0, 160)); }
+      }
+      if (!fotoCliente) { // sem foto do cliente: busca automática em banco gratuito (só com PEXELS_API_KEY)
+        const banco = await buscarFotoBanco(capa.imagemIa || b.tema, { env, fetchImpl: deps.fetchImpl, semente });
+        if (banco) {
+          fotoCliente = banco;
+          fotoPath = path.join(dir, 'foto-banco.jpg');
+          await writeFile(fotoPath, banco.bytes);
+          rastro.avisos.push(`Sem foto anexada: usei uma foto de banco gratuito (${banco.credit}). Confira se combina antes de publicar.`);
+        }
+      }
       const base = {
         marca, nicho: b.tema, slogan: capa.titulo || roteiro.titulo, subtitulo: capa.subtitulo || b.tema, cores,
         data: b.kit.data, local: b.kit.local, whatsapp: b.kit.whatsapp, textos: textosParaMotor(textos), logoOficial,
+        estiloArte: escolherEstilo({ perfil: perfilRef, semente, preferencia: b.kit.estilo }),
       };
+      if (b.kit.pecas.some((id) => ['feed', 'story', 'whatsapp'].includes(id))) {
+        rastro.avisos.push(`Artes na disposição "${NOMES_LAYOUT[base.estiloArte.layout]}" (${base.estiloArte.origem}).`);
+      }
       // Peças em movimento: cada uma isolada (falha vira aviso, o resto do kit sai).
       const movimento = [];
       const mov = deps.motion || { renderTelaoAnimado, renderTemporizador, renderTeaser };
@@ -199,7 +273,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
         const prod = await iniciarProducao({
           dir, nome, marca, semente, textos, extras: extras.filter((e) => !movimento.some((m) => m.name === e.name)), lote: { entries: r.entries, manifest: r.manifest },
           movimento: Object.entries(porId).map(([id, arquivos]) => ({ id, arquivos })),
-          base: { ...base, fotoCliente: undefined }, fotoPath: foto?.imagem || null,
+          base: { ...base, fotoCliente: undefined }, fotoPath,
           contexto: { promptBase, tema: b.tema, marca, textoCliente: [textoDoCliente(b, anexos), b.kit.data, b.kit.local, b.kit.whatsapp].join('\n').slice(0, 20000) },
         }, { env, fetchImpl: deps.fetchImpl, medidor, motion: deps.motion, kitBuilder: deps.kitBuilder, clientesKit: clientes, dispKit: disp, clientesVisao: deps.clientesVisao });
         zipKit = prod.zip;

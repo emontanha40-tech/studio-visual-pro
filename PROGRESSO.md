@@ -231,6 +231,200 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Homologação real com IA: não realizada (sem acesso ao servidor e sem chave de IA na sessão).
 - Próximo passo: na conta nova, seguir a §9 de `docs/HANDOFF-SVP.md`.
 
+## Retomada na conta original: AWS, Remote Control e orçamento acumulado (2026-12-08)
+- Objetivo: retomar a homologação real do Esperança Viva sem depender de passos manuais no terminal.
+- Achados: o servidor é o Lightsail Linux `connect-projetos` (não o Mac); a produção em `/home/ubuntu/workspaces/Projetos/maquina-edicao-ia/studio-visual-pro` (porta 4173, `main`, 1 commit automático do Assessor Studio ainda não enviado ao GitHub); 4180 e 4181 pertencem ao Agiliza-AI; `ANTHROPIC_API_KEY` da produção devolve HTTP 401 (chave nova necessária); Assessor Studio roda em `127.0.0.1:8787`. Claude Code instalado no Lightsail com Remote Control ativo.
+- Mudanças: `src/slides-pro/ia.mjs` (razão acumulado com reserva prévia, liberação em 4xx, cobrança conservadora em falha ambígua), `scripts/svp-chave.sh`, `scripts/svp-hom.sh`, `scripts/gerar-esperanca-viva.mjs`, `scripts/homologacao.sh`, `server.mjs` (status com orçamento), `docs/HOMOLOGACAO-AWS-NUVEM.md`, testes em `tests/producaoKit.test.mjs`.
+- Verificações: ver o fechamento desta etapa abaixo.
+- Limitações: homologação real com IA ainda não executada (falta a chave nova); repositório público no GitHub; acervo comprado sem backup confirmado; imagem e áudio fora do medidor.
+- Próximo passo: o proprietário roda `bash scripts/svp-chave.sh` no Lightsail; depois `iniciar` e `gerar`.
+
+## Resultado da geração real e correções (2026-12-08)
+- Geração real Esperança Viva (Anthropic claude-sonnet-5-5, único provedor): concluída em ~20 min; custo US$ 0,9592 pelo razão (76.576 tokens de entrada / 80.603 de saída; confirmar no console Usage). QA por IA ≈ 70% do gasto.
+- Defeitos achados: (1) textos do kit caíram no texto LOCAL porque o schema rejeitava cronograma acima do limite; (2) QA por visão truncava o JSON em max_tokens 2000; (3) peças sem avaliação por IA apareciam "aprovada nota 10".
+- Correções: cronograma truncado em vez de rejeitado; visão com max_tokens 4000 (reserva do orçamento igual); QA sem IA vira `aprovada_geometria` sem nota e a tela de revisão diz "SEM avaliação por IA". 179/179 testes, `npm run check` ok.
+- Pendente: nova rodada direcionada (textos do kit + QA) só com ordem expressa do proprietário (saldo total ≈ US$ 1,04); atualizar o worktree do servidor; conferir saldo/uso no console da Anthropic; revogar a chave `SVP-Homologacao` ao fim.
+
+## Portal de briefing — fatia 1: clientes e projetos (2026-12-08)
+- Decisão do proprietário: SVP interno da Connect, sem acesso de cliente/terceirizada, sem login. Proposta em `docs/PORTAL-BRIEFING-CLIENTE.md`.
+- Feito: `src/clientes/store.mjs` (SQLite: clientes, projetos, status; token_hash reservado para a fatia 2), rotas internas `/api/clientes*` e `/api/projetos/:id/status`, tela `/clientes` (item "Clientes e projetos" no Suporte), `tests/clientes.test.mjs`. Também: limites de quantidade do kit passam a cortar em vez de rejeitar; /revisao deduz "avaliada por IA" em versões antigas pelos critérios.
+- Verificação: `npm run check` ok; suíte completa 183/183; fumaça no Chromium em 390 px sem estouro e sem erros (HTML do cadastro exibido como texto).
+- Limitações: sem link para o cliente, sem anexos, sem exposição pública (fatias 2 a 5); servidor não atualizado.
+
+## Portal de briefing — fatia 2: link do cliente e página de briefing (2026-12-08)
+- Feito: `portal.mjs` (serviço SEPARADO, porta `SVP_PORTAL_PORT` 4195, host `SVP_PORTAL_HOST` 127.0.0.1; serve só `/b/<token>` e `/api/b/<token>`; CSP restrita, limite de requisições por IP e de tentativas inválidas, gravações por token, 404 uniforme), `portal/b.{html,css,mjs}`, store com token de 256 bits guardado só como hash, validade (padrão 30 dias, máx. 90), revogação, novo link invalida o anterior, briefings versionados, cadastro atualizado pelo cliente com aceite LGPD obrigatório, edição travada quando o projeto entra em produção. Interno: `POST /api/projetos/:id/link` (link aparece uma vez; mensagem pronta e botão WhatsApp), revogar, ver briefing; escritas só de mesma origem.
+- Verificação: `npm run check` ok; suíte 186/186; fumaça em 390 px sem estouro/erros, HTML do cadastro exibido como texto.
+- Limitações: anexos (fatia 4) e "gerar a partir do briefing" (fatia 3) pendentes; o portal NÃO está exposto: falta endereço público/proxy (`SVP_PORTAL_URL`), backup testado, auditoria de segurança. Rotas internas /api/clientes sem login (decisão do proprietário: rede privada); qualquer aparelho no tailnet as lê.
+- Ajuste (revisão da sessão do servidor): porta padrão do portal 4195 (4185 ocupada); o link dá acesso ao briefing e ao cadastro do cliente (compartilhado entre os projetos dele), por isso o documento (CNPJ/CPF) nunca é devolvido pelo portal e não é apagado por envio em branco; limite de taxa usa o último salto do X-Forwarded-For só com `SVP_PORTAL_TRUST_PROXY=1`. 187/187 testes.
+
+## Portal de briefing — fatia 3: gerar a partir do briefing (2026-12-08)
+- Feito: `mapearParaGeracao`/`prefillDoProjeto` (store), `GET /api/projetos/:id/prefill`, botão "Gerar a partir do briefing" em `/clientes` que abre `/?projeto=<id>`; a tela Criar PREENCHE tema, conteúdo (textos, referências e observações do cliente), público, marca (nome do cliente, máx. 40), cor (se houver hex), tom/direção, data, local e WhatsApp, com aviso para revisar. Não gera nem cobra nada: a equipe revisa e clica em Gerar. Respostas do cliente são dados não confiáveis: só entram em campos visíveis.
+- Verificação: `npm run check` ok; suíte 188/188; fumaça no Chromium em 390 px (campos preenchidos, aviso, sem estouro/erros).
+- Limitações: não muda o status do projeto nem liga a geração ao projeto (decisão: manual); anexos do cliente (fatia 4) e exposição pública (fatia 5) pendentes.
+
+## Portal de briefing — fatia 4: anexos do cliente (2026-12-08)
+- Decisão do proprietário: tipos PNG, JPEG, WebP e PDF validados por magic bytes; tamanho por arquivo folgado; 5 a 10 arquivos por briefing.
+- Feito: `detectarTipo` (magic bytes; extensão e Content-Type do cliente ignorados; SVG e executáveis recusados), até 40 MB por arquivo, 10 arquivos e 300 MB por projeto, arquivo em disco FORA de `public/` com nome aleatório (`data/anexos-clientes/<projeto>/`), nome exibido higienizado e com a extensão real, hash SHA-256 no banco, upload e remoção pelo cliente só enquanto o projeto é editável; portal `POST /api/b/<token>/anexos` (limite de 30 envios/min por link, 404 igual para link inválido); interno `GET /api/projetos/:id/anexos[/<id>]` com download sempre como anexo (`nosniff`, CSP sandbox); lista no "Ver briefing" de `/clientes`.
+- Verificação: `npm run check` ok; suíte 189/189; fumaça no Chromium em 390 px: logo aceita, falso PNG (executável) recusado, sem estouro, download com tipo correto.
+- Limitações: SEM antivírus (a validação por magic bytes não detecta PDF malicioso); a equipe deve baixar e conferir antes de usar e nunca abrir PDF do cliente dentro do SVP. Varredura (ClamAV) fica para a fatia 5. Anexos ainda não alimentam a geração (a equipe os baixa e anexa no formulário).
+- Ajustes da revisão da fatia 4: exclusão de projeto/cliente pela equipe (apaga linhas E arquivos do disco; botões com confirmação em `/clientes`), `pipeline` no download (erro de leitura não derruba o SVP), 413 entregue ao cliente antes de fechar a conexão, no máximo 3 uploads simultâneos em memória, `requestTimeout` de 15 min no portal. 190/190 testes.
+
+## Portal de briefing — varredura de anexos (2026-12-08)
+- Feito: `src/clientes/varredura.mjs` (ClamAV ou comando compatível; resultados limpo/infectado/nao_verificado), colunas de varredura em `anexos` (com migração), infectado apagado e bloqueado, modo `SVP_ANTIVIRUS_OBRIGATORIO=1`, aviso na lista da equipe. Doc em `docs/PORTAL-BRIEFING-CLIENTE.md`.
+- Verificação: `npm run check` ok; suíte 191/191 (motores simulados por scripts; ClamAV real NÃO instalado neste container).
+- Pendente: instalar ClamAV + freshclam no Lightsail (com autorização), conferir os agentes de segurança do MCP no levantamento do Assessor-Studio, fatia 5.
+
+## Portal de briefing — fatia 5: preparo da exposição pública (2026-12-08)
+- Feito (só código e documentação; NADA exposto): `src/clientes/backup.mjs` + `scripts/svp-backup.mjs` (backup consistente do banco e dos anexos, manifesto com SHA-256, restauração em pasta temporária com integrity_check, contagens e conferência de cada anexo; detecta corrupção), `/saude` e HSTS (quando `SVP_PORTAL_URL` é https) no portal, `docs/PORTAL-EXPOSICAO.md` (variáveis, Cloudflare Tunnel ou Caddy, systemd, smoke test, reversão), `docs/AUDITORIA-PORTAL.md` (escopo para a auditoria independente).
+- Verificação: `npm run check` ok; testes do cliente 12/12 (inclui backup+restauração e corrupção detectada).
+- Pendente (bloqueia abrir ao público): domínio; ClamAV instalado/atualizado e ligado; rotina de backup agendada em destino cifrado e primeiro teste no servidor; auditoria independente; política de retenção/LGPD; autorização do proprietário para o túnel/proxy.
+
+## Missão de automatização da publicação do portal (2026-12-08)
+- Feito no código (nada executado no servidor): banco próprio de clientes (`SVP_CLIENTES_DB`), portal isolado que roda só com `portal.mjs`, `portal/` e `src/clientes/`; backup cifrado (AES-256-GCM) com prova de restauração a partir do arquivo cifrado e retenção; expurgo por retenção (simulação por padrão); fila de varredura de antivírus (uma por vez, 120 s); versão do termo aceito registrada; `/privacidade` e link no aceite; instalador `scripts/svp-portal-instalar.sh` + serviço, monitor de saúde e timers em `deploy/`; autoauditoria `scripts/auditoria-portal.mjs` (30/30); minutas LGPD em `docs/lgpd/`.
+- Defeito encontrado pela autoauditoria e corrigido: JSON grande derrubava a conexão sem 413.
+- Verificação: `npm run check` ok; suíte 195/195.
+- Bloqueios reais: sem acesso à Cloudflare nesta sessão (nenhum conector/credencial) e domínio não identificado em lugar nenhum do projeto; ClamAV NÃO instalado (a sessão do servidor aguarda confirmação do proprietário lá); nada do instalador foi executado; revisão jurídica e auditoria independente pendentes.
+
+## Missão de automação integral: orquestração, diagnóstico e chave de backup (2026-12-08)
+- Feito no código: quadro de operações `ops/quadro.json` + `ops/PROTOCOLO.md` (repositório como quadro compartilhado, evidências em `ops/evidencias/`, retomada idempotente, antes/depois das portas) + painel `scripts/ops-painel.mjs` (publicado como artefato privado); `scripts/svp-backup-chave.mjs` (gera a chave sem exibir, cópia de recuperação cifrada com senha digitada pelo dono); `scripts/svp-portal-diagnostico.sh` + timer semanal (serviço, 4195 só em loopback, permissões, backup < 36 h, assinaturas do ClamAV, disco); instalador gera a chave se faltar e instala o diagnóstico. Correção da revisão do servidor: `MemoryMax=2500M` (o clamscan roda no mesmo cgroup).
+- Verificação: `npm run check` ok; suíte 197/197; instalador em DRY_RUN (19 ações, nenhuma fora do escopo).
+- Não executado no servidor: ClamAV, serviço do portal, cloudflared (não instalado), chave de backup, túnel. A sessão do servidor aguarda confirmação digitada do proprietário na conversa dela.
+
+## Missão 3 — Painel operacional dinâmico, fila persistente e central de aprovações (2026-12-08)
+- Feito no código: `packages/ops-core/` (módulo reutilizável sem dependências: fila persistente com dependências, lease, retomada e evidência; central de aprovações; autenticação do painel com link de configuração de senha de uso único; verificações reais de serviços/recursos/backups; painel web dinâmico), `scripts/ops.mjs` (CLI; `executar` registra comando, saída e código de saída como evidência), `scripts/ops-painel-servidor.mjs`, `ops/{config,custos,quadro}.json`, `deploy/svp-ops-painel.service`, instalador com painel (`/var/lib/svp-ops`, `/etc/svp-ops.env`), `ops/PROTOCOLO.md` (evidência fica no servidor, não no repositório público), `.gitignore`, correção do `MemoryMax` (comentário em linha própria).
+- Verificação: `npm run check` ok; suíte 205/205 (197 anteriores + 8 novos em `tests/ops.test.mjs`); instalador em DRY_RUN sem ações fora do escopo.
+- NÃO executado: nada rodou no servidor nem na Cloudflare (ClamAV, EICAR, serviço do portal, painel, chave de backup, túnel, levantamento do Assessor-Studio). A sessão do servidor aguarda confirmação digitada do dono.
+- Decisões só humanas: domínio e conta Cloudflare (CF-1/CF-3), senha de recuperação do backup pelo painel (BKP-2), destino externo e custo do backup (BKP-3), revisão jurídica LGPD (LGPD-1), auditoria independente (SEG-5), tornar o repositório privado (SEG-6), aprovação final para publicar (FIN-0).
+- Endurecimento do painel (revisão da sessão do servidor): usuário próprio `svp-ops` (o portal não lê tarefas nem o hash da senha); chave de backup em grupo `svp-chave` (0640) para o painel gerar a cópia de recuperação, risco residual documentado (o job de backup roda como `svp-portal`); `GET /api/estado` sem login devolve só `restrito` e se há senha; Host validado (421) contra DNS rebinding, extras em `OPS_HOSTS`. 205/205 testes, `npm run check` ok.
+- SEG-6 (2026-12-08): o proprietário tornou o repositório privado nas configurações do GitHub (o proxy da sessão de nuvem bloqueia essa escrita). Conferido pela API: `private=true`. Cópias feitas enquanto era público não são desfeitas; o servidor que usa `git pull` precisa de credencial com acesso a repositório privado.
+
+## Execução no servidor — relato da sessão do servidor (2026-12-08, commit 83481f2)
+- Executado no Lightsail com confirmação digitada do proprietário (relato da outra sessão; evidências ficam no servidor, não conferidas por esta sessão): ClamAV 1.5.4 com EICAR detectado (~21 s, ~1 GB); portal em 127.0.0.1:4195 com antivírus obrigatório e upload real "limpo"; painel `svp-ops-painel` na 4197 (tailnet, `OPS_HOSTS` com MagicDNS); backup cifrado com restauração testada; autoauditoria 30/30; diagnóstico OK; recuperação após `kill -9`; `cloudflared` 2026.12.0 instalado SEM túnel; fila local 11/21 (SEG-6 concluída). Portas e serviços anteriores inalterados.
+- Defeitos achados e corrigidos no código: (1) o painel (`svp-ops`) não lia o cofre de backup nem os relatórios → relatórios do diagnóstico agora em `/var/lib/svp-ops/relatorios` e cofre com grupo `svp-ops` 0750 (só lista arquivos já cifrados); (2) `ops.mjs concluir` agora aceita `--humano`.
+- Domínios no servidor: nenhum usa DNS da Cloudflare; CF-1 depende do dono.
+- Pendente de aplicar no servidor: reexecutar o instalador (idempotente) para o painel passar a mostrar backup e diagnóstico.
+- Correção da tela do painel (relato da sessão do servidor, 2026-12-08): após o login a tela voltava a pedir senha porque `atualizar()` chamava `/api/estado` sem o token e, desde 899a6e6, o estado sem login é restrito (defeito introduzido por mim; os testes não cobriam a tela). Corrigido em `web/painel.mjs`, com mensagem de recuperação mostrada após o refresh e CSS contra estouro em 390 px (proposta do servidor). O novo teste de navegador (definir senha, entrar, ver tarefas, gerar e baixar a cópia, 390 px, sem erros no console) achou outros defeitos: estilos inline bloqueados pela CSP (agora classes e CSSOM) e 404 de favicon. 206/206 testes, `npm run check` ok.
+
+## Modo teste interno (2026-12-08, relato da sessão do servidor)
+- Decisão do proprietário: começar a testar o fluxo interno sem a burocracia (domínio, Cloudflare, LGPD, jurídico e auditoria continuam pendentes, mas não bloqueiam o teste; nada é aberto à internet).
+- Ativo no servidor (relato): instância isolada SVP na 4198 e portal na 4199, só no tailnet, banco e anexos próprios em `data/teste-interno`, sem IA, sem tocar 4173/4195. Equipe: `http://100.82.176.70:4198/clientes`; cliente: `http://100.82.176.70:4199/b/<código>`. Testado de ponta a ponta: cliente+projeto+link, 2 anexos com ClamAV, envio em 390 px, equipe vê e baixa, prefill e geração local (pptx+html).
+- Ajustes feitos aqui: o prefill não repete Tema/Público/Data/Local no conteúdo (o roteirizador criava o slide "Tema: …"; teste novo); texto do topo de `/clientes` atualizado; `/favicon.ico` responde 204 no SVP e no portal. 206/206 testes, `npm run check` ok.
+- Pendente: o script de subida do teste está só no servidor (`data/teste-interno/teste.sh`), não versionado.
+- Teste interno, 2ª rodada (relato do servidor): o slide "Tema: …" sumiu, mas o roteirizador ainda criava slides com os rótulos "Textos que devem aparecer", "Referências do cliente" e "Observações do cliente". Corrigido em `mapearParaGeracao`: só os textos do cliente viram conteúdo (sem rótulo); referências e observações vão para a direção de arte (limite do schema: 400). `scripts/teste-interno.sh` versionado (iniciar|parar|status; ambiente limpo sem IA paga; recusa `.env` com chave de IA). 206/206 testes, `npm run check` ok.
+- `scripts/teste-interno.sh` corrigido (achado da sessão do servidor): a linha do SVP terminava sem `node server.mjs` e não subia. Agora há a chamada, uma espera e a checagem real (processos vivos + portal em `/saude` + SVP em `/clientes`), com falha explícita. Testado aqui com `tailscale` simulado (iniciar, status, parar). Prefill sem slides com rótulo confirmado pelo servidor em 7feb015.
+
+## Foco no motor de artes (2026-12-08)
+- Decisão do proprietário: o portal/automação do cliente ficam em segundo plano (pedidos seguem pelo WhatsApp); prioridade é o motor gerar bem artes e kits, com IAs conectadas, MCP, regras de diferencial e refino automatizado. Auditoria em `docs/AUDITORIA-MOTOR.md`.
+- Teste interno (sem IA) no ar em http://100.82.176.70:4198/ (commit 2bd1bef). `scripts/teste-interno.sh` com `COM_IA=1` lê `/etc/svp-ia.env` (600, dono ubuntu), repassa só variáveis permitidas incluindo `SVP_PRECO_*`, preço padrão Anthropic 2/10, tetos US$ 1,00 total e por geração, aviso de provedor sem preço (achado do servidor, corrigido).
+- Levantamento do Assessor-Studio: MCP só operacional, sem ferramentas de IA; ligar `SVP_IA_MCP_URL` não traz IA hoje. IAs devem vir por chaves diretas (Claude/Gemini/GPT).
+
+## Modelos de referência — fatia 1 (2026-12-08)
+- Autorização do proprietário: homologação de IA só com Anthropic (US$ 0,50 por geração, US$ 1,00 acumulado, só 4198/4199, rollback 2243d3c, sem alterar produção) e suporte progressivo a modelos PNG/JPG/WebP, PDF e PPTX com interpretação da engenharia visual. A execução da IA no servidor aguarda a confirmação digitada do proprietário na sessão do servidor (gasto real).
+- Feito: `src/slides-pro/referencia.mjs` (perfil validado; leitura de PPTX sem IA; visão por IA; união medido+IA; bloco com trava anticópia; cache), `media.mjs` (papel `referencia`; PDF via pdftoppm; PPTX via LibreOffice opcional), rota `POST /api/slides-pro/referencia/<id>/analisar` (uma por vez, medida), integração no `index.mjs` e `planner.mjs`, tela Criar com envio e "Interpretar", `docs/MODELOS-REFERENCIA.md`, `tests/referencia.test.mjs` (6). 212/212 testes, `npm run check` ok; fumaça no Chromium em 390 px.
+- Limite: o perfil guia roteiro e direção de arte; o render ainda não aplica a grade/tipografia do modelo (próxima fatia). Leitura por IA nunca testada com IA real.
+- Modelos de referência, ajuste (servidor sem `soffice`/`pdftoppm`): PDF sem poppler vai inteiro à IA como documento (até 3 MB; Claude e Gemini leem PDF), com custo estimado maior e aviso; acima disso a mensagem orienta exportar PNG/JPG. PPTX no servidor: só leitura direta do arquivo (sem prévia). 213/213 testes.
+
+## Homologação da IA: primeiro teste real (2026-12-08, relato da sessão do servidor, commit 443b1ec)
+- Autorizado pelo proprietário e executado no servidor (4198; só Anthropic; US$ 0,50/geração; US$ 1,00 total; QA por IA desligado; rollback 2243d3c testado). O servidor instalou `poppler-utils` e `libreoffice-impress-nogui` a pedido direto do dono.
+- Geração real (tema + 1 foto + redes): 135 s, US$ 0,2182, ~38 mil tokens, 16 slides + 3 peças. Razão total US$ 0,3164. Modelo PNG: HTTP 200, US$ 0,0204. Modelo PPTX com visão: HTTP 200, US$ 0,0265.
+- Defeito achado e corrigido: a IA ultrapassava os limites do perfil e o zod rejeitava a leitura paga → `referencia.mjs` agora normaliza e corta (teste novo).
+- Passo seguinte feito aqui: a paleta do modelo (fundo escuro → tinta; destaque com contraste ≥ 3:1) chega aos slides e ao kit via `buildPalette(cor, ref)`; a cor da marca escolhida pelo cliente prevalece no destaque. Teste de ponta a ponta confere no XML do PPTX.
+- Pendente: grade/tipografia/composição do modelo no render; as 3 peças saem com o mesmo layout, com muito espaço vazio e a foto vira fundo escurecido (a corrigir).
+
+## Kit: tratamento da foto em feed e story (2026-12-08)
+- Defeito do teste real do servidor: foto virava fundo escurecido e o texto ficava solto. Correção em `src/kit/render.mjs`: feed e story com foto nítida no alto, degradê denso só atrás do texto (ancorado embaixo) e contorno suave no nome da marca (sem escurecer o topo, preferência do proprietário); WhatsApp e demais mantêm o véu uniforme.
+- Verificação: `npm run check` ok; 216/216 testes; inspeção visual local dos PNGs (feed e story). Falta homologação humana e aplicar tipografia/grade do modelo no render.
+
+## Teste real 2 do servidor e correções (2026-12-08, relato do servidor, commit d046ac8)
+- Servidor (relato, não conferido aqui): `d046ac8` testado (check ok, 216/216), 4173 intacta; geração real com tema + foto + redes + modelo PNG em cache: 127 s, US$ 0,2282, razão acumulado US$ 0,5446; paleta do modelo aplicada (fundo #112E48, destaque #F2B94A).
+- Bug grave achado pelo servidor: o kit só aceitava foto com largura > altura; foto em pé era descartada sem aviso. Corrigido em `src/slides-pro/index.mjs` (usa a horizontal, senão a primeira) com aviso quando há mais de uma foto; teste novo em `tests/slidesProKit.test.mjs`.
+- WhatsApp (quadrado) agora tem o mesmo tratamento do feed e do story: foto nítida no alto, texto embaixo (`src/kit/render.mjs`).
+- Verificação: ver resultado da suíte abaixo; inspeção visual do WhatsApp local. Falta revisão humana com conteúdo real e tipografia/grade do modelo no render.
+- Hub do Assessor Studio ligado ao teste 4198 por ordem do dono (relato do servidor): token só leitura, ferramenta `listar_agentes` (40 agentes); `SVP_REGRA_*` mantêm as gerações direto na IA. Incorporado aqui (sem sobrescrever o servidor): `ia.mjs` só anuncia 'ceo' para imagem/áudio se `SVP_REGRA_IMAGEM/AUDIO` não existir ou citar ceo (teste novo); `public/time.mjs` não diz mais que o Studio atende no chat. CEO do Studio conversando/executando pelo SVP: NÃO ligado.
+
+## MCP do Assessor Studio ligado ao teste (2026-12-08)
+- Ordem do proprietário. Teste (4198) conectado em 127.0.0.1:8787/api/mcp/rpc com token só de leitura (id 5b7c2d68aacc, 90 dias) em /etc/svp-ia.env; 40 agentes listados; regras SVP_REGRA_* mantêm as gerações direto na IA.
+- Local, sem commit: foto em pé no kit (index.mjs); hub não anuncia áudio/imagem que não faz (ia.mjs); texto do cartão do CEO (public/time.mjs). 216/216 testes.
+- Pendente: CEO do Studio conversando/executando pelo SVP não foi ligado (risco: texto de cliente comandar o servidor).
+
+## Artes mais ricas e religamento do teste (2026-12-08)
+- Ordem do proprietário (itens 2, 4, 5, 6; domínio/LGPD/auditoria pausados por ele).
+- `src/kit/estilos.mjs`: disposições Foto cheia, Faixa, Editorial e Moldura em feed/story/WhatsApp; letra e caixa seguem o modelo de referência; seletor "Disposição das artes". Slides PPTX não mudaram.
+- Teste religa no boot: serviço `svp-teste` (usar `sudo systemctl restart svp-teste`).
+- Verificação: check ok, 221/221, amostras visuais 4 disposições x 3 formatos, com e sem foto e texto longo.
+
+## Publicação na porta 4173 (2026-12-08)
+- Autorizada pelo proprietário (item 6). Produção em 83136a4 (junção de b7805d4 preservando bbe4b74), enviada à branch `claude/publicacao-2026-12-08` (main do GitHub não alterada).
+- IA pela mesma `/etc/svp-ia.env` e mesmo razão `~/.config/svp/orcamento-ia.jsonl` do teste (drop-in `studio-visual-pro.service.d/ia.conf`). Hub com 40 agentes.
+- Backup e retorno: `~/workspaces/backups-svp-producao-2026-12-08/`; retorno = `git switch --detach bbe4b74`, `npm ci`, remover o drop-in, reiniciar.
+- Verificado: 223/223 no ensaio com conteúdo idêntico, rotas 200, banco íntegro. Sem geração paga na 4173 e sem revisão independente.
+
+## Chave Google (2026-12-08)
+- Chave inserida pelo dono na página de uso único. Modelos padrão atualizados (2.5 não é oferecido a contas novas): texto/áudio `gemini-3.5-flash`, imagem `gemini-3.1-flash-image` via generateContent.
+- Real: transcrição OK; imagem HTTP 429 (cota gratuita de imagem = 0). `SLIDES_PRO_IMAGENS_MAX=0` até haver faturamento na Google.
+
+## Foto automática sem custo (2026-12-08)
+- Pedido do proprietário ("tudo automatizado"). Sem foto anexada, o kit busca uma no Pexels (`PEXELS_API_KEY`, gratuito), avisa o crédito e pede conferência. Sem a chave, nada muda. 222/222 testes; ainda sem teste com chave real.
+
+## Gemini como primeira IA de texto (2026-12-08)
+- Pedido do dono. `/etc/svp-ia.env`: refino/roteiro/kit/chat = gemini, depois anthropic; preço 0 (conta gratuita; atualizar se houver faturamento). Geração real só Gemini: 63 s, US$ 0, 10 slides + 3 peças. Imagem segue 429 (exige faturamento).
+
+## Imagens por IA ligadas (2026-12-08)
+- O dono ativou o pré-pagamento na Google. Sem foto anexada, as artes recebem imagem 4:5 por IA (`gemini-3.1-flash-image`, ~US$ 0,067, FORA do medidor; slides podem gerar mais 1). Texto/áudio em `gemini-3.8-flash`, preço cadastrado 1,5/7,5 (conservador). Tetos inalterados (0,50 por geração, 1,00 total). Real no teste: 93 s, 11 slides + 3 peças; acumulado US$ 0,5871. Retorno: `~/.config/svp/ia.env.antes-imagens`.
+
+## Teto total de IA: US$ 10 (2026-12-08)
+- Autorizado pelo dono. Por geração segue US$ 0,50. Teto é acumulado (não mensal), inclui Claude reserva e não conta imagens.
+
+## Menu em blocos e layout de celular (2026-12-08)
+- Pedido do dono: um link só, menu lateral em blocos maiores; no celular, barra inferior e menu em quadrados (`public/shell.mjs`, `public/style.css`). 222/222; 8 rotas sem estouro em 1440/1000/390 px.
+
+## Cérebro, menu compacto e estilo automático (2026-12-08)
+- Pedido do dono. `src/cerebro/`, `/cerebro`, `/api/cerebro*`: referências visuais (lidas uma vez) e regras em texto, aplicadas sozinhas em toda geração (arquivos em `data/cerebro`, fora do Git). Menu: Criar, Pedidos, Entregas, Cérebro; resto em "Mais". Corrigido: a tela sempre enviava o preset cinematico. Cérebro ainda não alimenta Criador de Sites.
+- Auditoria do kit completo com QA por IA ligado só no teste: 17 min, 31 chamadas; reprovadas story, invitation, prayer, decision, backdrop, wind, teaser. Impressos saem sem foto nem identidade (`src/kit/print.mjs`).
+
+## Impressos com identidade (2026-12-08)
+- `src/kit/print.mjs`: convite, backdrop e wind com foto, letra do estilo e cores; oração e decisão com faixa de identidade, frase fixa e opções de decisão (o dono deve conferir os textos). Amostra: 5 peças sem bloqueio no QA geométrico. Foto de IA tem resolução baixa para backdrop/wind grandes: conferir com a gráfica. QA por IA segue DESLIGADO no uso diário (17 min num kit completo; precisa virar fila em segundo plano).
+
+## Identidade própria, trava de design e detetive de estilo (2026-12-08)
+- Pedido do dono. Ícones próprios (`public/icones.mjs`), sem emojis; removidos os cartões de estilo e a disposição manual; paleta única. Regras em `docs/REGRAS-DESIGN-SVP.md`, travadas por `tests/designRegras.test.mjs`. `src/cerebro/detetive.mjs`: escreve o "DNA da igreja" só com o material que o dono guardou (não busca redes sociais; não perfila pessoas). 227/227. Detetive ainda sem teste com IA real.
+
+## Dossiê IASD Brasil e radar diário (2026-12-08)
+- Missão do dono. Pesquisa por 3 agentes em fontes públicas: `docs/DOSSIE-IASD-BRASIL.md`. `src/radar/` + `scripts/svp-radar.mjs` + timer de usuário `svp-radar` (6h de Brasília): títulos, datas e capas de noticias/downloads; até 3 capas lidas por IA por dia; sem baixar kits (Backblaze proíbe robôs), sem redes sociais. Resultado vira o item "Radar oficial" no Cérebro, atrás do material da igreja. 229/229.
+
+## Briefing público no ar (2026-12-08)
+- Autorizado pelo dono. https://briefing.pastoreio.app.br → portal (172.24.0.1:4195), pelo portão REAL `/srv/pastoreio/gateway/Caddyfile` (Docker do sistema; cópia `.bak-antes-briefing-20261208`). Um deploy do Pastoreio que substitua esse arquivo derruba o bloco do briefing.
+- Tela Pedidos (4173) usa a mesma base do portal (`/var/lib/svp-portal`, ACL ubuntu + svp-portal). Ponta a ponta testado com anexo e antivírus; teste apagado.
+- `~/pastoreio/Caddyfile.direto` (Docker rootless) é cópia parada, não é o portão; foi restaurada.
+- Pendente (pausado pelo dono): revisão jurídica do termo de privacidade e auditoria independente.
+
+## Pedidos: enviar briefing em uma tela (2026-12-08)
+- Pedido do dono. Formulário único (igreja, responsável, WhatsApp, projeto) gera o link; botões enviar no WhatsApp (com 55), copiar, abrir como o cliente; "Ver o que o cliente vê" (`/previa-briefing`). O link em vigor pode ser revisto: é derivado de um segredo em `data/link.segredo` (fora do Git); o banco segue só com o hash. Corrigido o texto "null" na ficha. 230/230.
+
+## Artes de referência e briefing lido (2026-12-09)
+- Dono enviou 23 artes: recortadas (sem interface do Instagram) e guardadas no Cérebro. Cérebro agora escolhe as 6 pelo tema do pedido. Padrões e OneVoice27 em itens de texto.
+- Pedidos mostra "Chegaram para criar" com leitura automática (campanha, o que falta); "Criar arte e kit" traz os arquivos do cliente (logo pelo nome). Não gera sozinho nem custa nada até o clique. 231/231.
+- PDF do guia OneVoice27 não baixado: bloqueado pela proteção de permissões da sessão.
+
+## Kit base de evangelismo (2026-12-09)
+- Dono enviou o kit "Em Busca da Verdade" como referência direta: 9 peças no Cérebro; análise e lacunas em `docs/KIT-BASE-EVANGELISMO.md`. Cartão de decisão passou a ter endereço, telefone, e-mail e "convidado por". Prova de arte-mãe (Semana Santa 2027) enviada ao dono; ainda NÃO integrada ao motor.
+
+## De quem é: filtro de sedes, departamentos e logo oficial (2026-12-09)
+- Pedido do dono. Cadastro `src/clientes/iasd.mjs` (DSA, 8 Uniões, 62 Associações/Missões do portal oficial; departamentos e programações), filtro no briefing e na tela Criar, assinatura com a logo oficial enviada no Cérebro, radar avisa sede nova. Regras em `docs/REGRAS-IDENTIDADE-IASD.md`. Testado com logo de TESTE; falta o arquivo oficial e a conferência da lista pelo dono.
+
+## Campanhas com kits prontos (2026-12-09)
+- Pedido do dono. `/campanhas` (menu): 7 campanhas padrão por departamento, 3 propostas (Épico, Editorial, Impacto) compostas da mesma arte, kit ZIP com feed, story, cartaz onde/quando, telão e backdrop (JPG/RGB), personalização por quem convida, e envio da arte oficial (fundo sem texto + título) que substitui a gerada. Artes-mãe geradas por IA (14 imagens, fora do medidor, ~US$ 0,94). Datas de Primavera e Natal a confirmar. Falta: agenda oficial completa, artes oficiais e decidir se a vitrine vira site público.
+
+## Agenda cruzada, base oficial e controle de qualidade (2026-12-09)
+- Pedido do dono. `/campanhas`: packs com base oficial ("Gerar todo o kit"), "adicionar a base", rascunho do motor bloqueado até aprovação, agenda cruzada por sede/departamento/mês com alerta de datas divergentes. Regras em `docs/CONTROLE-DE-QUALIDADE.md`. Base da Semana Santa 2027 baixada da página oficial a pedido do dono; agenda da ANP transcrita (78 eventos). Calendário da Associação Geral não lido (site recusou, 403).
+
+## Fiscal, kit em pastas, entrega e vitrine (2026-12-09)
+- Pedido do dono. Fiscal bloqueia kit reprovado; parecer por IA só orienta (deu 1 alarme falso no teste, ~US$ 0,05). Kit em 5 pastas, versão sem marcas de corte e cartaz/convite editáveis em PPTX. "Entregar o kit" em Pedidos (link por WhatsApp e e-mail, manual). Protótipo `/vitrine` (interno). Bases oficiais: 10 Dias de Clamor 2027 e OneVoice27, a partir dos links enviados pelo dono. Planos em `docs/PADRAO-DE-ENTREGA.md` e `docs/PLANO-COMERCIAL-E-SITES.md`. 243/243 testes. Sem revisão independente; PPTX não testado dentro do Canva.
+
+## Só material 2027 (2026-12-09)
+- Ordem do dono. Envio de arquivo de outro ano é recusado; fiscal reprova; botão "Retirar" move para `retirados/`. Saíram 8 arquivos "2026" dos 10 Dias (mesma arte do pacote 2027; confirmar com o dono se quer restaurar) e 12 peças do lançamento de 05/09/2026 do OneVoice27. 244 testes.
+
+## Bloco de Criação Web isolado (2026-12-09)
+- Ordem do dono. `blocos/web/` (Vite, React, Tailwind) com registros Aceternity e Magic UI e MCP próprio; agente `.claude/agents/especialista-web.md` liga o MCP só nele. Raiz do SVP sem dependências de UI. Cérebro do app não recebeu o arsenal. Ainda sem molde de site.
 ## Regras permanentes: pessoa sempre recortada + fiscal de qualidade (2026-12-11)
 - Objetivo: toda arte com pessoa usa só a pessoa, sem fundo; um fiscal confere sempre o recorte e a arte pronta antes da entrega.
 - Mudanças: `docs/REGRAS-SLIDES-PRO.md` §7.1 e §7.2; `src/kit/photos.mjs` (`REGRA_PESSOA_RECORTADA`, `fotoDePessoaValida`); `scripts/recortar-pessoa.py` (recorte com dois modelos locais + fiscal do recorte); `src/kit/qaArte.mjs` (fiscal da arte); `tests/pessoa-recortada.test.mjs`, `tests/qaArte.test.mjs`.

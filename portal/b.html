@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Briefing do projeto</title>
+  <link rel="stylesheet" href="/portal.css">
+</head>
+<body>
+  <main>
+    <header><p class="eyebrow">BRIEFING DO PROJETO</p><h1 id="titulo">Carregando…</h1>
+      <p class="lead">Preencha os dados abaixo. A equipe começa a trabalhar a partir das suas respostas. Você pode voltar a este link para ajustar enquanto o projeto não entrar em produção.</p></header>
+    <p id="msg" role="alert" hidden></p>
+    <form id="f" hidden>
+      <fieldset><legend>Seu cadastro</legend>
+        <p id="cliente" class="muted"></p>
+        <label>Responsável<input name="responsavel" maxlength="120" autocomplete="name"></label>
+        <label>WhatsApp (com DDD)<input name="whatsapp" inputmode="tel" maxlength="30" autocomplete="tel"></label>
+        <label>E-mail<input name="email" type="email" maxlength="160" autocomplete="email"></label>
+        <label>CNPJ/CPF (opcional)<input name="documento" maxlength="30"></label>
+        <label>Cidade<input name="cidade" maxlength="80" autocomplete="address-level2"></label>
+      </fieldset>
+      <fieldset><legend>De quem é</legend><div id="quem" class="quem"></div></fieldset>
+      <fieldset><legend>Sobre o projeto</legend>
+        <label>Tema ou título *<input name="tema" required maxlength="120"></label>
+        <label>Para quem é (público)<input name="publico" maxlength="200"></label>
+        <label>Data e horário<input name="data" maxlength="60"></label>
+        <label>Local<input name="local" maxlength="160"></label>
+        <label>Tom desejado (ex.: acolhedor, moderno, solene)<input name="tom" maxlength="160"></label>
+        <label>Cores e identidade que já existem<input name="cores" maxlength="160"></label>
+        <label>Textos que precisam aparecer (nomes, frases, contatos)<textarea name="textos" rows="4" maxlength="800"></textarea></label>
+        <label>Referências (links ou exemplos que você gosta)<textarea name="referencias" rows="3" maxlength="600"></textarea></label>
+        <label>Mais alguma observação<textarea name="observacoes" rows="3" maxlength="800"></textarea></label>
+      </fieldset>
+      <fieldset id="anexos"><legend>Arquivos (logo, fotos, PDF)</legend>
+        <p class="muted">PNG, JPG, WebP ou PDF, até 40 MB cada e no máximo 10 arquivos. Eles vão só para a equipe.</p>
+        <input id="arq" type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" aria-label="Escolher arquivos">
+        <ul id="lista-arq" class="arqs" aria-live="polite"></ul>
+        <p id="arq-msg" class="muted" role="status"></p>
+      </fieldset>
+      <label class="aceite"><input type="checkbox" name="aceite"> Autorizo a Connect a usar estes dados apenas para produzir e acompanhar este projeto. Posso pedir a exclusão a qualquer momento. <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a></label>
+      <button type="submit">Enviar briefing</button>
+      <p class="muted">Este formulário só envia informações para a equipe. Ele não faz cobrança, não emite documento fiscal e não dá acesso às nossas ferramentas.</p>
+    </form>
+  </main>
+  <script type="module" src="/portal.mjs"></script>
+</body>
+</html>

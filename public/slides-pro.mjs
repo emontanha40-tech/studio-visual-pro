@@ -1,19 +1,14 @@
+import { montarQuem } from './quem.mjs';
 // Tela 09 · Gerador de Slides PRO
 import { montarChat, CSS_CHAT } from '/ceo-chat.mjs';
 const $ = (id) => document.getElementById(id);
 const anexos = []; // {id, nome, uso, tipo} | {nome, erro}
 let logoId = null;
+const refs = []; // modelos de referência enviados: { id, nome }
 let ultimaSemente = null;
-let preset = 'cinematico';
+let preset = ''; // vazio: o motor decide o estilo; só muda se a pessoa escolher nos ajustes manuais
 
 const USO = { midia: 'imagem/vídeo', audio: 'áudio → texto', texto: 'conteúdo', logo: 'logo' };
-const PRESETS_PADRAO = [
-  { id: 'cinematico', nome: 'Cinemático', desc: 'Luz, profundidade e câmera lenta.' },
-  { id: 'palco', nome: 'Palco', desc: 'Contraste forte, para telão.' },
-  { id: 'editorial', nome: 'Editorial', desc: 'Claro, elegante e respirado.' },
-  { id: 'documentario', nome: 'Documentário', desc: 'Fotos e vídeos reais em primeiro plano.' },
-  { id: 'surpresa', nome: 'Surpresa', desc: 'O diretor de arte decide tudo.' },
-];
 
 async function enviar(file, papel = '') {
   const q = new URLSearchParams({ nome: file.name || 'arquivo' });
@@ -75,7 +70,7 @@ if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined
       gravador.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         clearInterval(relogio);
-        btnRec.setAttribute('aria-pressed', 'false'); btnRec.textContent = '🎙️ Gravar áudio';
+        btnRec.setAttribute('aria-pressed', 'false'); btnRec.textContent = 'Gravar áudio';
         const mime = (gravador.mimeType || 'audio/webm').split(';')[0];
         const blob = new Blob(pedacos, { type: mime });
         $('sp-rec-status').textContent = '';
@@ -84,7 +79,7 @@ if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined
       };
       gravador.start();
       inicio = Date.now();
-      btnRec.setAttribute('aria-pressed', 'true'); btnRec.textContent = '⏹ Parar e enviar';
+      btnRec.setAttribute('aria-pressed', 'true'); btnRec.textContent = 'Parar e enviar';
       relogio = setInterval(() => {
         const s = Math.floor((Date.now() - inicio) / 1000);
         $('sp-rec-status').textContent = `Gravando ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -96,6 +91,28 @@ if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined
   });
 }
 
+$('sp-ref').addEventListener('change', async (e) => {
+  const st = $('sp-ref-resultado');
+  for (const f of [...e.target.files].slice(0, 3)) {
+    st.textContent = `Enviando ${f.name}…`;
+    try { const a = await enviar(f, 'referencia'); refs.push({ id: a.id, nome: a.nome }); st.textContent = `Modelo "${a.nome}" pronto${a.aviso ? ' (' + a.aviso + ')' : ''}.`; } catch (err) { st.textContent = err.message; }
+  }
+  e.target.value = ''; $('sp-ref-analisar').hidden = !refs.length;
+});
+$('sp-ref-analisar').addEventListener('click', async () => {
+  const st = $('sp-ref-resultado'); $('sp-ref-analisar').disabled = true; st.textContent = 'Interpretando…';
+  try {
+    const out = [];
+    for (const m of refs) {
+      const r = await fetch(`/api/slides-pro/referencia/${m.id}/analisar`, { method: 'POST' }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.erro || 'Falha ao interpretar.');
+      const p = j.perfil;
+      out.push(`${m.nome} (${p.origem}${j.cache ? ', em cache' : ''}): ${[p.identidade.estilo, p.tipografia.pareamento || p.tipografia.titulo, p.paleta.map((c) => c.hex).join(' '), p.espacamentos.margens && 'margens ' + p.espacamentos.margens].filter(Boolean).join(' · ')}${j.custo?.usd != null ? ` · custo US$ ${j.custo.usd}` : ''}${(j.avisos || []).length ? ' · ' + j.avisos.join(' ') : ''}`);
+    }
+    st.textContent = out.join('\n');
+  } catch (err) { st.textContent = err.message; } finally { $('sp-ref-analisar').disabled = false; }
+});
+
 $('sp-logo').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   logoId = null;
@@ -103,24 +120,6 @@ $('sp-logo').addEventListener('change', async (e) => {
   $('sp-logo-status').textContent = 'Enviando…';
   try { logoId = (await enviar(f, 'logo')).id; $('sp-logo-status').textContent = 'Logo pronta.'; } catch (err) { $('sp-logo-status').textContent = err.message; }
 });
-
-// ---- Presets ----
-let PRESETS_ATUAIS = [];
-function desenharPresets(lista) {
-  PRESETS_ATUAIS = lista;
-  const box = $('sp-presets');
-  box.replaceChildren(...lista.map((p) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'sp-preset'; b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(p.id === preset));
-    const t = document.createElement('strong'); t.textContent = p.nome;
-    const d = document.createElement('span'); d.textContent = p.desc;
-    b.append(t, d);
-    b.onclick = () => { preset = p.id; box.querySelectorAll('.sp-preset').forEach((x) => x.setAttribute('aria-checked', String(x === b))); };
-    return b;
-  }));
-}
-desenharPresets(PRESETS_PADRAO);
 
 // ---- Kit de comunicação: modelos crus (o esqueleto de cada peça, na proporção real) ----
 // Formas em % da peça: [tipo, x, y, w, h, rótulo]. Tipos: f=foto/cena, t=título, s=texto, b=botão, l=logo, c=círculo, x=linhas de escrita.
@@ -134,7 +133,7 @@ const MODELOS = [
   ['Telão e vídeo', [
     ['screen', 'Telão (imagem)', '1920×1080 · overscan 10%', 16 / 9, [['f', 0, 0, 100, 100, ''], ['t', 15, 36, 70, 18, 'TÍTULO'], ['s', 30, 60, 40, 7, 'subtítulo']]],
     ['telao-animado', 'Telão animado', 'HTML em loop + MP4 · fundo flutuante', 16 / 9, [['f', 0, 0, 100, 100, ''], ['c', 12, 18, 22, 38, ''], ['c', 70, 50, 20, 36, ''], ['t', 22, 38, 56, 18, 'SÉRIE'], ['s', 34, 62, 32, 6, '∞ loop']]],
-    ['teaser', 'Teaser 60 s', 'MP4 16:9 · 6 cenas de 10 s', 16 / 9, [['f', 0, 0, 100, 100, ''], ['s', 4, 6, 92, 10, '1 · 2 · 3 · 4 · 5 · 6'], ['t', 10, 36, 60, 18, 'CENA'], ['s', 10, 62, 40, 7, '▶ 0:60']]],
+    ['teaser', 'Teaser 60 s', 'MP4 16:9 · 6 cenas de 10 s', 16 / 9, [['f', 0, 0, 100, 100, ''], ['s', 4, 6, 92, 10, '1 · 2 · 3 · 4 · 5 · 6'], ['t', 10, 36, 60, 18, 'CENA'], ['s', 10, 62, 40, 7, '0:60']]],
     ['timer', 'Temporizador 2 min', 'MP4 + HTML · 1920×1080', 16 / 9, [['f', 0, 0, 100, 100, ''], ['s', 34, 20, 32, 7, 'começamos em'], ['t', 26, 34, 48, 30, '2:00'], ['s', 36, 70, 28, 6, 'tema']]],
   ]],
   ['Impressos', [
@@ -196,8 +195,9 @@ async function gerar(novaVersao = false) {
   const corpo = {
     tema, conteudo: $('sp-conteudo').value, publico: $('sp-publico').value, marca: $('sp-marca').value,
     boasVindas: $('sp-boas').value, cor: $('sp-cor').value, duracaoMin: Number($('sp-duracao').value) || 20,
-    anexos: anexos.filter((a) => a.id).map((a) => a.id), preset, direcao: $('sp-direcao').value,
+    anexos: [...anexos.filter((a) => a.id).map((a) => a.id), ...refs.map((m) => m.id)].slice(0, 12), preset: preset || undefined, direcao: $('sp-direcao').value,
   };
+  Object.assign(corpo, quem?.valores());
   if (logoId) corpo.logo = logoId;
   const pecas = kitMarcadas();
   if (pecas.length) {
@@ -229,7 +229,7 @@ async function gerar(novaVersao = false) {
     const ia = j.provedores?.roteiro === 'local' ? 'roteirizador local (sem IA configurada)' : `refino: ${j.provedores?.refino || '—'} · roteiro: ${j.provedores?.roteiro}`;
     const imgs = (j.imagensIa ? ` · ${j.imagensIa} fundo(s) por IA` : '') + (j.kit ? ` · kit com ${j.kit.pecas.length} peça(s)` : '');
     const qa = j.revisao ? Object.values(j.revisao) : [];
-    const qaTxt = qa.length ? ` · QA: ${qa.filter((x) => x.qa === 'aprovada_qa').length}/${qa.length} sem bloqueio (aguardam aprovação humana)` : '';
+    const qaTxt = qa.length ? ` · QA: ${qa.filter((x) => x.qa === 'aprovada_qa').length}/${qa.length} avaliadas por IA sem bloqueio; ${qa.filter((x) => x.qa === 'aprovada_geometria').length} só por geometria (aguardam aprovação humana)` : '';
     const gasto = j.consumo?.chamadas ? ` · IA: ${j.consumo.tokensEntrada + j.consumo.tokensSaida} tokens${j.consumo.custoUSD != null ? ` (US$ ${j.consumo.custoUSD})` : ''}` : '';
     const tempo = j.tempos?.total ? ` · ${Math.round(j.tempos.total)} s` : '';
     $('sp-info').textContent = `${j.slides.length} slides · estilo ${j.preset} · ${(j.bytes / 1048576).toFixed(1)} MB · ${ia}${imgs}${qaTxt}${gasto}${tempo}` + (j.avisos?.length ? ' · avisos: ' + j.avisos.join(' ') : '');
@@ -246,7 +246,6 @@ $('sp-gerar').addEventListener('click', () => gerar(false));
 $('sp-outra').addEventListener('click', () => gerar(true));
 
 fetch('/api/slides-pro/status').then((r) => r.json()).then((j) => {
-  if (Array.isArray(j.presets) && j.presets.length) desenharPresets(j.presets);
   const nomes = { ceo: 'Hub de IAs (Assessor Studio)', anthropic: 'Claude', gemini: 'Gemini', openai: 'ChatGPT' };
   const ativos = Object.keys(j.provedores || {}).map((k) => nomes[k] || k);
   const extra = [
@@ -267,10 +266,7 @@ function briefingAtual() {
 function aplicarAlteracoes(alt = {}) {
   for (const [k, id] of Object.entries(CAMPOS)) if (typeof alt[k] === 'string') $(id).value = alt[k];
   if (Array.isArray(alt.pecas)) document.querySelectorAll('#sp-kit input').forEach((i) => { i.checked = alt.pecas.includes(i.value); });
-  if (alt.preset && document.querySelector('.sp-preset')) {
-    preset = alt.preset;
-    document.querySelectorAll('.sp-preset').forEach((x, k) => x.setAttribute('aria-checked', String((PRESETS_ATUAIS[k]?.id) === preset)));
-  }
+  if (alt.preset) preset = alt.preset;
   atualizarKit(); guardarBriefing();
   $('sp-status').textContent = 'Alterações do CEO aplicadas. Confira e toque em Gerar.';
 }
@@ -290,3 +286,63 @@ try {
   if (pend) { localStorage.removeItem('svp:alteracoes-pendentes'); aplicarAlteracoes(JSON.parse(pend)); }
 } catch { /* ignora */ }
 guardarBriefing();
+
+// ---- De quem é: mesmo filtro do briefing do cliente. A logo oficial entra sozinha. ----
+let quem = null, temLogoOficial = false;
+const quemPronto = fetch('/api/iasd').then((r) => r.json()).then((o) => {
+  temLogoOficial = o.temLogoOficial;
+  quem = montarQuem($('sp-quem'), o, {
+    classeCampo: 'field', classeControle: 'ctl',
+    aoMudar: () => { const n = quem?.valores().nivel; $('sp-marca-campo').hidden = Boolean(n) && n !== 'igreja'; },
+  });
+}).catch(() => {});
+
+// ---- "Criar personalizado" vindo das Campanhas (/?campanha=<id>) ----
+const campanhaId = new URLSearchParams(location.search).get('campanha');
+if (campanhaId) {
+  quemPronto.then(() => fetch('/api/campanhas')).then((r) => r.json()).then(({ campanhas }) => {
+    const c = campanhas.find((x) => x.id === campanhaId);
+    if (!c) return;
+    $('sp-tema').value = `${c.nome}: ${c.antes} ${c.titulo.toLowerCase()}`;
+    $('sp-conteudo').value = c.versiculo;
+    $('sp-k-data').value = c.data;
+    quem?.definir({ departamento: c.departamento, programa: c.programa });
+  }).catch(() => {});
+}
+
+// ---- "Criar kit" vindo de um evento da agenda (/?tema=&quando=&dep=) ----
+const daAgenda = new URLSearchParams(location.search);
+if (daAgenda.get('tema')) {
+  quemPronto.then(() => {
+    $('sp-tema').value = daAgenda.get('tema').slice(0, 120);
+    $('sp-k-data').value = (daAgenda.get('quando') || '').slice(0, 40);
+    quem?.definir({ departamento: daAgenda.get('dep') || '', programa: daAgenda.get('tema').slice(0, 80) });
+  });
+}
+
+// ---- Preenchimento a partir do briefing do cliente (/?projeto=<id>): só preenche; quem gera é a equipe, depois de revisar ----
+const projetoId = new URLSearchParams(location.search).get('projeto');
+if (/^\d{1,9}$/.test(projetoId || '')) {
+  quemPronto.then(() => fetch(`/api/projetos/${projetoId}/prefill`)).then((r) => r.json().then((j) => ({ r, j }))).then(({ r, j }) => {
+    if (!r.ok) throw new Error(j.erro || 'Projeto não encontrado.');
+    const c = j.campos, mapa = { tema: 'sp-tema', conteudo: 'sp-conteudo', publico: 'sp-publico', marca: 'sp-marca', direcao: 'sp-direcao', data: 'sp-k-data', local: 'sp-k-local' };
+    for (const [k, id] of Object.entries(mapa)) if (c[k]) $(id).value = c[k];
+    if (c.cor) $('sp-cor').value = c.cor;
+    quem?.definir(c);
+    const aviso = document.createElement('p');
+    aviso.className = 'sp-nota'; aviso.setAttribute('role', 'status');
+    aviso.textContent = j.temBriefing
+      ? `Preenchido a partir do briefing de ${j.origem.cliente} · ${j.origem.projeto} (versão ${j.origem.versao}). São respostas do cliente: revise tudo antes de gerar. O WhatsApp do cadastro NÃO foi copiado (sai impresso nas artes): preencha só se o cliente autorizar publicar um número. Nada foi gerado nem cobrado ainda.`
+      : `O cliente ${j.origem.cliente} ainda não enviou o briefing de ${j.origem.projeto}; preenchi só o tema com o título do projeto.`;
+    $('sp-tema').closest('section').prepend(aviso);
+    if (!j.temBriefing) return null;
+    // Os arquivos que o cliente anexou entram sozinhos na criação.
+    return fetch(`/api/projetos/${projetoId}/importar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r2) => r2.json()).then((i) => {
+        anexos.push(...(i.anexos || [])); desenhar();
+        if (i.logo && !(temLogoOficial && quem?.valores().nivel)) { logoId = i.logo; $('sp-logo-status').textContent = 'Logo do cliente pronta.'; }
+        const n = (i.anexos?.length || 0) + (i.logo ? 1 : 0);
+        if (n || i.pulados?.length) aviso.textContent += ` Arquivos do cliente incluídos: ${n}.${i.pulados?.length ? ` Não incluídos: ${i.pulados.join('; ')}.` : ''}`;
+      });
+  }).catch((e) => { $('sp-status').textContent = e.message; });
+}

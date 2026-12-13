@@ -22,7 +22,25 @@ function hslToHex(h, s, l) {
   return [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-export function buildPalette(cor = '#2F6FE4') {
+const HEXV = /^#?[0-9a-fA-F]{6}$/;
+const lumRel = (hex) => { const n = parseInt(hex.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); };
+
+/**
+ * Paleta da marca. `ref` (opcional) vem de um modelo de referência: { fundo, destaque }.
+ *  - fundo escuro do modelo → vira a "tinta" dos slides (e a "marinho" é um tom um pouco mais claro dele); fundo claro é ignorado
+ *    porque o motor desenha texto claro sobre tinta escura (legibilidade primeiro).
+ *  - destaque do modelo → cor de destaque, se tiver contraste ≥ 3:1 sobre branco; senão só dá o matiz.
+ */
+export function buildPalette(cor = '#2F6FE4', ref = {}) {
+  const fundo = HEXV.test(ref?.fundo || '') && lumRel(ref.fundo) < 0.12 ? ref.fundo : null;
+  const dest = HEXV.test(ref?.destaque || '') ? ref.destaque : null;
+  const P = paletaBase(dest || cor);
+  if (dest && (1.05 / (lumRel(dest) + 0.05)) >= 3) P.destaque = dest.replace('#', '').toUpperCase();
+  if (fundo) { const [fh, fs, fl] = hexToHsl(fundo); P.tinta = fundo.replace('#', '').toUpperCase(); P.marinho = hslToHex(fh, Math.min(1, fs), clamp(fl + 0.10, 0, 0.4)); }
+  return P;
+}
+
+function paletaBase(cor = '#2F6FE4') {
   const [h, s0, l0] = hexToHsl(cor);
   // Destaque legível sobre branco: saturação moderada, luminosidade 42–52%. Roxo pesado é suavizado para azul-violeta claro.
   const s = clamp(s0, 0.45, 0.78);

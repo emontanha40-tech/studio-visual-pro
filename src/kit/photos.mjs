@@ -76,3 +76,25 @@ export async function resolvePhoto({ nicho, env = process.env, fetchImpl = globa
   }
   return null;
 }
+
+/**
+ * Foto de banco gratuito (Pexels) para quando o cliente não envia foto. Só com PEXELS_API_KEY; falha devolve null.
+ * A semente varia a escolha entre versões; só aceita imagens do domínio oficial e até 3 MB.
+ */
+export async function buscarFotoBanco(termo, { env = process.env, fetchImpl = globalThis.fetch, semente = 0 } = {}) {
+  const q = String(termo || '').replace(/^(s[ée]rie|culto|evento)\s*:/i, '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!env.PEXELS_API_KEY || !q) return null;
+  try {
+    const r = await fetchImpl(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&locale=pt-BR&orientation=portrait&per_page=15`, { headers: { Authorization: env.PEXELS_API_KEY }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return null;
+    const fotos = (await r.json()).photos || [];
+    const foto = fotos[Math.abs(Math.trunc(semente)) % (fotos.length || 1)];
+    const url = foto?.src?.large2x || foto?.src?.large;
+    if (!url || !/^https:\/\/images\.pexels\.com\//.test(url)) return null;
+    const img = await fetchImpl(url, { signal: AbortSignal.timeout(15000) });
+    if (!img.ok) return null;
+    const bytes = Buffer.from(await img.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_BYTES) return null;
+    return { bytes, mime: 'image/jpeg', source: 'pexels', credit: `${foto.photographer || 'Pexels'} / Pexels`, pagina: String(foto.url || '') };
+  } catch { return null; }
+}
