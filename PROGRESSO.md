@@ -501,3 +501,12 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - `scripts/mcp-ui.mjs` abre shadcn, Magic UI e Aceternity UI dentro de `blocos/web` (o `--cwd` do shadcn é ignorado pelas ferramentas, por isso o lançador).
 - Ligados em: Claude Code (`.mcp.json` na raiz), VS Code/Copilot (`.vscode/mcp.json`), OpenCode (`opencode.json`) e Gemini CLI (`.gemini/settings.json`).
 - Testado pela raiz: 7, 3 e 5 ferramentas; o shadcn enxerga @shadcn, @aceternity e @magicui. Nenhuma dependência na raiz.
+
+## Publicação na porta 4173: main do GitHub ff6f8c7 (2026-12-13)
+- Autorizada pelo pastor Eduardo. Produção passou de `e9fc359` (main local) para `ff6f8c7` (main do GitHub: PRs #6 e #7, IAs de imagem pela regra e MCPs de interface), em HEAD destacado. Antes: árvore limpa, sem commits locais fora do GitHub.
+- Backup: `~/workspaces/backups-svp-producao-2026-12-13/` (studio.db e clientes.db com integrity_check ok, `data/`, cópia de `/etc/svp-ia.env` com modo 600, `COMMIT_ANTERIOR.txt`, `unit.txt`).
+- Ensaio em cópia separada (worktree em ff6f8c7, já removida): `npm ci`, `npm run check` ok, `npm test` 257/257 (com `SVP_CHROMIUM_PATH`).
+- Produção: `git switch --detach ff6f8c7`, `npm ci`, `systemctl --user restart studio-visual-pro` (o serviço é de usuário, não de sistema).
+- Verificado: `/`, `/kit`, `/estilo`, `/showcase`, `/time` HTTP 200 em 100.82.176.70:4173; journal sem erros (só o aviso do SQLite experimental); 4180, 4181 e 4198 seguem ouvindo; portal, 8787 e chaves intocados; nenhuma geração paga.
+- Limitação: sem revisão independente nem homologação humana das telas novas.
+- Como voltar: `git switch --detach e9fc359` (ou `main`), `npm ci`, `systemctl --user restart studio-visual-pro`; dados em `~/workspaces/backups-svp-producao-2026-12-13/`.
