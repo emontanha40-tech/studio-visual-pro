@@ -84,6 +84,71 @@ O iPhone é **uma** habilidade entre várias. O diretor de arte decide onde cada
 - Slides seguidos com iPhone usam **Morph** — o celular desliza entre eles e troca de lado.
 - Cada mídia entra no máximo uma vez como conteúdo. Sem mídia, use cenas e tipos sem mídia (nunca invente uma).
 
+### 7.1 Regra permanente: pessoa sempre recortada (sem fundo)
+
+Toda peça com foto de pessoa (pastor, casal, palestrante, cliente) usa **só a pessoa, recortada, sem o fundo original**. Vale para arte de feed, story, WhatsApp, slide e telão.
+
+- **Ferramenta preferida: removedor de fundo do Canva** (canva.com/pt_br/recursos/remover-fundo, que assumiu o remove.bg em 01/12/2026), usado pelo cliente **na foto original do celular** e baixado em PNG transparente no tamanho original. Entrada no motor: `python3 scripts/recortar-pessoa.py foto-original.jpg saida.png --canva recorte-canva.png`. O motor apara a margem, roda o fiscal e compara com o recorte de estúdio: onde o Canva deixou pixel claro que o estúdio diz ser fundo, marca para conferir. No teste real de 11/12/2026, isso achou um resto do logo atrás da orelha. Não apaga nada sozinho, porque o brilho do cabelo também pode parecer fundo; a correção é feita só na área marcada, com transição suave. O conector do Canva nesta sessão devolveu miniatura (112 px) e, depois da exportação, um recorte ampliado: não usar em peça final.
+- **Sem recorte do Canva: recorte de estúdio** (local e gratuito): `python3 scripts/recortar-pessoa.py foto.jpg saida.png`. São 3 passos automáticos: (1) `birefnet-general` na foto inteira para a silhueta do corpo; (2) `birefnet-general` de novo **só na região das cabeças, em resolução nativa** (o modelo trabalha em 1024 px; na foto inteira a borda do cabelo sai grossa e puxa o fundo, como o logo do telão); (3) emenda suave das duas máscaras e limpeza de cor da borda (`estimate_foreground_ml`). Cada modelo roda em processo separado para não estourar a memória.
+- **Proibido recortar o contorno da cabeça, do cabelo ou do corpo à mão.** Se sobrar fundo, trocar de ferramenta em vez de apagar com polígono: o polígono corta cabelo e cabeça (erro real de 11/12/2026). Usar a foto original em resolução nativa; não usar recorte ampliado (o do Canva veio ampliado, mais mole, e com um resto de logo na têmpora, e foi reprovado pelo cliente).
+- Conferir o recorte sobre fundo magenta: não pode sobrar logo, telão, parede, cadeira ou halo branco entre cabeças, braços e pernas. Sobrou? Limpar a área à mão antes de usar.
+- A pessoa entra sobre a composição: forma geométrica atrás (meio disco, arco ou bloco com canto arredondado), anel fino passando por trás, sombra suave no chão e faixa de nome cortando a base do corpo (modelo ANP "Integrados na missão").
+- A cabeça pode passar do topo da forma; o rosto nunca fica coberto por texto, selo ou forma.
+- Nunca gerar, trocar ou "melhorar" o rosto por IA. O recorte só remove o fundo.
+- Sem foto recortável (pessoa cortada, foto pequena ou desfocada), avisar o cliente e pedir outra foto, em vez de usar a foto com fundo.
+
+### 7.2 Regra permanente: fiscal de qualidade no recorte e na arte pronta
+
+O fiscal roda **sempre**, sem pedido, em duas etapas. Achado BLOCKER impede a entrega; WARNING é mostrado para conferência. Depois do fiscal, a revisão humana continua obrigatória.
+
+**1. Recorte** (`scripts/recortar-pessoa.py`, roda junto com o recorte ou com `--so-qa`):
+- pedaço solto fora do corpo;
+- resto de fundo grudado na pessoa (logo, telão, parede): um segundo modelo de silhueta humana confere o recorte; o que ele não reconhece como pessoa é marcado em vermelho. Só bloqueia se a área encosta no fundo transparente; objeto segurado dentro do corpo (Bíblia, microfone) vira aviso;
+- halo claro na borda; pessoa encostando no topo ou nas laterais (cabeça ou braço cortados); resolução baixa; foto sem transparência.
+- Gera `.qa.json`, prévia em magenta e `.achados.jpg` com as áreas marcadas.
+
+**2. Arte pronta** (`src/kit/qaArte.mjs`: `coletarArte` no Chromium + `avaliarArte`), no estado final da animação:
+- imagem que não carregou; fonte que não carregou ou foi substituída;
+- texto cortado pela caixa, fora da arte ou fora da área segura do formato (story: 250 px no topo e 340 px na base);
+- texto encostando em outro texto, medido pelo desenho real das letras;
+- texto sobre o rosto da pessoa (BLOCKER), sobre o corpo (aviso) ou escondido atrás dela (aviso acima de 10%, BLOCKER acima de 35%), usando o mapa de transparência do recorte;
+- pessoa sem recorte fiscalizado, recorte reprovado, cabeça saindo pelo topo ou corpo cortado no ar sem a faixa de nome cobrindo;
+- corpo de texto abaixo de 14 px.
+- **Harmonia** (erro real de 11/12/2026: título enorme cortado pelas cabeças e blocos colados):
+  - título de corpo grande (72 px ou mais) cortado pela pessoa: BLOCKER, porque o título fica inteiro e legível;
+  - título com mais de 80% da largura da arte: BLOCKER;
+  - blocos de texto diferentes com menos de 24 px de respiro (na arte de 1080 px): BLOCKER;
+  - texto coberto por cartão, selo ou faixa (ponto do texto em que outro elemento fica por cima): BLOCKER.
+- **Caixas só as do modelo aprovado (decisão do proprietário, 11/12/2026, ver §7.3):** proibido painel ou cartão agrupando informações, faixa colorida atrás do convite e qualquer caixa usada só para "destacar" um bloco. Permitidos, porque fazem parte do modelo aprovado: a faixa de nome sobre a base da pessoa, o círculo branco pequeno atrás de cada ícone e um único selo em pílula ("Lançamento OneVoice27"). O fiscal bloqueia texto com fundo, borda ou sombra; as caixas permitidas levam `data-qa="caixa-permitida"`. Letra vazada (contorno por `text-shadow`, nunca `-webkit-text-stroke` em fonte variável) e base esmaecida da pessoa continuam disponíveis como variação.
+- **Letra com degradê inteira:** `background-clip:text` só pinta dentro da caixa do elemento; com entrelinha apertada, o ponto do i, o til e o topo das letras somem (erro real de 11/12/2026). Dar respiro (`padding` em cima e embaixo, compensado com margem negativa). O fiscal bloqueia quando o desenho da letra passa da caixa.
+- Em vídeo, o fiscal roda em dois momentos: com a arte montada e no fim do vídeo (câmera aproximada, partículas e flutuação), e os dois precisam passar.
+- Camadas decorativas transparentes que cobrem a arte inteira usam `pointer-events:none`; só a foto da pessoa fica com `pointer-events:auto`, para o fiscal enxergar a pessoa e não a camada.
+- Não verifica: contraste pixel a pixel, ortografia e leitura humana no celular (listados em `checksNotPerformed`).
+
+### 7.3 Modelo de arte aprovado 1 (culto de gratidão e despedida, 11/12/2026)
+
+O proprietário aprovou esta composição como padrão. A imagem de referência fica fora do repositório, porque tem rostos reais: `artes-despedida/referencia/modelo-aprovado-1.jpg`, na máquina de trabalho. O gerador que a reproduz é o `artes-despedida/src/gerar2.js`.
+
+- **Duas colunas.** À esquerda fica a pessoa recortada (cerca de 46 a 52% da largura), sobre um meio disco em degradê com listras finas, um anel fino em degradê passando atrás e uma órbita tracejada com dois pontos. À direita, numa coluna alinhada à esquerda a partir de 55% da largura, fica todo o texto.
+- **Ordem da coluna:**
+  1. igreja ou distrito, em 2 linhas alinhadas à direita no topo;
+  2. sobrelinha espaçada ("CULTO DE");
+  3. palavra-título em degradê (no máximo 80% da largura, inteira, com respiro para o ponto do i);
+  4. complemento em letra cursiva ("e despedida");
+  5. lista vertical de 3 informações, cada uma com ícone em círculo branco pequeno, título em negrito e linha de apoio;
+  6. selo em pílula do lançamento;
+  7. convite em texto escuro de 2 linhas ("Todo o distrito convidado!" / "Traga seus amigos e amigas.").
+- **Faixa de nome** escura sobre a base da pessoa ("PR. EDUARDO & TAINÁ MONTANHA"), com a linha clara "Culto de Gratidão e Despedida" logo abaixo. A faixa cobre o corte do corpo.
+- **Rodapé:** a marca (IASD + OneVoice27) centralizada. No story, quando a faixa ocupa a base, a marca sobe para a coluna da direita.
+- **Fundo:** claro, com pontos discretos, brilho lilás atrás da pessoa e estrelas de 4 pontas. Paleta: o degradê OneVoice (rosa, roxo, azul e verde-azulado), com texto azul-marinho.
+- **Movimento (vídeo de 30 s):**
+  - entrada em cascata: título com desfoque para nítido, pessoa subindo, faixa abrindo, informações e selo entrando;
+  - câmera aproximando 3,5%;
+  - partículas de luz subindo e raios girando atrás da pessoa;
+  - brilho passando pela palavra-título a cada 6 s e faixa de luz a cada 10 s;
+  - pessoa flutuando de leve.
+- **Formatos:** o WhatsApp (1:1) é a referência. O feed (4:5) e o story (9:16) mantêm as duas colunas, com mais respiro e corpo maior no story.
+
 ## 8. Movimento (tudo se move, nada pula)
 
 O PowerPoint e a web animada saem **das mesmas cenas** (`src/slides-pro/layout.mjs`): mesmos elementos, mesma ordem de cliques, mesmas transições.

@@ -425,3 +425,52 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 
 ## Bloco de Criação Web isolado (2026-12-09)
 - Ordem do dono. `blocos/web/` (Vite, React, Tailwind) com registros Aceternity e Magic UI e MCP próprio; agente `.claude/agents/especialista-web.md` liga o MCP só nele. Raiz do SVP sem dependências de UI. Cérebro do app não recebeu o arsenal. Ainda sem molde de site.
+## Regras permanentes: pessoa sempre recortada + fiscal de qualidade (2026-12-11)
+- Objetivo: toda arte com pessoa usa só a pessoa, sem fundo; um fiscal confere sempre o recorte e a arte pronta antes da entrega.
+- Mudanças: `docs/REGRAS-SLIDES-PRO.md` §7.1 e §7.2; `src/kit/photos.mjs` (`REGRA_PESSOA_RECORTADA`, `fotoDePessoaValida`); `scripts/recortar-pessoa.py` (recorte com dois modelos locais + fiscal do recorte); `src/kit/qaArte.mjs` (fiscal da arte); `tests/pessoa-recortada.test.mjs`, `tests/qaArte.test.mjs`.
+- Verificações: testes novos 4/4; fiscal do recorte reprovou o recorte com resto de logo do telão e aprovou o corrigido; fiscal da arte reprovou texto sobre o rosto e corpo cortado no ar (testes forçados) e encontrou 9 falhas reais de margem e espaçamento nas artes do culto de despedida, corrigidas antes da entrega.
+- Limitações: recorte depende de `rembg[cpu]` (modelos baixados do GitHub do rembg na 1ª vez, ~1 GB); fiscal ainda não ligado às peças SVG do `/kit` (usa o QA geométrico existente); contraste e ortografia não verificados; nada enviado ao GitHub.
+- Próximo passo: ligar `qaArte` ao fluxo de peças com foto do kit e homologar no celular.
+
+## Recorte de estúdio (2026-12-11)
+- Objetivo: o cliente reprovou o recorte do Canva (ampliado, mole, com resto de logo na têmpora). Refazer da foto original em qualidade profissional.
+- Mudanças: `scripts/recortar-pessoa.py` com o recorte de estúdio (BiRefNet na foto inteira + BiRefNet só nas cabeças em resolução nativa + emenda suave + limpeza de cor da borda; cada modelo em processo separado, porque a versão anterior estourou a memória do container); `docs/REGRAS-SLIDES-PRO.md` §7.1 atualizada (o recorte de estúdio é o padrão; recorte ampliado é proibido).
+- Verificações: o script completo rodou na foto original e foi APROVADO, com 1 aviso, que é a Bíblia na mão; inspeção 1:1 das cabeças sobre fundo escuro, claro e magenta: cabelo inteiro, sem halo; 3 artes + 3 vídeos refeitos e aprovados pelo fiscal (0/0); `npm run check` e os testes do fiscal OK.
+- Limitações: a foto original tem 1450 px de largura, então o casal sai com cerca de 800 px de largura (nativo, sem ampliação falsa); a homologação humana das artes está pendente.
+- Próximo passo: o proprietário confere as artes no celular.
+
+## Removedor de fundo do Canva no motor (2026-12-11)
+- Objetivo: o proprietário recortou a foto no removedor de fundo do Canva e pediu essa ferramenta no motor e nas artes.
+- Mudanças: `scripts/recortar-pessoa.py --canva` (importa o PNG do Canva, apara a margem, roda o fiscal e compara com o recorte de estúdio para marcar possível resto de fundo, sem apagar sozinho); `mascara_estudio()` separada de `recortar()`; §7.1 com a ordem de preferência: Canva na foto original e, sem ele, o recorte de estúdio.
+- Verificações: o recorte do Canva enviado tem 3213×5712, e o casal ficou com 1758 px de largura, 2,2 vezes o recorte de estúdio. O modo `--canva` marcou só o resto do logo atrás da orelha (202 px), e a área foi conferida em zoom. Uma limpeza automática testada antes abriu buraco no cabelo e foi descartada. Artes e vídeos foram refeitos com o recorte do Canva e aprovados pelo fiscal (0/0).
+- Limitações: a comparação exige a foto original exata, com a mesma proporção; o conector do Canva só devolve miniatura; a homologação humana está pendente.
+- Próximo passo: o proprietário confere as artes no celular.
+
+## Fiscal de harmonia + artes de 30 s para todo o distrito (2026-12-11)
+- Objetivo: o proprietário reprovou o vídeo pelo "Gratidão" enorme e cortado e pelos blocos de convite e informação colados; pediu alguém pensando no encaixe e na harmonia ao criar a arte.
+- Mudanças: `src/kit/qaArte.mjs` com 4 regras de harmonia (título cortado pela pessoa, título acima de 80% da largura, blocos com menos de 24 px de respiro, texto coberto por outro elemento; amostra que inclui as bordas do texto); `tests/qaArte.test.mjs` atualizado (a sobreposição de título deixou de ser "estilo") e teste novo de harmonia; §7.2 atualizada.
+- Verificações: o fiscal novo reprovou as artes anteriores com os mesmos problemas apontados pelo proprietário (título a 84% e 82% da largura, título cortado no story, 6 pares de blocos colados) e o selo "Lançamento" cobrindo "MONTANHA" no WhatsApp, que a versão anterior deixava passar. As artes refeitas passaram nos dois momentos do vídeo; o aviso que resta é a faixa de nome sobre o corpo (intencional). Testes do fiscal 5/5.
+- Limitações: a harmonia mede espaço e sobreposição, não beleza; a revisão humana continua obrigatória; contraste não medido.
+- Próximo passo: o proprietário confere os vídeos no celular antes de postar.
+
+## Visual limpo: sem caixas atrás de texto (2026-12-11)
+- Objetivo: regra do proprietário: sem molduras ou caixas para evidenciar blocos; letras soltas, vazadas e flutuando, com visual moderno e limpo.
+- Mudanças: `src/kit/qaArte.mjs` bloqueia texto com fundo, borda ou sombra (o degradê dentro da letra não conta) e aceita pessoa com base esmaecida em vez de faixa; teste novo em `tests/qaArte.test.mjs`; §7.2 com a regra; artes do culto refeitas sem painel, sem pílula e sem faixa de nome (letra vazada, degradê, palavras flutuantes, base do casal esmaecida).
+- Verificações: o fiscal encontrou 86 textos em caixa nas artes anteriores; as refeitas passaram (0 bloqueios; aviso: nome sobre a base esmaecida do corpo, intencional); testes do fiscal 5/5.
+- Limitações: contraste não medido; a revisão humana continua obrigatória.
+
+## Fiscal: letra com degradê cortada (2026-12-11)
+- Objetivo: o proprietário viu o ponto do "i" de "Gratidão" cortado.
+- Causa: `background-clip:text` com `line-height:.8` deixa a parte alta das letras fora da caixa pintada.
+- Mudanças: `src/kit/qaArte.mjs` bloqueia texto em degradê cujo desenho passa da caixa; teste novo; §7.2. Artes corrigidas com respiro na palavra.
+- Verificações: o fiscal reprovou a versão antiga e aprovou a corrigida; conferência em zoom do ponto do i nas 3 peças; testes do fiscal sem falhas; `npm run check` OK.
+
+## Modelo de arte aprovado 1 (2026-12-11)
+- Objetivo: o proprietário aprovou o layout do WhatsApp em duas colunas (faixa de nome, ícones em círculo, selo de lançamento, convite em texto) e pediu esse padrão nos vídeos de feed e story.
+- Mudanças: §7.3 de `docs/REGRAS-SLIDES-PRO.md` descreve o modelo; a regra de caixas agora permite só as caixas do modelo (faixa de nome, círculo do ícone, selo) e continua proibindo painel e faixa de convite; artes do culto refeitas nesse padrão.
+- Limitações: a imagem de referência tem rostos reais e fica fora do repositório (`artes-despedida/referencia/`).
+
+## Pull Request #6 aberto (2026-12-13)
+- Objetivo: levar ao `main` os 9 commits da branch `claude/slides-pro-habilidades` feitos depois do PR #4: pessoa recortada, recorte de estúdio e do Canva, fiscal da arte e Modelo de arte aprovado 1.
+- Feito: PR #6 aberto sem merge, por autorização do proprietário.
+- Pendente: revisão do proprietário antes do merge; suíte completa não rodada de novo nesta branch; fiscal ainda fora do `/kit`; homologação humana.
