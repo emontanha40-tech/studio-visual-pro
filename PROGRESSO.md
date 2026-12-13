@@ -490,3 +490,9 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
   - Canva não ligado ao servidor;
   - `qaArte` ainda fora do `/kit`.
 - Próximo passo: definir os preços por imagem no `/etc/svp-ia.env`, publicar e gerar uma campanha de teste.
+
+## 2026-12-13 — MCPs de interface ligados no bloco web
+- `blocos/web/.mcp.json` e o agente `especialista-web` agora têm três MCPs, com versão fixa:
+  `shadcn@4.24.1` (registros @aceternity e @magicui), `@magicuidesign/mcp@2.1.1` (oficial) e `aceternityui-mcp@1.0.2` (comunitário).
+- Testados no container: os três iniciam e listam ferramentas (7, 3 e 5). Busca real nos sites não testada aqui (rede do container).
+- Continuam só no bloco web: nada na raiz do SVP nem no servidor 4173.
