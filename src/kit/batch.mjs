@@ -10,6 +10,7 @@ import { renderSvgPngs, RETINA } from './raster.mjs';
 import { TEASER_FORMATS, renderTeaser } from './teaser.mjs';
 import { createZip } from './zip.mjs';
 import { sessaoGeometria, avaliarGeometria, avaliarImpresso, parecer, NAO_FEITO_SEM_IA } from './qa.mjs';
+import { NAO_FEITO_ARTE } from './qaArte.mjs';
 
 const FOLDER = { web: 'site', social: 'social', projecao: 'projecao', impressos: 'impressos' };
 const sha = (d) => createHash('sha256').update(d).digest('hex');
@@ -35,7 +36,11 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
   const printed = await renderPrintPieces(pieces.filter((p) => p.format === 'print'), idPara, { foto: photo });
   const qaPecas = {};
   const svgs = new Map();
-  const sessao = qa && pieces.some((p) => p.format === 'svg') ? await (qa.sessao || sessaoGeometria)() : null;
+  // Fiscal sem navegador não derruba o kit: as peças saem marcadas "fiscal não executado" (nunca como aprovadas).
+  let fiscalErro = null;
+  const sessao = qa && pieces.some((p) => p.format === 'svg')
+    ? await (qa.sessao || sessaoGeometria)().catch((e) => { fiscalErro = String(e?.message || e).split('\n')[0].slice(0, 160); return null; })
+    : null;
   try {
     for (const p of pieces.filter((x) => x.format === 'svg')) {
       const ident = idPara(p);
@@ -47,11 +52,17 @@ export async function buildKit(input = {}, { photoResolver = resolvePhoto, now =
         svg = renderPieceSVG(p, ident, foto, { escala: base * escala });
         if (!sessao) break;
         const issues = avaliarGeometria(p, await sessao.medir(svg, p.width, p.height), ident);
+        // Fiscal da arte pronta (qaArte) na mesma página: harmonia, respiro, fontes e texto cortado. Margens já vêm da geometria.
+        if (sessao.arte) {
+          const arte = await sessao.arte(p);
+          for (const a of arte.achados) if (a.criterio !== 'margens') issues.push({ ...a, acao: /ocupa \d+% da largura|encosta em/.test(a.observado) ? 'reduzir' : null, fiscal: 'arte' });
+        }
         tentativas.push({ tentativa: t + 1, escala: Math.round(base * escala * 100) / 100, bloqueios: issues.filter((i) => i.severidade === 'BLOCKER').length, avisos: issues.filter((i) => i.severidade === 'WARNING').length });
         const corrigivel = issues.some((i) => i.severidade === 'BLOCKER' && i.acao === 'reduzir');
-        if (!corrigivel || t >= (qa.tentativas ?? 3)) { qaPecas[p.id] = parecer(issues, { checksNotPerformed: NAO_FEITO_SEM_IA, tentativas }); break; }
+        if (!corrigivel || t >= (qa.tentativas ?? 3)) { qaPecas[p.id] = parecer(issues, { checksNotPerformed: sessao.arte ? [...NAO_FEITO_SEM_IA, ...NAO_FEITO_ARTE.filter((c) => !/humana/i.test(c))] : NAO_FEITO_SEM_IA, tentativas }); break; }
         escala *= 0.88; // correção automática: tipografia 12% menor e nova avaliação
       }
+      if (qa && !sessao) qaPecas[p.id] = { status: 'fiscal_nao_executado', issues: [], erro: fiscalErro, requiresHumanReview: true };
       svgs.set(p.id, svg);
     }
   } finally { await sessao?.fechar(); }

@@ -40,6 +40,12 @@ export async function sessaoGeometria() {
         return { t: el.textContent, x: b.x, y: b.y, w: b.width, h: b.height, fs: parseFloat(el.getAttribute('font-size') || cs.fontSize), peso: Number(el.getAttribute('font-weight') || 400) };
       }));
     },
+    /** Fiscal da arte pronta (qaArte) na última peça medida: fontes, texto cortado, respiro, título largo, blocos encostados. */
+    async arte(piece) {
+      const { coletarArte, avaliarArte } = await import('./qaArte.mjs');
+      // respiro mínimo de 24 px na arte de 1080 px, medido pelo menor lado (telão 16:9 e banner não exigem 43 px)
+      return avaliarArte(await coletarArte(page, { raiz: 'svg' }), { ...piece, respiro: piece.respiro ?? 24 * Math.min(piece.width, piece.height) / piece.width });
+    },
     fechar: () => browser.close(),
   };
 }
