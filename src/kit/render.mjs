@@ -47,7 +47,7 @@ ${uri ? `<image href="${uri}" width="${W}" height="${H}" preserveAspectRatio="${
   if (piece.id === 'lower-third') {
     const barX = Math.round(W * s.l);
     const barW = Math.round(W * 0.48);
-    const barH = 164;
+    const barH = 180; // respiro ≥ 24 px entre marca, título e data (fiscal de harmonia)
     const barY = Math.round(H * (1 - s.b) - barH);
     const ev = [identity.evento.data, identity.evento.local].filter(Boolean).join('  •  ');
     const titleText = wrap(identity.headlines.hero, 32, 1)[0];
@@ -58,7 +58,7 @@ ${uri ? `<image href="${uri}" width="${W}" height="${H}" preserveAspectRatio="${
 <rect x="${barX + 40}" y="${barY + 24}" width="180" height="28" rx="14" fill="${c.primary}"/>
 <text x="${barX + 130}" y="${barY + 43}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="800" font-size="16" letter-spacing="2" fill="${c.onPrimary}">${escapeXML(identity.marca.toUpperCase().slice(0, 14))}</text>
 <text x="${barX + 40}" y="${barY + 100}" font-family="${escapeXML(font)}" font-weight="${identity.kit.typography.weightDisplay}" font-size="40" fill="${c.text}">${escapeXML(titleText)}</text>
-<text x="${barX + 40}" y="${barY + 138}" font-family="${escapeXML(font)}" font-weight="600" font-size="24" fill="${c.muted}">${escapeXML(subText)}</text>
+<text x="${barX + 40}" y="${barY + 154}" font-family="${escapeXML(font)}" font-weight="600" font-size="24" fill="${c.muted}">${escapeXML(subText)}</text>
 </svg>\n`;
   }
 
@@ -73,7 +73,7 @@ ${uri ? `<image href="${uri}" width="${W}" height="${H}" preserveAspectRatio="${
 <text x="${cx}" y="${Math.round(y0 + 53)}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="800" font-size="22" letter-spacing="4" fill="${c.accent}">SEJA BEM-VINDO · ${escapeXML(identity.marca.toUpperCase().slice(0, 16))}</text>
 ${titleSvg}
 <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" rx="28" fill="${c.surface}" fill-opacity=".92" stroke="${c.primary}" stroke-width="3"/>
-<text x="${cx}" y="${boxY + 52}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="700" font-size="20" letter-spacing="4" fill="${c.accent}">COMEÇAMOS EM BREVE</text>
+<text x="${cx}" y="${boxY + 44}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="700" font-size="20" letter-spacing="4" fill="${c.accent}">COMEÇAMOS EM BREVE</text>
 <text x="${cx}" y="${boxY + 148}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="800" font-size="96" letter-spacing="6" fill="${c.text}">05:00</text>
 <text x="${cx}" y="${Math.round(y1 - 36)}" text-anchor="middle" font-family="${escapeXML(font)}" font-weight="600" font-size="28" fill="${c.muted}">${escapeXML(cortarEmPalavra(ev || identity.headlines.subtitulo, 64))}</text>
 </svg>\n`;
@@ -102,12 +102,13 @@ ${titleSvg}
   const fotoBaixo = layout === 'editorial' && Boolean(uri); // editorial com foto: texto no alto, foto no meio, dados embaixo
 
   // Monta o bloco de texto para um corpo máximo; reduz até caber na zona da disposição.
+  const respiro = Math.round(16 * Math.min(W, H) / 1080); // folga extra título → apoio (mínimo do fiscal: 24 px em 1080)
   const montar = (sizeMax) => {
     const T = ajustarTexto(heroTxt, { largura: cw, max: layout === 'editorial' && !uri ? Math.round(sizeMax * 1.3) : sizeMax, min: Math.round(sizeMax * 0.55), maxLinhas: wide ? 3 : 4, bold: true, fator: (fonteArte?.fator || 1.06) * (est?.caixaAlta ? 1.12 : 1) });
     const size = T.corpo, lh = size * (fTitulo.includes('Playfair') ? 1.1 : 1.15), blockH = T.linhas.length * lh;
     const subMax = Math.round(sizeMax * 0.38);
     const S = ajustarTexto(subTxt, { largura: cw, max: subMax, min: Math.max(14, Math.round(subMax * 0.7)), maxLinhas: 3 });
-    const subH = S.linhas.length ? S.corpo * 1.4 + (S.linhas.length - 1) * S.corpo * 1.35 + S.corpo * 0.3 : 0;
+    const subH = S.linhas.length ? respiro + S.corpo * 1.4 + (S.linhas.length - 1) * S.corpo * 1.35 + S.corpo * 0.3 : 0;
     const evMax = Math.round(sizeMax * 0.34);
     const E = ajustarTexto(evTxt, { largura: cw, max: evMax, min: Math.max(14, Math.round(evMax * 0.75)), maxLinhas: 2, bold: true });
     const evTopo = E.linhas.length ? y1 - E.corpo * 0.2 - (E.linhas.length - 1) * E.corpo * 1.25 - E.corpo : y1;
@@ -139,7 +140,7 @@ ${titleSvg}
   const cta = temCta
     ? `<rect x="${px(bx)}" y="${px(by)}" width="${px(bw)}" height="${px(bh)}" rx="${px(layout === 'editorial' ? 6 : bh / 2)}" fill="${c.primary}"/><text x="${px(bx + bw / 2)}" y="${px(by + bh / 2 + C.corpo * 0.36)}" text-anchor="middle" font-family="${escapeXML(fTexto)}" font-weight="800" font-size="${C.corpo}" fill="${c.onPrimary}">${escapeXML(C.linhas[0] || '')}</text>`
     : '';
-  const sub = S.linhas.map((l, i) => `<text x="${px(tx)}"${anc} y="${px(ty + blockH + extra + S.corpo * 1.4 + i * S.corpo * 1.35)}" font-family="${escapeXML(fTexto)}" font-size="${S.corpo}" fill="${c.muted}">${escapeXML(l)}</text>`).join('');
+  const sub = S.linhas.map((l, i) => `<text x="${px(tx)}"${anc} y="${px(ty + blockH + extra + respiro + S.corpo * 1.4 + i * S.corpo * 1.35)}" font-family="${escapeXML(fTexto)}" font-size="${S.corpo}" fill="${c.muted}">${escapeXML(l)}</text>`).join('');
   const title = T.linhas.map((l, i) => `<text x="${px(tx)}"${anc} y="${px(ty + size + i * lh)}" font-family="${escapeXML(fTitulo)}" font-weight="${peso}" font-size="${size}" fill="${c.text}">${escapeXML(l)}</text>`).join('');
   const filete = (x, y, w) => `<rect x="${px(x)}" y="${px(y)}" width="${px(w)}" height="${Math.max(4, Math.round(size * 0.08))}" fill="${c.accent}"/>`;
   const rule = layout === 'editorial' ? filete(x0, ty + blockH + size * 0.28, size * 1.8)

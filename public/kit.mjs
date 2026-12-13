@@ -168,6 +168,35 @@ $('k-validar').addEventListener('click', async () => {
   }
 });
 
+/** Parecer do fiscal de qualidade por peça (geometria + arte pronta). Texto só por textContent. */
+function mostrarFiscal(st, cabecalho) {
+  if (!cabecalho) return;
+  let pecas;
+  try { pecas = JSON.parse(decodeURIComponent(cabecalho)); } catch { return; }
+  if (!Array.isArray(pecas) || !pecas.length) return;
+  const reprovadas = pecas.filter((p) => p.status === 'reprovada_qa');
+  const semFiscal = pecas.filter((p) => p.status === 'fiscal_nao_executado');
+  const box = document.createElement('div');
+  box.className = 'k-fiscal';
+  const titulo = document.createElement('p');
+  titulo.textContent = semFiscal.length
+    ? `Fiscal de qualidade não rodou em ${semFiscal.length} peça(s) (navegador indisponível no servidor). Confira tudo à mão.`
+    : reprovadas.length
+      ? `Fiscal de qualidade: ${reprovadas.length} de ${pecas.length} peça(s) reprovada(s). Corrija antes de entregar:`
+      : `Fiscal de qualidade: ${pecas.length} peça(s) sem bloqueio. A conferência humana no celular continua obrigatória.`;
+  box.append(titulo);
+  if (reprovadas.length) {
+    const ul = document.createElement('ul');
+    for (const p of reprovadas) {
+      const li = document.createElement('li');
+      li.textContent = `${p.id}: ${(p.motivos || []).join(' · ') || 'ver manifesto.json no ZIP'}`;
+      ul.append(li);
+    }
+    box.append(ul);
+  }
+  st.append(box);
+}
+
 $('k-gerar').addEventListener('click', async () => {
   const btn = $('k-gerar');
   const pieces = [...document.querySelectorAll('#k-pecas input:checked')].map((c) => c.value);
@@ -197,6 +226,7 @@ $('k-gerar').addEventListener('click', async () => {
       link.style.marginLeft = '8px';
       st.append(link);
     }
+    mostrarFiscal(st, r.headers.get('X-Kit-Fiscal'));
     void carregarHistorico();
   } catch {
     st.textContent = 'Erro de rede ao gerar o lote. Tente novamente.';

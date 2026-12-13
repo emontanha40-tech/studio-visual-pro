@@ -49,8 +49,22 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
       }
       porEl.get(el) && (porEl.get(el).txt += n.textContent.trim() + ' ');
     }
+    // SVG (peças do kit): cada linha é um <text>; linhas seguidas com mesmo x, alinhamento, corpo, peso e cor = um parágrafo só
+    const linhaSvg = new Map();
+    let ant = null;
+    for (const tx of root.querySelectorAll('text')) {
+      const fs = parseFloat(tx.getAttribute('font-size') || getComputedStyle(tx).fontSize);
+      const chave = ['x', 'text-anchor', 'font-size', 'font-weight', 'fill', 'font-family'].map((a) => tx.getAttribute(a) || '').join('|');
+      const y = parseFloat(tx.getAttribute('y'));
+      const mesmo = ant && ant.chave === chave && y > ant.y && y - ant.y <= 1.6 * fs;
+      linhaSvg.set(tx, mesmo ? ant.cabeca : tx);
+      ant = { chave, y, cabeca: linhaSvg.get(tx) };
+    }
     // bloco = ancestral mais próximo com posição absoluta (agrupa "Pr. Eduardo <em>&</em> Tainá" num bloco só)
-    const bloco = (el) => { let e = el; while (e && e !== root) { const p = getComputedStyle(e).position; if (p === 'absolute' || p === 'fixed') return e; e = e.parentElement; } return el; };
+    const bloco = (el) => {
+      const tx = el.closest && el.closest('text'); if (tx && linhaSvg.has(tx)) return linhaSvg.get(tx);
+      let e = el; while (e && e !== root) { const p = getComputedStyle(e).position; if (p === 'absolute' || p === 'fixed') return e; e = e.parentElement; } return el;
+    };
     const ids = new Map(); let seq = 0;
     for (const [el, c] of porEl) {
       const b = bloco(el); if (!ids.has(b)) ids.set(b, seq++);
@@ -92,7 +106,8 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
         if (x < R.left || x >= R.right || y < R.top || y >= R.bottom) continue;
         const topo = document.elementFromPoint(x, y);
         if (!topo || topo === el || el.contains(topo) || topo.contains(el) || topo.hasAttribute('data-pessoa')) continue;
-        coberto++; cobertoPor = cobertoPor || (topo.className || topo.tagName).toString().slice(0, 30);
+        if (bloco(topo) === b) continue; // outra linha do mesmo parágrafo (SVG: entrelinha justa) não cobre o texto
+        coberto++; cobertoPor = cobertoPor || (topo.getAttribute('class') || topo.tagName).toString().slice(0, 30);
       }
       // caixa/moldura atrás do texto (fundo, borda ou sombra no próprio elemento ou até o bloco): regra do visual limpo
       let caixa = '';
@@ -102,7 +117,7 @@ export async function coletarArte(page, { raiz = 'body' } = {}) {
         const clipTexto = /\btext\b/.test(cs.webkitBackgroundClip || '') || /\btext\b/.test(cs.backgroundClip || '');
         const fundo = (!clipTexto && cs.backgroundImage !== 'none') || (() => { const m = cs.backgroundColor.match(/[\d.]+/g); return m && (m.length < 4 || +m[3] > 0.05) && cs.backgroundColor !== 'transparent'; })();
         const borda = ['Top', 'Right', 'Bottom', 'Left'].some((l) => parseFloat(cs['border' + l + 'Width']) > 0 && cs['border' + l + 'Style'] !== 'none');
-        if (fundo || borda || cs.boxShadow !== 'none') { caixa = (e.className || e.tagName).toString().slice(0, 30); break; }
+        if (fundo || borda || cs.boxShadow !== 'none') { caixa = (e.getAttribute('class') || e.tagName).toString().slice(0, 30); break; }
         if (e === b) break;
       }
       // letra com degradê (background-clip:text) só é pintada dentro da caixa do elemento: o que passa dela some (ponto do i, til, topo do d)

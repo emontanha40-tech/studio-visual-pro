@@ -198,6 +198,18 @@ export function getProvidersStatus(env = process.env) {
   };
 }
 
+/** Resumo do fiscal do kit para a tela (cabeçalho ASCII): por peça, status e até 2 motivos de bloqueio. */
+export function resumoFiscal(qa) {
+  const pecas = Object.entries(qa).map(([id, q]) => ({
+    id, status: q.status,
+    motivos: (q.issues || []).filter((i) => i.severidade === 'BLOCKER').slice(0, 2).map((i) => String(i.observado).slice(0, 120)),
+    avisos: (q.issues || []).filter((i) => i.severidade === 'WARNING').length,
+  }));
+  let txt = encodeURIComponent(JSON.stringify(pecas));
+  while (txt.length > 6000 && pecas.some((p) => p.motivos.length)) { pecas.find((p) => p.motivos.length).motivos.pop(); txt = encodeURIComponent(JSON.stringify(pecas)); }
+  return txt;
+}
+
 /**
  * @param {{ lerAcervo?: typeof carregarAcervo, campaignQueue?: CampaignQueue | null, extraAllowedHosts?: string[], projectStore?: ReturnType<typeof openProjectStore> | null, styleStore?: ReturnType<typeof openStyleStore> | null, kitHistoryStore?: ReturnType<typeof openKitHistoryStore> | null, kitDeps?: Record<string, any>, env?: NodeJS.ProcessEnv | Record<string, string | undefined> }} [options]
  */
@@ -409,7 +421,9 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
     if (req.method === 'POST' && pathname === '/api/kit/build') {
       try {
         const rawBody = await readJsonBody(req);
-        const { zip, manifest, identity, publishedSite } = await buildKit(enrichPreset(rawBody), { ...(kitDeps.rasterizer && { rasterizer: kitDeps.rasterizer }), ...(kitDeps.renderTeaser && { teaserRenderer: kitDeps.renderTeaser }), ...(kitDeps.photoResolver && { photoResolver: kitDeps.photoResolver }) });
+        // Fiscal de qualidade (geometria + arte pronta) ligado por padrão; SVP_KIT_FISCAL=0 desliga.
+        const fiscal = 'qa' in kitDeps ? kitDeps.qa : (env.SVP_KIT_FISCAL === '0' ? null : {});
+        const { zip, manifest, identity, publishedSite } = await buildKit(enrichPreset(rawBody), { ...(kitDeps.rasterizer && { rasterizer: kitDeps.rasterizer }), ...(kitDeps.renderTeaser && { teaserRenderer: kitDeps.renderTeaser }), ...(kitDeps.photoResolver && { photoResolver: kitDeps.photoResolver }), qa: fiscal });
         const batchId = `lote-${randomUUID().slice(0, 8)}`;
         const slug = createBatchSlug(identity.marca, batchId);
         let liveUrl = null;
@@ -446,6 +460,7 @@ export function createServer({ lerAcervo = carregarAcervo, campaignQueue = null,
           'X-Content-Type-Options': 'nosniff',
         };
         if (liveUrl) headers['X-Kit-Live-Url'] = liveUrl;
+        if (manifest.qa) headers['X-Kit-Fiscal'] = resumoFiscal(manifest.qa);
         res.writeHead(200, headers);
         res.end(zip);
       } catch (err) {

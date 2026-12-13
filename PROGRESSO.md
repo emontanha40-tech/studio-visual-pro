@@ -510,3 +510,17 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificado: `/`, `/kit`, `/estilo`, `/showcase`, `/time` HTTP 200 em 100.82.176.70:4173; journal sem erros (só o aviso do SQLite experimental); 4180, 4181 e 4198 seguem ouvindo; portal, 8787 e chaves intocados; nenhuma geração paga.
 - Limitação: sem revisão independente nem homologação humana das telas novas.
 - Como voltar: `git switch --detach e9fc359` (ou `main`), `npm ci`, `systemctl --user restart studio-visual-pro`; dados em `~/workspaces/backups-svp-producao-2026-12-13/`.
+
+## Fiscal de qualidade ligado no /kit (2026-12-13)
+- Objetivo: pedido do proprietário: ligar o fiscal de qualidade na tela `/kit`.
+- Achado: a rota `/api/kit/build` (tela /kit) chamava o kit SEM o fiscal geométrico; só o Slides PRO ligava.
+- Mudanças:
+  - `server.mjs`: fiscal ligado por padrão na rota (`SVP_KIT_FISCAL=0` desliga) e parecer no cabeçalho `X-Kit-Fiscal` (`resumoFiscal`).
+  - `src/kit/qa.mjs`: `sessao.arte(peca)` roda o fiscal da arte pronta na mesma página, com respiro pelo menor lado.
+  - `src/kit/qaArte.mjs`: parágrafo de SVG (linhas seguidas do mesmo estilo) vira um bloco; linha do mesmo parágrafo não conta como "coberto".
+  - `src/kit/batch.mjs`: achados da arte entram no parecer da peça; sem navegador, a peça sai `fiscal_nao_executado`.
+  - `src/kit/render.mjs`: respiro entre título e apoio nas peças principais; lower-third mais alto (data longe do título); "COMEÇAMOS EM BREVE" afastado do relógio.
+  - `public/kit.{html,mjs}`, `public/style.css`: parecer por peça na tela; §7.2 de `docs/REGRAS-SLIDES-PRO.md`.
+- Verificações: `npm run check` OK; suíte 262/262 (5 testes novos em `tests/kitFiscal.test.mjs`); amostra de 36 peças (4 disposições × 3 fontes × feed/story/WhatsApp, com foto e texto longo) e 2 kits completos sem bloqueio; tela /kit no Chromium em 1440 e 390 px gerou o ZIP e mostrou o parecer, sem erro no console e sem estouro.
+- Limitações: formas do SVG (pílula) não contam como caixa: no telão de boas-vindas, "SEJA BEM-VINDO · <MARCA>" passa da pílula com marca longa e o fiscal não pega; contraste e ortografia não medidos; o fiscal soma ~1 s por peça; não publicado no 4173.
+- Próximo passo: o proprietário gera um kit em /kit e confere as peças no celular; depois publicar.
