@@ -474,3 +474,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Objetivo: levar ao `main` os 9 commits da branch `claude/slides-pro-habilidades` feitos depois do PR #4: pessoa recortada, recorte de estúdio e do Canva, fiscal da arte e Modelo de arte aprovado 1.
 - Feito: PR #6 aberto sem merge, por autorização do proprietário.
 - Pendente: revisão do proprietário antes do merge; suíte completa não rodada de novo nesta branch; fiscal ainda fora do `/kit`; homologação humana.
+## PR #6 juntado ao main (2026-12-13)
+- Por ordem do proprietário. O PR tinha conflito só no `PROGRESSO.md` (o `main` recebeu os trabalhos do servidor); resolvido mantendo os dois lados.
+- Verificado antes do merge, com o `main` junto: `npm run check` OK e 253/253 testes. Merge `aeac488`.
+- Não feito: publicar na 4173 (o servidor precisa atualizar e reiniciar; esta sessão de nuvem não alcança o Lightsail) e homologação humana.
+- Pendente: ligar `qaArte` ao `/kit` (o kit tem o fiscal próprio do servidor); conferir no servidor o estado real das chaves (Gemini/Anthropic) e do hub (40 agentes, só leitura).
