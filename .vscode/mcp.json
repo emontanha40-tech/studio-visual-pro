@@ -1,0 +1,28 @@
+{
+  "servers": {
+    "shadcn": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/mcp-ui.mjs",
+        "shadcn"
+      ]
+    },
+    "magicui": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/mcp-ui.mjs",
+        "magicui"
+      ]
+    },
+    "aceternity": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/scripts/mcp-ui.mjs",
+        "aceternity"
+      ]
+    }
+  }
+}

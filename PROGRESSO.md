@@ -496,3 +496,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
   `shadcn@4.24.1` (registros @aceternity e @magicui), `@magicuidesign/mcp@2.1.1` (oficial) e `aceternityui-mcp@1.0.2` (comunitário).
 - Testados no container: os três iniciam e listam ferramentas (7, 3 e 5). Busca real nos sites não testada aqui (rede do container).
 - Continuam só no bloco web: nada na raiz do SVP nem no servidor 4173.
+
+## 2026-12-13 — MCPs de interface no projeto inteiro
+- `scripts/mcp-ui.mjs` abre shadcn, Magic UI e Aceternity UI dentro de `blocos/web` (o `--cwd` do shadcn é ignorado pelas ferramentas, por isso o lançador).
+- Ligados em: Claude Code (`.mcp.json` na raiz), VS Code/Copilot (`.vscode/mcp.json`), OpenCode (`opencode.json`) e Gemini CLI (`.gemini/settings.json`).
+- Testado pela raiz: 7, 3 e 5 ferramentas; o shadcn enxerga @shadcn, @aceternity e @magicui. Nenhuma dependência na raiz.
