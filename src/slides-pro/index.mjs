@@ -139,7 +139,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
   for (const s of roteiro.slides) {
     if (!restantes || !s.imagemIa || s.midia !== undefined) continue;
     try {
-      const im = await gerarImagem(comEstilo(s.imagemIa), { env, fetchImpl: deps.fetchImpl });
+      const im = await gerarImagem(comEstilo(s.imagemIa), { env, fetchImpl: deps.fetchImpl, medidor, etapa: 'imagem-slide' });
       midias.push(await salvarImagemIa(im.bytes, dir, `ia-${midias.length}`));
       s.midia = midias.length - 1; s.cena = 'foto'; restantes--;
       rastro.imagens = (rastro.imagens || 0) + 1;
@@ -196,7 +196,7 @@ export async function gerarApresentacao(entrada, deps = {}) {
       const querFoto = b.kit.pecas.some((id) => !['slide-fundo', 'screen'].includes(id));
       if (!fotoCliente && querFoto && limiteImagens(env) > 0) { // sem foto do cliente: imagem por IA, vertical para as artes
         try {
-          const im = await gerarImagem(comEstilo(capa.imagemIa || `cenário que represente o tema: ${b.tema}`), { env, fetchImpl: deps.fetchImpl, proporcao: '4:5' });
+          const im = await gerarImagem(comEstilo(capa.imagemIa || `cenário que represente o tema: ${b.tema}`), { env, fetchImpl: deps.fetchImpl, proporcao: '4:5', medidor, etapa: 'imagem-capa' });
           fotoCliente = { bytes: im.bytes, mime: im.mime, source: 'ia', credit: 'Imagem criada por IA' };
           fotoPath = path.join(dir, im.mime === 'image/png' ? 'foto-ia.png' : 'foto-ia.jpg');
           await writeFile(fotoPath, im.bytes);
