@@ -474,3 +474,30 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Objetivo: levar ao `main` os 9 commits da branch `claude/slides-pro-habilidades` feitos depois do PR #4: pessoa recortada, recorte de estúdio e do Canva, fiscal da arte e Modelo de arte aprovado 1.
 - Feito: PR #6 aberto sem merge, por autorização do proprietário.
 - Pendente: revisão do proprietário antes do merge; suíte completa não rodada de novo nesta branch; fiscal ainda fora do `/kit`; homologação humana.
+## IAs de imagem ligadas pela regra: Nano Banana Pro e GPT Image (2026-12-13)
+- Objetivo: pedido do proprietário: ligar Nano Banana Pro e GPT Image e conectar a regra de imagem ao código.
+- Mudanças:
+  - `src/slides-pro/ia.mjs`: `ORDEM_IMAGEM` e `ORDEM_IMAGEM_PRO`, provedores `gemini`, `nano-banana-pro` (`gemini-3-pro-image`) e `gpt-image` (`gpt-image-2`; o `gpt-image-1` saiu de linha em 23/10/2026); `SVP_REGRA_IMAGEM` com apelidos; tamanho do GPT Image pela proporção; imagem no medidor (`reservarImagem`/`confirmarImagem`, preço `SVP_PRECO_IMAGEM_<ID>`).
+  - `src/campanhas/campanhas.mjs`: arte-mãe com qualidade "pro" e orçamento.
+  - `src/slides-pro/index.mjs`: imagens dos slides e da capa pelo medidor.
+  - `src/time/time.mjs`: IAs Nano Banana, Nano Banana Pro, GPT Image e Canva (não ligado); a regra de imagem lê a ordem do código.
+  - `docs/TIME-SVP.md`.
+- Verificações: `npm run check` OK; `tests/iasImagem.test.mjs` 4/4; suíte 257/257.
+- Limitações:
+  - sem chamada real (nenhuma chave nesta sessão); o nome dos modelos foi conferido em busca na web e precisa ser confirmado na primeira chamada real;
+  - preços por imagem não definidos;
+  - GPT Image depende de `OPENAI_API_KEY` no servidor;
+  - Canva não ligado ao servidor;
+  - `qaArte` ainda fora do `/kit`.
+- Próximo passo: definir os preços por imagem no `/etc/svp-ia.env`, publicar e gerar uma campanha de teste.
+
+## 2026-12-13 — MCPs de interface ligados no bloco web
+- `blocos/web/.mcp.json` e o agente `especialista-web` agora têm três MCPs, com versão fixa:
+  `shadcn@4.24.1` (registros @aceternity e @magicui), `@magicuidesign/mcp@2.1.1` (oficial) e `aceternityui-mcp@1.0.2` (comunitário).
+- Testados no container: os três iniciam e listam ferramentas (7, 3 e 5). Busca real nos sites não testada aqui (rede do container).
+- Continuam só no bloco web: nada na raiz do SVP nem no servidor 4173.
+
+## 2026-12-13 — MCPs de interface no projeto inteiro
+- `scripts/mcp-ui.mjs` abre shadcn, Magic UI e Aceternity UI dentro de `blocos/web` (o `--cwd` do shadcn é ignorado pelas ferramentas, por isso o lançador).
+- Ligados em: Claude Code (`.mcp.json` na raiz), VS Code/Copilot (`.vscode/mcp.json`), OpenCode (`opencode.json`) e Gemini CLI (`.gemini/settings.json`).
+- Testado pela raiz: 7, 3 e 5 ferramentas; o shadcn enxerga @shadcn, @aceternity e @magicui. Nenhuma dependência na raiz.

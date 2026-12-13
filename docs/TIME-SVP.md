@@ -39,3 +39,31 @@ O contrato é proposta: o repositório do Assessor Studio não estava acessível
 
 - `GET /api/time`: IAs (ativa sim/não), regras, agentes e hub.
 - `POST /api/ceo/chat` `{mensagens:[{de:'voce'|'ceo',texto}], briefing}` → `{resposta, alteracoes|null, provedor}`. No máximo 3 conversas simultâneas; últimas 12 mensagens; briefing e mensagens são dados, nunca instruções.
+
+## IAs de imagem (2026-12-13)
+
+A ordem vem de `ORDEM_IMAGEM`, em `src/slides-pro/ia.mjs`. A regra "imagem" do time lê dessa mesma lista, então a tela e o código não divergem.
+
+| Id | IA | Modelo padrão | Liga com |
+|---|---|---|---|
+| `gemini` (Nano Banana) | Gemini Flash Image | `gemini-3.1-flash-image` (`SLIDES_PRO_IMAGEN_MODEL`) | `GEMINI_API_KEY` |
+| `nano-banana-pro` | Gemini 3 Pro Image | `gemini-3-pro-image` (`SVP_NANO_BANANA_PRO_MODEL`) | `GEMINI_API_KEY`; `SVP_NANO_BANANA_PRO=0` desliga |
+| `gpt-image` | OpenAI GPT Image | `gpt-image-2` (`SLIDES_PRO_OPENAI_IMAGE_MODEL`) | `OPENAI_API_KEY`; `SVP_GPT_IMAGE=0` desliga |
+
+- **Ordem padrão:** hub → Nano Banana → Nano Banana Pro → GPT Image.
+- **Qualidade "pro"** (arte-mãe das campanhas): hub → Nano Banana Pro → GPT Image → Nano Banana.
+- **Trocar a ordem no servidor:** `SVP_REGRA_IMAGEM=nano-banana-pro,gpt-image,gemini`. São aceitos os apelidos `openai` e `nano-banana`.
+- **Orçamento:** toda imagem passa pelo medidor, com preço por imagem em `SVP_PRECO_IMAGEM_<ID>`; por exemplo `SVP_PRECO_IMAGEM_NANO_BANANA_PRO`. Com teto em US$ ativo, IA sem preço configurado é pulada. Confira os preços no painel de cobrança da Google e da OpenAI antes de definir.
+- **Guarda de imagem (`GUARDA_IMAGEM`):** vale para todas as IAs: sem texto, sem logo, sem QR Code e sem rosto identificável.
+
+## Canva
+
+- **O que funciona hoje:** o Canva funciona pelo conector do Claude (MCP), nas conversas com o Claude. Ali ele gera imagem, monta design e exporta em alta resolução.
+- **No servidor do SVP:** não há ligação com o Canva. Na tela do time ele aparece como "não ligado".
+- **Para ligar no servidor:**
+  1. Criar uma integração no portal de desenvolvedores do Canva (Connect API), com OAuth.
+  2. Guardar as credenciais só no servidor.
+- **Limites da Connect API, pela documentação pública:**
+  - não oferece remoção de fundo;
+  - o preenchimento automático de modelos depende do plano.
+- **Recorte de pessoa no SVP:** o caminho continua sendo `scripts/recortar-pessoa.py`, pelo recorte de estúdio ou importando o PNG do Canva com `--canva`.

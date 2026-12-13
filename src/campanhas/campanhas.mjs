@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { CAMPANHAS, campanhaPorId, ESTILOS, FORMATOS } from './catalogo.mjs';
-import { gerarImagem } from '../slides-pro/ia.mjs';
+import { gerarImagem, criarMedidor } from '../slides-pro/ia.mjs';
 import { createZip } from '../kit/zip.mjs';
 import { quemE } from '../clientes/iasd.mjs';
 import { assinaturaOficial, temLogoOficial, temLogoDepartamento } from '../cerebro/logo-oficial.mjs';
@@ -73,8 +73,10 @@ export async function gerarArte(id, { dir, env = process.env, gerar = gerarImage
   const total = (await Promise.all(CAMPANHAS.map((x) => versoes(dir, x.id)))).reduce((s, v) => s + v.length, 0);
   if (total >= limite) throw erro(`Limite de ${limite} artes geradas atingido (controle de custo).`, 429);
   const n = (await versoes(dir, id)).at(-1) + 1 || 1;
-  const alta = await gerar(`${c.cena}; acabamento pictórico de cartaz; metade de cima calma e ampla para o título`, { env, proporcao: '9:16' });
-  const larga = await gerar(`${c.cena}; acabamento pictórico de cartaz; assunto à esquerda, direita calma para o título`, { env, proporcao: '16:9' });
+  // Arte-mãe é a peça mais vista: vai primeiro ao Nano Banana Pro / GPT Image (qualidade 'pro'), sempre pelo orçamento.
+  const medidor = criarMedidor(env);
+  const alta = await gerar(`${c.cena}; acabamento pictórico de cartaz; metade de cima calma e ampla para o título`, { env, proporcao: '9:16', qualidade: 'pro', medidor, etapa: 'campanha-alta' });
+  const larga = await gerar(`${c.cena}; acabamento pictórico de cartaz; assunto à esquerda, direita calma para o título`, { env, proporcao: '16:9', qualidade: 'pro', medidor, etapa: 'campanha-larga' });
   await mkdir(path.join(dir, id), { recursive: true });
   await writeFile(path.join(dir, id, `v${n}-larga`), larga.bytes);
   await writeFile(path.join(dir, id, `v${n}-alta`), alta.bytes); // por último: só aparece quando o par está completo

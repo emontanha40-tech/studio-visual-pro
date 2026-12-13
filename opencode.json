@@ -4,5 +4,34 @@
     "PROGRESSO.md",
     "docs/ROTINA-TRABALHO.md",
     "docs/CONTEXTO-AGENTES.md"
-  ]
+  ],
+  "mcp": {
+    "shadcn": {
+      "type": "local",
+      "command": [
+        "node",
+        "scripts/mcp-ui.mjs",
+        "shadcn"
+      ],
+      "enabled": true
+    },
+    "magicui": {
+      "type": "local",
+      "command": [
+        "node",
+        "scripts/mcp-ui.mjs",
+        "magicui"
+      ],
+      "enabled": true
+    },
+    "aceternity": {
+      "type": "local",
+      "command": [
+        "node",
+        "scripts/mcp-ui.mjs",
+        "aceternity"
+      ],
+      "enabled": true
+    }
+  }
 }

@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "shadcn": {
+      "command": "node",
+      "args": [
+        "scripts/mcp-ui.mjs",
+        "shadcn"
+      ]
+    },
+    "magicui": {
+      "command": "node",
+      "args": [
+        "scripts/mcp-ui.mjs",
+        "magicui"
+      ]
+    },
+    "aceternity": {
+      "command": "node",
+      "args": [
+        "scripts/mcp-ui.mjs",
+        "aceternity"
+      ]
+    }
+  }
+}

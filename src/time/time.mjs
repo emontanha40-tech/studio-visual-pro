@@ -2,7 +2,7 @@
 // e o hub do Assessor Studio (CEO + agentes) quando conectado por MCP. Fonte única: o planner, o kit e o chat
 // do CEO leem a ordem daqui. Nada aqui guarda ou mostra chaves: só se a variável existe no servidor.
 import { z } from 'zod';
-import { clienteMcp, mcpConfigurado, criarClientesTexto, criarMedidor, provedoresTexto } from '../slides-pro/ia.mjs';
+import { clienteMcp, mcpConfigurado, criarClientesTexto, criarMedidor, provedoresTexto, provedoresImagem, ORDEM_IMAGEM } from '../slides-pro/ia.mjs';
 
 const has = (v) => Boolean(v && String(v).trim());
 
@@ -12,6 +12,10 @@ export const IAS = [
   { id: 'anthropic', nome: 'Claude', tipo: 'texto', env: 'ANTHROPIC_API_KEY', papel: 'Diretor: roteiro slide a slide, direção de arte, textos do kit, revisão fina e chat.' },
   { id: 'gemini', nome: 'Gemini', tipo: 'texto · visão · áudio', env: 'GEMINI_API_KEY', papel: 'Engenheiro de prompt (IA 1 do modelo base 1): lê áudio, vídeo e prints e escreve o prompt base; QA visual.' },
   { id: 'openai', nome: 'ChatGPT (GPT)', tipo: 'texto · áudio', env: 'OPENAI_API_KEY', papel: 'Reserva de texto e transcrição de áudio.' },
+  { id: 'nano-banana', nome: 'Nano Banana (Gemini Flash Image)', tipo: 'imagem', env: 'GEMINI_API_KEY', papel: 'Imagem rápida e barata: fundos e cenas das peças e slides, sem texto, sem logo e sem rosto real.' },
+  { id: 'nano-banana-pro', nome: 'Nano Banana Pro (Gemini 3 Pro Image)', tipo: 'imagem', env: 'GEMINI_API_KEY', papel: 'Imagem de alta qualidade para a arte-mãe das campanhas e capas; mais cara, sempre pelo orçamento.' },
+  { id: 'gpt-image', nome: 'GPT Image (OpenAI)', tipo: 'imagem', env: 'OPENAI_API_KEY', papel: 'Reserva de imagem de alta qualidade; liga quando houver OPENAI_API_KEY no servidor.' },
+  { id: 'canva', nome: 'Canva (conector do Claude)', tipo: 'design · imagem', env: 'SVP_CANVA_CONNECT', papel: 'Hoje só pelo Claude (MCP): gerar imagem, remover fundo, montar e exportar designs. O servidor do SVP ainda não chama o Canva sozinho.' },
   { id: 'fal-flux', nome: 'Flux Pro 1.1 (fal.ai)', tipo: 'imagem', env: 'FAL_KEY', papel: 'Fundos e cenas sem texto, sem logo e sem rosto real.' },
   { id: 'fal-imagen', nome: 'Imagen 3 (fal.ai)', tipo: 'imagem', env: 'FAL_KEY', papel: 'Reserva de imagem fotográfica de ambiente.' },
   { id: 'fal-ideogram', nome: 'Ideogram v2 (fal.ai)', tipo: 'imagem', env: 'FAL_KEY', papel: 'Texturas e grafismos; nunca nomes, datas, logos ou QR Codes na imagem.' },
@@ -28,7 +32,7 @@ export const REGRAS = [
   { atividade: 'roteiro', nome: 'Roteiro slide a slide e direção de arte', ordem: ['ceo', 'anthropic', 'openai', 'gemini'], motivo: 'Claude segue regras longas e esquema JSON com menos desvio; foi a IA 2 do modelo base 1.' },
   { atividade: 'kit', nome: 'Textos e composição do kit', ordem: ['ceo', 'anthropic', 'openai', 'gemini'], motivo: 'Mesma IA do roteiro: a mensagem das peças continua a da apresentação.' },
   { atividade: 'audio', nome: 'Transcrição de áudio', ordem: ['ceo', 'openai', 'gemini'], motivo: 'Transcrição em pt-BR com pontuação; Gemini como reserva.' },
-  { atividade: 'imagem', nome: 'Fundos e cenas por IA', ordem: ['ceo', 'fal-flux', 'fal-imagen', 'gemini', 'openai'], motivo: 'Só fundos sem texto, sem logo e sem rosto real; tudo com orçamento e limite por geração.' },
+  { atividade: 'imagem', nome: 'Fundos e cenas por IA', ordem: ORDEM_IMAGEM.map((n) => (n === 'gemini' ? 'nano-banana' : n)), motivo: 'Só fundos sem texto, sem logo e sem rosto real; tudo com orçamento e limite por geração.' },
   { atividade: 'qa', nome: 'Conferência visual (QA)', ordem: ['gemini', 'anthropic'], motivo: 'Visão computacional para conferir contraste, corte e legibilidade; não substitui a homologação humana.' },
   { atividade: 'video', nome: 'Takes de vídeo por IA', ordem: ['fal-kling'], motivo: 'Opcional e pago: só com orçamento definido. Telão animado, teaser e temporizador são feitos pelo motor, sem IA.' },
   { atividade: 'chat', nome: 'Chat do CEO', ordem: ['ceo', 'anthropic', 'gemini', 'openai'], motivo: 'O CEO conversa com todo o time; sem hub, Claude atende como CEO do SVP.' },
@@ -46,7 +50,7 @@ export const AGENTES = [
   { id: 'qa-visual', nome: 'QA visual', atividade: 'qa', papel: 'Mede cada peça do kit (área segura, colisão, corpo, repetição) e, com orçamento, pede nota de diretor de arte à IA de visão; corrige o que sabe e nunca libera sozinho.', codigo: 'src/kit/qa.mjs · src/agents/qaReviewerAgent.ts' },
   { id: 'revisao-humana', nome: 'Revisão e aprovação', atividade: null, papel: 'Versões por peça, comparação, refino pedido pela equipe e entrega só com aprovação registrada (versão, responsável e data).', codigo: 'src/slides-pro/producao.mjs' },
   { id: 'especialista-web', nome: 'Especialista web', atividade: null, papel: 'Sites, landing pages, animações e 3D, em bloco isolado. O pedido é delegado a ele.', codigo: 'blocos/web' },
-  { id: 'produtor-midia', nome: 'Produtor de mídia', atividade: 'imagem', papel: 'Chama os modelos de imagem e vídeo da fal.ai dentro do orçamento.', codigo: 'src/agents/mediaProducerAgent.ts' },
+  { id: 'produtor-midia', nome: 'Produtor de mídia', atividade: 'imagem', papel: 'Chama Nano Banana, Nano Banana Pro e GPT Image pela regra de imagem, sempre pelo orçamento (preço por imagem); vídeo pela fal.ai só com orçamento aprovado.', codigo: 'src/slides-pro/ia.mjs' },
 ];
 
 export function iasAtivas(env = process.env) {
@@ -93,7 +97,7 @@ export async function statusTime({ env = process.env, fetchImpl } = {}) {
   const ativas = iasAtivas(env);
   return {
     ias: IAS.map(({ env: _e, ...ia }) => ({ ...ia, ativa: ativas[ia.id] })),
-    regras: REGRAS.map((r) => ({ ...r, trabalhando: ordemDaRegra(r.atividade, ativas, env)[0] || null })),
+    regras: REGRAS.map((r) => ({ ...r, trabalhando: r.atividade === 'imagem' ? (({ gemini: 'nano-banana' })[provedoresImagem(env)[0]] || provedoresImagem(env)[0] || null) : (ordemDaRegra(r.atividade, ativas, env)[0] || null) })),
     agentes: AGENTES.map((a) => ({ ...a, ia: a.atividade ? (ordemDaRegra(a.atividade, ativas, env)[0] || null) : 'motor' })),
     hub: await hubAssessor({ env, fetchImpl }),
   };

@@ -101,7 +101,7 @@ export function criarMedidor(env = process.env) {
   const total = () => chamadas.reduce((a, c) => a + c.entrada + c.saida, 0);
   const pendTok = () => [...pend.values()].reduce((a, r) => a + r.previsto + r.saidaMax, 0); // em voo: entrada + saída possível
   const pendUSD = () => [...pend.values()].reduce((a, r) => a + r.usd, 0);
-  const gasto = () => chamadas.reduce((a, c) => { const p = preco(c.provedor); return a + (p ? (c.entrada * p.in + c.saida * p.out) / 1e6 : 0); }, 0);
+  const gasto = () => chamadas.reduce((a, c) => { if (c.usd != null) return a + c.usd; const p = preco(c.provedor); return a + (p ? (c.entrada * p.in + c.saida * p.out) / 1e6 : 0); }, 0);
   return {
     teto,
     tetoUSD: tetoUSD > 0 ? tetoUSD : null,
@@ -130,6 +130,24 @@ export function criarMedidor(env = process.env) {
       const p = preco(provedor);
       gravar({ tipo: 'real', id: bilhete || `${process.pid}-${randomUUID()}`, provedor, etapa, entrada, saida, imagens, estimado, custoUSD: p ? (entrada * p.in + saida * p.out) / 1e6 : null });
     },
+    /** Imagem paga: reserva o preço por imagem ANTES da chamada. Com teto em US$ ativo, provedor sem preço é recusado (PrecoAusente). */
+    reservarImagem(usd, etapa, provedor) {
+      if ((tetoUSD > 0 || totalUSD > 0) && usd == null) throw new PrecoAusente(`teto em US$ ativo e preço por imagem de ${provedor} não configurado (SVP_PRECO_IMAGEM_${String(provedor).toUpperCase().replace(/-/g, '_')})`);
+      const v = usd || 0;
+      if (tetoUSD > 0 && gasto() + pendUSD() + v > tetoUSD) throw new OrcamentoEsgotado(`orçamento da geração esgotado em US$ antes da imagem (${provedor}) na etapa ${etapa || '?'}`);
+      if (totalUSD > 0 && v > 0) { const ac = acumulado(); if (ac + v > totalUSD) throw new OrcamentoEsgotado(`orçamento TOTAL em US$ esgotado antes da imagem (${provedor})`); }
+      const bilhete = `${process.pid}-${randomUUID()}`;
+      pend.set(bilhete, { previsto: 0, usd: v, provedor, etapa, saidaMax: 0, imagem: true, conhecido: usd != null });
+      gravar({ tipo: 'reserva', id: bilhete, provedor, etapa, entrada: 0, saida: 0, imagens: 1, custoUSD: v });
+      return bilhete;
+    },
+    confirmarImagem(bilhete) {
+      const r = pend.get(bilhete);
+      if (!r) return;
+      pend.delete(bilhete);
+      chamadas.push({ provedor: r.provedor, etapa: r.etapa, entrada: 0, saida: 0, estimado: false, imagens: 1, usd: r.conhecido ? r.usd : null });
+      gravar({ tipo: 'real', id: bilhete, provedor: r.provedor, etapa: r.etapa, entrada: 0, saida: 0, imagens: 1, custoUSD: r.conhecido ? r.usd : null });
+    },
     /** Chamada recusada pela API (erro 4xx, exceto 408): nada foi cobrado, a reserva é devolvida. */
     liberar(bilhete) {
       if (!pend.delete(bilhete)) return;
@@ -142,7 +160,7 @@ export function criarMedidor(env = process.env) {
       const st = Number(erro?.status);
       if (st >= 400 && st < 500 && st !== 408) { this.liberar(bilhete); return; }
       pend.delete(bilhete);
-      chamadas.push({ provedor: r.provedor, etapa: `${r.etapa}:falha`, entrada: r.previsto, saida: r.saidaMax, estimado: true, imagens: 0 });
+      chamadas.push({ provedor: r.provedor, etapa: `${r.etapa}:falha`, entrada: r.previsto, saida: r.saidaMax, estimado: true, imagens: r.imagem ? 1 : 0, ...(r.imagem ? { usd: r.conhecido ? r.usd : null } : {}) });
       gravar({ tipo: 'real', id: bilhete, provedor: r.provedor, etapa: `${r.etapa}:falha`, entrada: r.previsto, saida: r.saidaMax, estimado: true, custoUSD: r.usd });
     },
     resumo() {
@@ -151,6 +169,7 @@ export function criarMedidor(env = process.env) {
       for (const c of chamadas) {
         const e = (porEtapa[c.etapa] ||= { chamadas: 0, entrada: 0, saida: 0, provedores: [] });
         e.chamadas++; e.entrada += c.entrada; e.saida += c.saida; if (!e.provedores.includes(c.provedor)) e.provedores.push(c.provedor);
+        if (c.usd != null) { custo += c.usd; continue; }
         const pin = Number(env[`SVP_PRECO_${String(c.provedor).toUpperCase()}_IN`]), pout = Number(env[`SVP_PRECO_${String(c.provedor).toUpperCase()}_OUT`]);
         if (Number.isFinite(pin) && Number.isFinite(pout) && pin >= 0 && pout >= 0) custo += (c.entrada * pin + c.saida * pout) / 1e6; else custoConhecido = false;
       }
@@ -302,61 +321,103 @@ export function limiteImagens(env = process.env) {
   if (has(env.SLIDES_PRO_IMAGENS_MAX)) return Math.max(0, Math.min(8, Number(env.SLIDES_PRO_IMAGENS_MAX) || 0));
   return hubAtende(env, 'IMAGEM') ? 4 : 0; // pelo hub (plano já contratado) liga por padrão; chave direta paga só com teto explícito
 }
-export function provedoresImagem(env = process.env) {
-  const p = [];
-  if (hubAtende(env, 'IMAGEM')) p.push('ceo');
-  if (has(env.GEMINI_API_KEY)) p.push('gemini');
-  if (has(env.OPENAI_API_KEY)) p.push('openai');
-  return p;
+/**
+ * Ordem das IAs de imagem (fonte única: a REGRA "imagem" do time lê daqui).
+ * gemini = Nano Banana (Gemini Flash Image, rápido e barato); nano-banana-pro = Gemini 3 Pro Image (mais fiel, mais caro);
+ * gpt-image = OpenAI GPT Image. Troca por SVP_REGRA_IMAGEM (ex.: "nano-banana-pro,gpt-image,gemini").
+ */
+export const ORDEM_IMAGEM = ['ceo', 'gemini', 'nano-banana-pro', 'gpt-image'];
+export const ORDEM_IMAGEM_PRO = ['ceo', 'nano-banana-pro', 'gpt-image', 'gemini'];
+const APELIDO_IMAGEM = { openai: 'gpt-image', 'gpt': 'gpt-image', 'nano-banana': 'gemini', 'gemini-pro': 'nano-banana-pro', 'nanobananapro': 'nano-banana-pro' };
+export const MODELO_IMAGEM = {
+  gemini: (env) => env.SLIDES_PRO_IMAGEN_MODEL || 'gemini-3.1-flash-image',
+  'nano-banana-pro': (env) => env.SVP_NANO_BANANA_PRO_MODEL || 'gemini-3-pro-image',
+  'gpt-image': (env) => env.SLIDES_PRO_OPENAI_IMAGE_MODEL || 'gpt-image-2',
+};
+function imagemDisponivel(nome, env) {
+  if (nome === 'ceo') return hubAtende(env, 'IMAGEM');
+  if (nome === 'gemini') return has(env.GEMINI_API_KEY);
+  if (nome === 'nano-banana-pro') return has(env.GEMINI_API_KEY) && env.SVP_NANO_BANANA_PRO !== '0';
+  if (nome === 'gpt-image') return has(env.OPENAI_API_KEY) && env.SVP_GPT_IMAGE !== '0';
+  return false;
+}
+/** IAs de imagem disponíveis, na ordem da regra. `qualidade: 'pro'` põe Nano Banana Pro e GPT Image na frente. */
+export function provedoresImagem(env = process.env, { qualidade } = {}) {
+  const regra = has(env.SVP_REGRA_IMAGEM) ? String(env.SVP_REGRA_IMAGEM).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) : null;
+  const base = regra || (qualidade === 'pro' ? ORDEM_IMAGEM_PRO : ORDEM_IMAGEM);
+  return [...new Set(base.map((n) => APELIDO_IMAGEM[n] || n))].filter((n) => imagemDisponivel(n, env));
+}
+/** Preço por imagem em US$ (SVP_PRECO_IMAGEM_<PROVEDOR>, ex.: SVP_PRECO_IMAGEM_NANO_BANANA_PRO=0.134). */
+export function precoImagem(nome, env = process.env) {
+  const v = env[`SVP_PRECO_IMAGEM_${String(nome).toUpperCase().replace(/-/g, '_')}`];
+  const n = Number(v);
+  return has(v) && Number.isFinite(n) && n >= 0 ? n : null;
+}
+const TAMANHO_GPT = { '16:9': '1536x1024', '3:2': '1536x1024', '4:3': '1536x1024', '1:1': '1024x1024', '9:16': '1024x1536', '4:5': '1024x1536', '3:4': '1024x1536', '2:3': '1024x1536' };
+
+async function geminiImagem(model, prompt, proporcao, env, fetchImpl, nome) {
+  if (model.startsWith('imagen')) { // Imagen usa predict; modelos Gemini (Nano Banana) usam generateContent
+    const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`, {
+      method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: proporcao, personGeneration: 'dont_allow' } }),
+    });
+    if (!r.ok) throw Object.assign(new Error(`${nome} imagem HTTP ${r.status}`), { status: r.status });
+    const b = (await r.json()).predictions?.[0]?.bytesBase64Encoded;
+    if (b) return { bytes: Buffer.from(b, 'base64'), mime: 'image/png' };
+    throw new Error(`${nome} sem imagem`);
+  }
+  const g = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: proporcao } } }),
+  });
+  if (!g.ok) throw Object.assign(new Error(`${nome} imagem HTTP ${g.status}`), { status: g.status });
+  const im = (await g.json()).candidates?.[0]?.content?.parts?.find((x) => x.inlineData?.data)?.inlineData;
+  if (im) return { bytes: Buffer.from(im.data, 'base64'), mime: im.mimeType || 'image/png' };
+  throw new Error(`${nome} sem imagem`);
 }
 
-/** Gera uma imagem 16:9. Devolve { bytes: Buffer, mime, provedor }. */
-export async function gerarImagem(cena, { env = process.env, fetchImpl = globalThis.fetch, proporcao = '16:9' } = {}) {
+/**
+ * Gera uma imagem (padrão 16:9). Devolve { bytes: Buffer, mime, provedor, modelo, custoUSD }.
+ * Com `medidor`, cada imagem passa pelo orçamento: com teto em US$, provedor sem preço por imagem é pulado.
+ */
+export async function gerarImagem(cena, { env = process.env, fetchImpl = globalThis.fetch, proporcao = '16:9', qualidade, medidor = null, etapa = 'imagem' } = {}) {
   const prompt = GUARDA_IMAGEM + String(cena).slice(0, 400);
   const erros = [];
-  for (const prov of provedoresImagem(env)) {
+  for (const prov of provedoresImagem(env, { qualidade })) {
+    let bilhete = null;
     try {
       if (prov === 'ceo') {
-        const c = await clienteMcp({ env, fetchImpl }).chamar(env.SVP_IA_MCP_TOOL_IMAGEM || 'gerar_imagem', { prompt, proporcao: '16:9', origem: 'studio-visual-pro' });
+        const c = await clienteMcp({ env, fetchImpl }).chamar(env.SVP_IA_MCP_TOOL_IMAGEM || 'gerar_imagem', { prompt, proporcao, origem: 'studio-visual-pro' });
         const im = c.find((x) => x.type === 'image');
-        if (im?.data) return { bytes: Buffer.from(im.data, 'base64'), mime: im.mimeType || 'image/png', provedor: 'ceo' };
+        if (im?.data) return { bytes: Buffer.from(im.data, 'base64'), mime: im.mimeType || 'image/png', provedor: 'ceo', modelo: 'hub', custoUSD: null };
         throw new Error('hub não devolveu imagem');
       }
-      if (prov === 'gemini') {
-        const model = env.SLIDES_PRO_IMAGEN_MODEL || 'gemini-3.1-flash-image';
-        if (!model.startsWith('imagen')) { // modelos de imagem Gemini usam generateContent; Imagen usa predict
-          const g = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-            method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
-            headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: proporcao } } }),
-          });
-          if (!g.ok) throw new Error(`Gemini imagem HTTP ${g.status}`);
-          const im = (await g.json()).candidates?.[0]?.content?.parts?.find((x) => x.inlineData?.data)?.inlineData;
-          if (im) return { bytes: Buffer.from(im.data, 'base64'), mime: im.mimeType || 'image/png', provedor: 'gemini' };
-          throw new Error('Gemini sem imagem');
-        }
-        const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`, {
-          method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-          body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1, aspectRatio: '16:9', personGeneration: 'dont_allow' } }),
-        });
-        if (!r.ok) throw new Error(`Gemini imagem HTTP ${r.status}`);
-        const b = (await r.json()).predictions?.[0]?.bytesBase64Encoded;
-        if (b) return { bytes: Buffer.from(b, 'base64'), mime: 'image/png', provedor: 'gemini' };
-        throw new Error('Gemini sem imagem');
-      }
-      if (prov === 'openai') {
+      const usd = precoImagem(prov, env);
+      if (medidor?.reservarImagem) bilhete = medidor.reservarImagem(usd, etapa, prov);
+      const modelo = MODELO_IMAGEM[prov](env);
+      let out;
+      if (prov === 'gpt-image') {
         const r = await fetchImpl('https://api.openai.com/v1/images/generations', {
           method: 'POST', signal: AbortSignal.timeout(TIMEOUT(env)),
           headers: { authorization: `Bearer ${env.OPENAI_API_KEY}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ model: env.SLIDES_PRO_OPENAI_IMAGE_MODEL || 'gpt-image-1', prompt, size: '1536x1024', n: 1 }),
+          body: JSON.stringify({ model: modelo, prompt, size: TAMANHO_GPT[proporcao] || '1536x1024', n: 1 }),
         });
-        if (!r.ok) throw new Error(`OpenAI imagem HTTP ${r.status}`);
+        if (!r.ok) throw Object.assign(new Error(`GPT Image HTTP ${r.status}`), { status: r.status });
         const b = (await r.json()).data?.[0]?.b64_json;
-        if (b) return { bytes: Buffer.from(b, 'base64'), mime: 'image/png', provedor: 'openai' };
-        throw new Error('OpenAI sem imagem');
+        if (!b) throw new Error('GPT Image sem imagem');
+        out = { bytes: Buffer.from(b, 'base64'), mime: 'image/png' };
+      } else {
+        out = await geminiImagem(modelo, prompt, proporcao, env, fetchImpl, prov === 'gemini' ? 'Nano Banana' : 'Nano Banana Pro');
       }
-    } catch (e) { erros.push(`${prov}: ${String(e.message || e).slice(0, 160)}`); }
+      if (bilhete) medidor.confirmarImagem(bilhete);
+      return { ...out, provedor: prov, modelo, custoUSD: usd };
+    } catch (e) {
+      if (bilhete) medidor.falhar(bilhete, e);
+      if (e instanceof OrcamentoEsgotado) throw e;
+      erros.push(`${prov}: ${String(e.message || e).slice(0, 160)}`);
+    }
   }
   throw new Error(erros.join(' | ') || 'nenhum provedor de imagem configurado');
 }

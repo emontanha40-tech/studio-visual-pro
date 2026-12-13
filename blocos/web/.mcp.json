@@ -2,10 +2,15 @@
   "mcpServers": {
     "shadcn": {
       "command": "npx",
-      "args": [
-        "shadcn@latest",
-        "mcp"
-      ]
+      "args": ["-y", "shadcn@4.24.1", "mcp"]
+    },
+    "magicui": {
+      "command": "npx",
+      "args": ["-y", "@magicuidesign/mcp@2.1.1"]
+    },
+    "aceternity": {
+      "command": "npx",
+      "args": ["-y", "aceternityui-mcp@1.0.2"]
     }
   }
 }
