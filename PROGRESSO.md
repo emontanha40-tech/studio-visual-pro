@@ -275,3 +275,8 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Objetivo: o proprietário aprovou o layout do WhatsApp em duas colunas (faixa de nome, ícones em círculo, selo de lançamento, convite em texto) e pediu esse padrão nos vídeos de feed e story.
 - Mudanças: §7.3 de `docs/REGRAS-SLIDES-PRO.md` descreve o modelo; a regra de caixas agora permite só as caixas do modelo (faixa de nome, círculo do ícone, selo) e continua proibindo painel e faixa de convite; artes do culto refeitas nesse padrão.
 - Limitações: a imagem de referência tem rostos reais e fica fora do repositório (`artes-despedida/referencia/`).
+
+## Pull Request #6 aberto (2026-12-13)
+- Objetivo: levar ao `main` os 9 commits da branch `claude/slides-pro-habilidades` feitos depois do PR #4: pessoa recortada, recorte de estúdio e do Canva, fiscal da arte e Modelo de arte aprovado 1.
+- Feito: PR #6 aberto sem merge, por autorização do proprietário.
+- Pendente: revisão do proprietário antes do merge; suíte completa não rodada de novo nesta branch; fiscal ainda fora do `/kit`; homologação humana.
