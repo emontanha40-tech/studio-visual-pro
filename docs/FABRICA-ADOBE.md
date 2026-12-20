@@ -32,11 +32,19 @@ Campos do pedido: textos (`tema`, `subtitulo`, `frase`, `versiculo`, `marca`, `d
 
 ## Preparar o Windows (Dell)
 
-1. Creative Cloud Pro: After Effects, Premiere Pro, Media Encoder e Photoshop.
+A pasta `C:\Estudio` é um clone deste repositório. As pastas da fábrica ficam em `estudio/`, e só a estrutura vai para o Git (`.gitkeep`). Templates comprados, ordens com dados de clientes, renders e entregas ficam só na máquina, por causa do `.gitignore`.
+
+- `estudio/Templates/`: um subdiretório por template (ex.: `envato/intro-opener-motiongray/`); é o caminho do campo `arquivo` da receita.
+- `estudio/Ordens/`: ordens de produção recebidas do SVP.
+- `estudio/Renders/`: vídeos e imagens renderizados.
+- `estudio/Entregas/`: pasta sincronizada com o Drive da empresa.
+- `tools/fabrica/inventario.jsx`: lista as composições e camadas de um .aep aberto num `.inventario.json` (só leitura), para escrever a receita com os nomes reais.
+
+1. Creative Cloud Pro: After Effects, Premiere Pro, Media Encoder e Photoshop (conferido em 2026-12-20: versões 2027 instaladas, `aerender.exe` presente).
 2. AE: Editar → Preferências → Script e Expressões → marcar **Permitir que scripts gravem arquivos e acessem a rede**.
-3. Criar `C:\Estudio` com `Templates\`, `Ordens\`, `Renders\` e `Entregas\`.
+3. `git clone` do repositório em `C:\Estudio`.
 4. Claude desktop → Configurações → Claude Code → Remote Control → compartilhar `C:\Estudio`.
-5. Conta Google da empresa (nome de exibição "Apsel") + Google Drive para computador sincronizando `C:\Estudio\Entregas`, com a pasta compartilhada como "qualquer pessoa com o link".
+5. Conta Google da empresa (nome de exibição "Apsel") + Google Drive para computador sincronizando `C:\Estudio\estudio\Entregas`, com a pasta compartilhada como "qualquer pessoa com o link".
 
 ## Estado
 

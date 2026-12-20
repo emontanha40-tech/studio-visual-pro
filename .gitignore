@@ -30,3 +30,8 @@ ops/estado/
 ops/evidencias/
 ops/aprovacoes/
 ops/custos-ledger.jsonl
+
+# Fábrica Adobe (estudio/): só a estrutura vai para o Git.
+# Templates comprados (licença), ordens com dados de clientes, renders e entregas ficam só na máquina.
+/estudio/*/*
+!/estudio/*/.gitkeep
