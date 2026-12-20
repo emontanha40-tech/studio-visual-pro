@@ -1,0 +1,28 @@
+{
+  "id": "intro-opener-motiongray",
+  "nome": "Intro Opener (vinheta de palavras grandes com glitch)",
+  "peca": "vinheta",
+  "app": "after-effects",
+  "arquivo": "envato/intro-opener-motiongray/Intro Opener.aep",
+  "composicao": "Final Render",
+  "saida": { "formato": "mp4", "largura": 1920, "altura": 1080, "duracaoSeg": 30 },
+  "slots": [
+    { "id": "palavra-01", "tipo": "texto", "camada": "Text 01", "campo": "palavras", "indice": 0, "max": 14, "obrigatorio": true, "maiusculas": true },
+    { "id": "palavra-02", "tipo": "texto", "camada": "Text 02", "campo": "palavras", "indice": 1, "max": 14, "maiusculas": true },
+    { "id": "palavra-03", "tipo": "texto", "camada": "Text 03", "campo": "palavras", "indice": 2, "max": 14, "maiusculas": true },
+    { "id": "palavra-04", "tipo": "texto", "camada": "Text 04", "campo": "palavras", "indice": 3, "max": 14, "maiusculas": true },
+    { "id": "palavra-05", "tipo": "texto", "camada": "Text 05", "campo": "palavras", "indice": 4, "max": 14, "maiusculas": true },
+    { "id": "palavra-06", "tipo": "texto", "camada": "Text 06", "campo": "palavras", "indice": 5, "max": 14, "maiusculas": true },
+    { "id": "midia-01", "tipo": "video", "camada": "Media 01", "campo": "video", "indice": 0, "obrigatorio": true },
+    { "id": "midia-02", "tipo": "video", "camada": "Media 02", "campo": "video", "indice": 1 },
+    { "id": "midia-03", "tipo": "video", "camada": "Media 03", "campo": "video", "indice": 2 },
+    { "id": "midia-04", "tipo": "video", "camada": "Media 04", "campo": "video", "indice": 3 },
+    { "id": "midia-05", "tipo": "video", "camada": "Media 05", "campo": "video", "indice": 4 },
+    { "id": "midia-06", "tipo": "video", "camada": "Media 06", "campo": "video", "indice": 5 },
+    { "id": "logo", "tipo": "imagem", "camada": "Logo", "campo": "logo", "obrigatorio": true },
+    { "id": "trilha", "tipo": "audio", "camada": "Music", "campo": "trilha" }
+  ],
+  "licenca": { "fonte": "Envato Elements", "item": "Intro Opener", "autor": "motiongray", "observacao": "Licença por projeto no Envato Elements: registrar o projeto de cada uso." },
+  "status": "rascunho",
+  "observacoes": "RASCUNHO: os nomes das composições e camadas são provisórios. Confirmar ao abrir o .aep na fábrica (o script de inventário lista os nomes reais) antes de marcar como testada."
+}

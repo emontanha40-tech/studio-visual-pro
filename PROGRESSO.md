@@ -524,3 +524,10 @@ Anotar objetivo, arquivos alterados, testes executados e resultado, limitações
 - Verificações: `npm run check` OK; suíte 262/262 (5 testes novos em `tests/kitFiscal.test.mjs`); amostra de 36 peças (4 disposições × 3 fontes × feed/story/WhatsApp, com foto e texto longo) e 2 kits completos sem bloqueio; tela /kit no Chromium em 1440 e 390 px gerou o ZIP e mostrou o parecer, sem erro no console e sem estouro.
 - Limitações: formas do SVG (pílula) não contam como caixa: no telão de boas-vindas, "SEJA BEM-VINDO · <MARCA>" passa da pílula com marca longa e o fiscal não pega; contraste e ortografia não medidos; o fiscal soma ~1 s por peça; não publicado no 4173.
 - Próximo passo: o proprietário gera um kit em /kit e confere as peças no celular; depois publicar.
+
+## Fábrica Adobe — fatia F1: receitas e ordem de produção (2026-12-20)
+- Objetivo: preencher templates prontos (Envato, AE e Photoshop) sem refazer a animação. O SVP gera a ordem e a fábrica no Windows renderiza. Autorizado pelo proprietário ("sim, autorizo mexer no SVP"), na branch `claude/fabrica-adobe`.
+- Mudanças: `src/fabrica/receitas.mjs` (formato e validação das receitas), `src/fabrica/ordem.mjs` (ordem de produção com pendências e hash), `knowledge/fabrica/receitas/intro-opener-motiongray.json` (RASCUNHO, camadas provisórias), `tests/fabrica.test.mjs`, `docs/FABRICA-ADOBE.md`, `package.json` (check).
+- Verificações: `npm run check` OK; suíte 266/266 (4 testes novos em `tests/fabrica.test.mjs`).
+- Limitações: nenhum template aberto nem renderizado ainda (Adobe sendo instalado no Dell); sem rotas, sem worker, sem entrega no Drive; nada enviado ao GitHub.
+- Próximo passo: com o Adobe instalado e `C:\Estudio` compartilhado, abrir o Intro Opener, listar as camadas reais, corrigir a receita e fazer o primeiro render.

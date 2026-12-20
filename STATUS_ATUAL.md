@@ -118,3 +118,7 @@
 - Verificação atual: `npm run check` ok; 216/216 testes. Teste real de IA no servidor (relato da sessão do servidor, não conferido aqui): geração ~US$ 0,22; razão acumulado ~US$ 0,32 de US$ 1,00.
 - Falta: tipografia e grade do modelo no render; revisão humana do conteúdo real do WhatsApp em `/revisao`; homologação no iPhone, PowerPoint e gráfica; hub do Assessor Studio sem ferramentas de IA (só operacionais); backup separado do acervo; domínio/Cloudflare, LGPD, auditoria independente.
 - Regra: a cada fatia, atualizar `PROGRESSO.md`, este arquivo e `MAPA.md` se a estrutura mudar.
+
+## Fábrica Adobe F1 (2026-12-20)
+- Feito: receitas de templates prontos e ordem de produção (`src/fabrica/`, `docs/FABRICA-ADOBE.md`); branch `claude/fabrica-adobe`, só local.
+- Falta: Adobe no Dell, primeiro render real, rotas, worker e entrega no Drive.
